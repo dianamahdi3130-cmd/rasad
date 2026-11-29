@@ -87,6 +87,21 @@
       "sure": "sure",
       "review": "docs/reviews/jafurah_20261125.md",
       "note": "A 64 MW blaze at a well site in the Jafurah gas field: real heat, rightly posted."
+    },
+    {
+      "id": "jizan_power_28",
+      "where": [
+        16.938,
+        42.633,
+        5
+      ],
+      "from": "2026-11-28T13:30:00Z",
+      "to": "2026-11-28T16:00:00Z",
+      "truth": "post",
+      "post_by": "2026-11-28T14:30:00Z",
+      "sure": "sure",
+      "review": "docs/reviews/jizan_20261128.md",
+      "note": "The Jazan power station was targeted at about 17:00 Baghdad (the owner, with videos of its smoke). Meteosat-12 saw one strong short spike at 17:00; Rasad recorded nothing (the sites watch reads dark pictures only)."
     }
   ]
 }
