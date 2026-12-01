@@ -213,7 +213,7 @@ test("the CSV of the results opens in a spreadsheet with Arabic intact", () => {
   assert.ok(csv.startsWith("﻿"), "the mark that tells Excel the file is UTF-8");
   const [head, row] = csv.slice(1).trim().split("\r\n");
   assert.equal(head.split(",").length, 20);
-  assert.match(head, /^المعرّف,البداية \(بغداد\),/);
+  assert.match(head, /^المعرّف,أول رصد \(بغداد\),/);
   assert.match(row, /^20261110-0800_29\.0_48\.0,2026-11-11 00:30,2026-11-11 05:00,29\.07,48\.13,"حريق ""كبير""، قرب مصفاة",/, "Baghdad times; quotes doubled");
   assert.match(row, /,نشاط منشأة,مؤكد,80,مرتفع,110\.5,كبير,أمريكي، أوروبي,'=CMD\(\),0\.7,نعم,9$/, "a cell that looks like a formula is defused");
   assert.equal(app.csvOf([]).trim().split("\r\n").length, 1, "no results: the header alone");
@@ -531,7 +531,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v29"/); assert.match(html, /const APP_V = 29;/);
+  assert.match(sw, /const CACHE = "firms-v30"/); assert.match(html, /const APP_V = 30;/);
   // the three sizes of the phone's sheet are states of the page, not page reloads
   for (const state of ["sheet-peek", "sheet-half", "sheet-full"]) assert.ok(html.includes(state), state);
 });

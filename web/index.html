@@ -1052,7 +1052,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=29"></script>
+<script src="access.js?v=30"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -2107,7 +2107,7 @@ function detailHTML(it){
     <dl class="facts">
       <div class="fact"><dt>المكان</dt><dd>${esc(PLACE[it.place] || "غير محدد")}${it.region_name ? `<small> · ${esc(it.region_name)}</small>` : ""}</dd></div>
       <div class="fact"><dt>الشدة</dt><dd><b>${esc(peak)}</b>${m && it.max_frp != null && m[1] != null && Math.abs(m[1] - it.max_frp) > .05 ? `<br><small>آخر قياس ${esc(mwText(m[1]))} عند ${esc(clock(m[0]))}</small>` : ""}</dd></div>
-      <div class="fact"><dt>بدأ</dt><dd>${esc(it.start_text)}</dd></div>
+      <div class="fact"><dt>أول رصد</dt><dd>${esc(it.start_text)}</dd></div>
       <div class="fact"><dt>آخر رصد</dt><dd>${esc(it.last_text)} <small>(${ago(it.last)})</small></dd></div>
       <div class="fact wide"><dt>أقرب منشأة</dt><dd>${it.preliminary ? "لم تُراجع المنشآت القريبة بعد" : f ? bidi(f.text) : "لا توجد منشأة طاقة قريبة"}</dd></div>
       <div class="fact"><dt>الحجم</dt><dd>${it.preliminary ? "غير مقاسة حالياً" : it.size ? esc(it.size) + (it.max_frp != null ? ` (${esc(mwText(it.max_frp))})` : "") : "يُعرف بعد مرور قمر أمريكي"}</dd></div>
@@ -2115,6 +2115,7 @@ function detailHTML(it){
       <div class="fact wide"><dt>الإحداثيات</dt><dd><button class="btn sm" type="button" id="copyBtn" dir="ltr" title="نسخ الإحداثيات">${icon("copy")}${it.lat.toFixed(4)},${it.lon.toFixed(4)}</button></dd></div>
       ${it.satpic && it.satpic.after && !it.satpic.app_only ? `<div class="fact wide"><dt>صورة قبل وبعد</dt><dd>صورة القمر Sentinel-2 بتاريخ <bdi dir="ltr">${esc(it.satpic.after)}</bdi>: ${it.satpic.quiet ? "لا تغيّر واضح بدقة 10 أمتار" : "تغيّر مرصود نحو " + esc(hasBA() ? BA._.areaText(it.satpic.area_ha) : it.satpic.area_ha + " هكتار")}</dd></div>` : ""}
     </dl>
+    ${it.onset_text ? `<p class="note trial-note" role="note">🧪 ${esc(it.onset_text)}. لا يتغيّر شيء في القناة أثناء التجربة.</p>` : ""}
     ${evidence ? `<section class="sec"><h3>لماذا هذه الدرجة؟</h3>${evidence}</section>` : ""}
     ${sources ? `<section class="sec"><h3>من رآه ومتى</h3>${sources}</section>` : ""}
     ${chart ? `<section class="sec"><h3>الشدة عبر الوقت</h3>${chart}</section>` : ""}
@@ -2578,7 +2579,7 @@ function archiveFilter(items, f){
 function csvOf(items){
   const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const time = t => Number.isFinite(Date.parse(t)) ? new Date(Date.parse(t) + 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ") : "";
-  const head = ["المعرّف", "البداية (بغداد)", "آخر رصد (بغداد)", "خط العرض", "خط الطول", "العنوان", "المكان", "البلد", "المنطقة", "النوع", "الحكم", "الثقة", "الخطورة", "أعلى شدة MW", "الحجم", "الأقمار", "أقرب منشأة", "بعد المنشأة كم", "نُشر في القناة", "صور"];
+  const head = ["المعرّف", "أول رصد (بغداد)", "آخر رصد (بغداد)", "خط العرض", "خط الطول", "العنوان", "المكان", "البلد", "المنطقة", "النوع", "الحكم", "الثقة", "الخطورة", "أعلى شدة MW", "الحجم", "الأقمار", "أقرب منشأة", "بعد المنشأة كم", "نُشر في القناة", "صور"];
   const num = v => v == null || v === "" || !Number.isFinite(Number(v)) ? "" : Number(v);
   const rows = items.map(a => [cell(a.id), time(a.first), time(a.last), num(a.lat), num(a.lon), cell(a.headline), cell(a.where), cell(a.country), cell(a.region_name),
     cell(CAT[categoryOf(a)][0]), cell(a.verdict), num(a.confidence), cell(a.severity), num(a.max_frp), cell(a.size), cell(a.sources_text),
@@ -3246,7 +3247,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=29", "beforeafter.js?v=29"];
+const TOOLS = ["imagery.js?v=30", "beforeafter.js?v=30"];
 function loadTools(){
   if (hasBA() || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -3601,7 +3602,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 29;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 30;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {

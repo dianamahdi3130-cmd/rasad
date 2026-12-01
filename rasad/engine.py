@@ -20,7 +20,7 @@ from .clip import NotVisible, make_clip
 from .geodb import Geo
 from . import seawatch
 from . import backfill, geocollect, mediaqueue, earlyalerts
-from . import acquisitions, archive, assess, chains, flares, follow, noaafire, patterns, reading, repairs, satpic, smoke
+from . import acquisitions, archive, assess, chains, flares, follow, noaafire, onset, patterns, reading, repairs, satpic, smoke
 from .notify import deliver, telegram_ready, tg_send
 from .sources import detect_geo_layer, fetch_frp, firms_fetch, region_tiles, union_bbox
 from .updates import intensity_update_due, peak_reading
@@ -1736,7 +1736,9 @@ PUBLIC = ["id", "kind", "headline", "where", "country", "place", "facility", "st
           # the heat pattern (patterns.py): a label with its reasons, shown in the app only
           "pattern",
           # signals worth attention (patterns.signals_of), app only
-          "signals"]
+          "signals",
+          # when the heat showed in the pictures before the first sighting on land (onset.py), app only
+          "onset"]
 # the longer parts of the assessment go out only for events worth opening, to keep the feed light
 PUBLIC_DETAIL = ["evidence", "sources", "agreement"]
 
@@ -1784,6 +1786,7 @@ def publish(cfg, S, status, now, learning, n_dets, *, finished=None, duration=No
         else:
             item["clip_status_text"] = "لا يتوفر فيديو لهذا الحدث حالياً"
         item["smoke_text"] = smoke.text(item.get("smoke"))
+        item["onset_text"] = onset.text(item, cfg)
     items.sort(key=lambda i: i["last"], reverse=True)
     # every important incident, but only the latest small ones, so the app stays light on a phone
     low = [i for i in items if i["priority"] != "high"][250:]

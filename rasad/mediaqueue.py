@@ -18,6 +18,7 @@ import shutil
 import tempfile
 from types import SimpleNamespace
 
+from . import onset
 from .updates import peak_reading
 from .util import iso, load_json, log, make_session, parse_time, save_json, utcnow
 from .wms import WMS
@@ -27,7 +28,7 @@ _INPUT_FIELDS = ("id", "lat", "lon", "headline", "where", "country", "place", "r
                  "facility", "verdict", "first", "last", "max_frp", "frp_series", "polar", "srcs",
                  "preliminary", "source_grid", "reference_minutes")
 _RESULT_FIELDS = ("clip", "snap", "clip_max_frp", "clip_peak_time", "clip_style", "clip_updated_at",
-                  "clip_note", "unseen_close")
+                  "clip_note", "unseen_close", "onset")
 
 
 def queue_dir(cfg):
@@ -213,6 +214,12 @@ def process_one(cfg, now=None):
                     wms = WMS(cfg["eumetview"]["wms_url"], session)
                     ok = add_clip(worker_cfg, wms, SimpleNamespace(state={}), inc, now,
                                   refresh=bool(job.get("refresh")))
+                    if ok and onset.wanted(inc, cfg):
+                        # the same pictures, walked back from the first sighting (app only for now)
+                        try:
+                            inc["onset"] = onset.find(cfg, wms, inc)
+                        except Exception as e:  # noqa: BLE001 - a silent line must never cost a video
+                            log.warning("onset of %s: %s", inc.get("id"), e)
                 ok = bool(ok and _safe_asset(work, inc.get("clip"))
                           and _safe_asset(work, inc.get("snap")))
             except Exception as e:  # noqa: BLE001
