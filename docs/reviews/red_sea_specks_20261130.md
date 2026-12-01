@@ -37,3 +37,32 @@ session's permission check on 30 Nov.
 - **The step.** Make the sea finder's Red Sea boxes app-only (`red_sea_*` in `engine.DEFAULTS`
   `seawatch.boxes`; no per-box switch exists yet) until the pictures of 28-30 Nov are read.
 - **Then.** Find what raised the specks, and give sea posts a place name instead of the region's.
+
+## 1 Dec: the same in the Persian Gulf, and a third post
+
+**The post.** «حريق في مياه الخليج الفارسي» (`20261201-1900_27.974_51.280`), sent at 22:18 Baghdad, 22 km
+south-west of Bardkhun (Iran).
+- **What it was.** The sea finder alone, two pictures at 22:00 and 22:10, the second 2 km to the
+  north-west. Nothing at 22:20 (the 22:31 check added nothing).
+- **The place.** Open sea, no platform. NASA's long-term map has no heat there or around.
+- **Its video.** The night picture beside it shows broken cloud over the spot.
+
+**Specks per night** (`state["sea_sparkle"]`):
+
+| Region | Usual | 28 Nov | 29 Nov | 30 Nov | 1 Dec |
+|---|---|---|---|---|---|
+| Red Sea | 9-18 | 129 | 83 | 7 | 4 |
+| Northern Gulf | 1-3 | 1 | 18 | 59 | 10 by 22:30 |
+| Central Gulf | 1-7 | 3 | 6 | 6 | 16 by 22:30 |
+
+- **Tonight.** 28 speck cells over the Gulf by 22:30, eight of them south of Bardkhun.
+- **What it looks like.** A surge that moves east from night to night, as weather would, not fires.
+
+**Not checked.** The pictures themselves (no probe from this session). NASA's night passes at about
+01:00-02:30 will show whether anything burns there.
+
+**For the owner.** This is the third likely-wrong post from the sea finder alone in two nights (two in
+the Red Sea, this one).
+- **The step.** Make the sea finder's own posts app-only until the surge is understood:
+  `seawatch.alerts: false`. NASA-confirmed sea fires would still be posted.
+- **Then.** Read the pictures of a surge night and find what makes the specks.
