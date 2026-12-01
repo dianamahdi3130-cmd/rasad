@@ -122,10 +122,50 @@ class OnsetTests(unittest.TestCase):
         self.assertGreater(min(pics.asked[:asked]), max(pics.asked[asked:]), "resumed where it stopped")
         self.assertFalse(onset.wanted(dict(self.inc, onset=rec), self.cfg, at(10, 0)))
 
+    def test_a_video_asked_for_during_a_walk_takes_the_worker_back_at_once(self):
+        # the review of 2 Dec 2026: a video a post waits for must not wait for the rest of a walk
+        pics = Pictures(lambda t: t >= at(2, 40))
+        asked = []
+        rec = onset.find(self.cfg, pics, self.inc, stop=lambda: len(pics.asked) >= 2 and not asked.append(1))
+        self.assertEqual((rec["stop"], rec["complete"], rec["tries"], len(pics.asked)), ("yield", False, 0, 2))
+        rec = onset.find(self.cfg, pics, dict(self.inc, onset=rec))
+        self.assertEqual((rec["seen_from"], rec["complete"], rec["tries"]), ("2026-11-29T02:40:00Z", True, 1))
+
+    def test_a_start_hidden_by_missing_pictures_is_told_as_at_least(self):
+        # heat from 04:30 UTC, but 04:30-04:50 cannot be had: 08:00 Baghdad is no start (truth 07:30)
+        gone = {at(4, 30), at(4, 40), at(4, 50)}
+        rec = onset.find(self.cfg, Pictures(lambda t: t >= at(4, 30), missing=gone), self.inc)
+        self.assertEqual((rec["seen_from"], rec["open"], rec["complete"]), ("2026-11-29T05:00:00Z", True, True))
+        self.assertIn("على الأقل", self.line(rec))
+        # holes inside the run that heat came back after do not make the start uncertain
+        rec = onset.find(self.cfg, Pictures(lambda t: t >= at(4, 30), missing={at(6, 0)}), self.inc)
+        self.assertEqual((rec["seen_from"], rec["open"]), ("2026-11-29T04:30:00Z", False))
+
+    def test_at_the_coast_the_bar_is_the_lands_not_the_seas(self):
+        # Ras Tanura: 86% of the 24 km box is sea. By day sunlit land at 130 and sea at 20: the box's
+        # median would be 20 (bar 110) and land at 190 would pass; the land's median 130 makes it 200
+        def land_mask():
+            return lambda la, lo: np.asarray(lo) < LON - 0.05    # the west part of the box is land
+        size = 96
+        bbox = onset.box_around(LAT, LON, 12.0)
+        red = np.full((size, size), 20, np.uint8)
+        with patch("rasad.geodb.land_mask_points", land_mask):
+            land = onset.land_of(bbox, size, size)
+        self.assertIsNotNone(land)
+        red[land] = 130
+        w, s_, e, n = bbox
+        r = int((n - LAT) / (n - s_) * size)
+        c = int((LON - 0.06 - w) / (e - w) * size)
+        red[r - 1:r + 2, c - 1:c + 2] = 190                        # sunlit land 6 km west of the spot
+        self.assertEqual(onset.hot_near(red, bbox, LAT, LON - 0.06, 4.0, land), 0.0)
+        self.assertGreater(onset.hot_near(red, bbox, LAT, LON - 0.06, 4.0, None), 0.0, "the old bar let it pass")
+        red[r - 1:r + 2, c - 1:c + 2] = 240
+        self.assertGreater(onset.hot_near(red, bbox, LAT, LON - 0.06, 4.0, land), 0.0)
+
     def test_another_moments_picture_or_none_is_never_read_as_this_one(self):
         pics = Pictures(lambda t: t >= at(8, 0), missing={at(9, 0)}, served_off={at(8, 50)})
         rec = onset.find(self.cfg, pics, self.inc)
-        self.assertEqual((rec["seen_from"], rec["missing"]), ("2026-11-29T08:00:00Z", 2))
+        self.assertEqual((rec["seen_from"], rec["missing"], rec["open"]), ("2026-11-29T08:00:00Z", 2, False))
 
     def test_a_server_that_cannot_answer_ends_the_walk_unfinished(self):
         gone = {at(9, 20) - dt.timedelta(minutes=10 * k) for k in range(20)}
@@ -209,7 +249,7 @@ class OnsetQueueTests(unittest.TestCase):
         walk.start()
         self.addCleanup(walk.stop)
 
-    def walk(self, cfg, wms, inc):
+    def walk(self, cfg, wms, inc, stop=None):
         self.walks.append(inc["id"])
         return {"for_first": inc["first"], "seen_from": "2026-11-29T02:40:00Z", "open": False, "complete": True,
                 "stop": "misses", "next": None, "pictures": 44, "missing": 0, "tries": 1, "v": onset.VERSION}
@@ -268,7 +308,7 @@ class OnsetQueueTests(unittest.TestCase):
         self.assertEqual(onset.text(self.inc, self.cfg), "")
 
     def test_a_newer_request_wins_over_a_walk_in_progress(self):
-        def walk_and_move(cfg, wms, inc):
+        def walk_and_move(cfg, wms, inc, stop=None):
             # the first sighting moves earlier while the worker walks the old one
             self.inc["first"] = "2026-11-29T08:00:00Z"
             mediaqueue.request_onset(self.cfg, self.inc, self.now)

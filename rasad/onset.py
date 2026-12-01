@@ -31,7 +31,7 @@ import numpy as np
 from .patterns import _n
 from .util import box_around, floor_time, iso, log, parse_time
 
-VERSION = 2
+VERSION = 3
 LAYER = "mtg_fd:rgb_firetemperature"
 SETTINGS = {
     "enabled": True,
@@ -73,11 +73,32 @@ def wanted(inc, cfg, now):
     return not rec.get("complete") and int(rec.get("tries") or 0) < int(S["max_tries"])
 
 
-def hot_near(red, bbox, lat, lon, radius_km):
-    """The strongest red near the point when it passes the strong-heat test, else 0."""
+def land_of(bbox, H, W):
+    """Which pixels of the box are land (global-land-mask, 1 km), or None when it cannot be told."""
+    from .geodb import land_mask_points
+    mask = land_mask_points()
+    if mask is None:
+        return None
+    w, s, e, n = bbox
+    rows = n - (np.arange(H) + 0.5) / H * (n - s)
+    cols = w + (np.arange(W) + 0.5) / W * (e - w)
+    la, lo = np.meshgrid(rows, cols, indexing="ij")
+    try:
+        land = np.asarray(mask(la.ravel(), lo.ravel()), dtype=bool).reshape(H, W)
+    except Exception as e:  # noqa: BLE001 - without the mask the whole box sets the bar, as before
+        log.warning("onset land mask: %s", e)
+        return None
+    return land if land.sum() >= 50 else None
+
+
+def hot_near(red, bbox, lat, lon, radius_km, land=None):
+    """The strongest red near the point when it passes the strong-heat test, else 0. The bar's median
+    is the land's when known: at a coastal plant the sea can fill most of the box (Ras Tanura's 86%),
+    and by day its cool water would let sunlit land pass (the review of 2 Dec 2026)."""
     red = np.asarray(red, dtype=float)
     H, W = red.shape
-    finite = red[np.isfinite(red)]
+    pool = red[land] if land is not None and land.shape == red.shape else red
+    finite = pool[np.isfinite(pool)]
     if not finite.size:
         return 0.0
     thr = max(110.0, float(np.median(finite)) + 70.0)
@@ -91,13 +112,15 @@ def hot_near(red, bbox, lat, lon, radius_km):
     return float(red[m].max()) if m.any() else 0.0
 
 
-def find(cfg, wms, inc):
+def find(cfg, wms, inc, stop=None):
     """Walk back from the first sighting, or resume an unfinished walk kept in inc["onset"].
+    `stop()`, asked before every picture, hands the worker back at once (a video was asked for): the
+    walk is kept to be resumed and that does not count as a try.
 
     The record: "for_first"; "seen_from" (the earliest picture of the run found so far, or None);
     "complete" (three pictures without the heat ended the run, or the window's end was reached);
     "open" (the start itself was not seen: "at least since"); "stop" (misses, window, budget,
-    missing); "next" (the picture to resume from); counts; "tries"; "v"."""
+    missing, yield); "next" (the picture to resume from); counts; "tries"; "v"."""
     S = settings(cfg)
     lat, lon = float(inc["lat"]), float(inc["lon"])
     first = parse_time(inc["first"])
@@ -120,37 +143,50 @@ def find(cfg, wms, inc):
         if t >= first:
             t -= step                                  # the picture of the first sighting itself is known
         earliest, misses, read, missing, tries = None, 0, 0, 0, 0
-    stop = None
+    land = land_of(bbox, size, size)
+    why = None
+    hidden = bool(resume and prev.get("hidden"))     # pictures missing since the last hot one
+    gap_from = None                                    # the latest picture of the present run of missing ones
     while True:
         if t < oldest:
-            stop = "window"
+            why = "window"
             break
         if time.monotonic() >= deadline:
-            stop = "budget"
+            why = "budget"
+            break
+        if stop is not None and stop():
+            why = "yield"
             break
         img, served = wms.getmap(LAYER, bbox, size, size, t=t, quiet=True, timeout=float(S["timeout_s"]))
         if img is None or (served is not None and abs((served - t).total_seconds()) > 120):
             missing += 1                               # never another moment's picture in its place
+            hidden = True
+            gap_from = gap_from or t
             if missing > int(S["max_missing"]):
-                stop = "missing"
+                why = "missing"
+                t = gap_from                           # those pictures are asked again on resume
                 break
             t -= step
             continue
+        gap_from = None
         read += 1
         red = np.asarray(img.convert("RGB"))[..., 0]
-        if hot_near(red, bbox, lat, lon, float(S["radius_km"])) > 0:
-            earliest, misses = t, 0
+        if hot_near(red, bbox, lat, lon, float(S["radius_km"]), land) > 0:
+            earliest, misses, hidden = t, 0, False
         else:
             misses += 1
             if misses >= int(S["misses"]):
-                stop = "misses"
+                why = "misses"
                 break
         t -= step
-    complete = stop in ("misses", "window")
+    complete = why in ("misses", "window")
+    # the start is seen only when the cold pictures that ended the run follow the heat with no hole
+    # between: a missing picture there could have held the heat (the review of 2 Dec 2026)
+    seen_start = why == "misses" and not hidden
     out = {"for_first": inc["first"], "seen_from": iso(earliest) if earliest else None,
-           "complete": complete, "open": earliest is not None and stop != "misses", "stop": stop,
-           "next": None if complete else iso(t), "misses": misses, "pictures": read, "missing": missing,
-           "tries": tries + 1, "v": VERSION}
+           "complete": complete, "open": earliest is not None and not seen_start, "stop": why,
+           "next": None if complete else iso(t), "misses": misses, "hidden": hidden, "pictures": read,
+           "missing": missing, "tries": tries + (0 if why == "yield" else 1), "v": VERSION}
     log.info("onset %s: %s", inc.get("id"), out)
     return out
 

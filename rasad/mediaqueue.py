@@ -432,7 +432,9 @@ def process_onset_one(cfg, now=None):
             continue
         try:
             with make_session() as session:
-                result = onset.find(cfg, WMS(cfg["eumetview"]["wms_url"], session), inc)
+                # a video asked for meanwhile goes first: the walk hands back and is resumed later
+                result = onset.find(cfg, WMS(cfg["eumetview"]["wms_url"], session), inc,
+                                    stop=lambda: _video_due(cfg, utcnow()))
         except Exception as e:  # noqa: BLE001 - a silent line must never stop the worker
             log.warning("onset of %s: %s", inc.get("id"), e)
             result = {"failed": True}
