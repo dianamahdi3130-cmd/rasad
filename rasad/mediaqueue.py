@@ -28,7 +28,7 @@ _INPUT_FIELDS = ("id", "lat", "lon", "headline", "where", "country", "place", "r
                  "facility", "verdict", "first", "last", "max_frp", "frp_series", "polar", "srcs",
                  "preliminary", "source_grid", "reference_minutes")
 _RESULT_FIELDS = ("clip", "snap", "clip_max_frp", "clip_peak_time", "clip_style", "clip_updated_at",
-                  "clip_note", "unseen_close", "onset")
+                  "clip_note", "unseen_close")
 
 
 def queue_dir(cfg):
@@ -214,12 +214,6 @@ def process_one(cfg, now=None):
                     wms = WMS(cfg["eumetview"]["wms_url"], session)
                     ok = add_clip(worker_cfg, wms, SimpleNamespace(state={}), inc, now,
                                   refresh=bool(job.get("refresh")))
-                    if ok and onset.wanted(inc, cfg):
-                        # the same pictures, walked back from the first sighting (app only for now)
-                        try:
-                            inc["onset"] = onset.find(cfg, wms, inc)
-                        except Exception as e:  # noqa: BLE001 - a silent line must never cost a video
-                            log.warning("onset of %s: %s", inc.get("id"), e)
                 ok = bool(ok and _safe_asset(work, inc.get("clip"))
                           and _safe_asset(work, inc.get("snap")))
             except Exception as e:  # noqa: BLE001
@@ -373,3 +367,113 @@ def discard(cfg, token):
     """Remove a queued job nobody needs any more (a marker that is no longer shown)."""
     if isinstance(token, str) and _TOKEN.fullmatch(token):
         shutil.rmtree(queue_dir(cfg) / token, ignore_errors=True)
+
+
+# ------------------------------------------------------------------ when the heat began (onset.py)
+# A queue of its own, below every video: the walk back reads up to a minute of pictures, and a video a
+# post waits for must never stand behind it (the independent review of 2 Dec 2026).
+
+def onset_dir(cfg):
+    return queue_dir(cfg) / "onset"
+
+
+def _onset_path(cfg, incident_id):
+    return onset_dir(cfg) / (hashlib.sha256(str(incident_id).encode()).hexdigest() + ".json")
+
+
+_ONSET_FIELDS = ("id", "lat", "lon", "first", "place", "priority", "onset")
+
+
+def request_onset(cfg, inc, now):
+    """Ask for a walk back (no network here). One request per incident; a result not taken yet stays."""
+    path = _onset_path(cfg, inc["id"])
+    job = load_json(path, {})
+    if isinstance(job, dict) and (job.get("result") or (job.get("incident") or {}).get("first") == inc.get("first")
+                                  and (job.get("incident") or {}).get("onset") == inc.get("onset")):
+        return False
+    save_json(path, {"incident": {k: copy.deepcopy(inc.get(k)) for k in _ONSET_FIELDS},
+                     "created_at": iso(now)}, compact=True)
+    return True
+
+
+def _video_due(cfg, now):
+    """A video job the worker would take now: the walk back waits for every one of them."""
+    root = queue_dir(cfg)
+    if not root.exists():
+        return False
+    for path in root.iterdir():
+        try:
+            if not (path.is_dir() and not path.is_symlink() and _TOKEN.fullmatch(path.name)):
+                continue
+        except FileNotFoundError:
+            continue
+        job = load_json(path / "job.json", {})
+        if job and _retry_due(cfg, job, load_json(path / "result.json", {}), now):
+            return True
+    return False
+
+
+def process_onset_one(cfg, now=None):
+    """Walk back for one incident when no video is due. Lowest priority of the media worker."""
+    now = now or utcnow()
+    folder = onset_dir(cfg)
+    if not folder.exists() or _video_due(cfg, now):
+        return False
+    paths = []
+    for path in folder.glob("*.json"):
+        try:
+            paths.append((path.stat().st_mtime, path))
+        except FileNotFoundError:
+            pass
+    for _, path in sorted(paths):
+        job = load_json(path, {})
+        inc = job.get("incident") if isinstance(job, dict) else None
+        if job.get("result") or not isinstance(inc, dict) or not inc.get("id"):
+            continue
+        try:
+            with make_session() as session:
+                result = onset.find(cfg, WMS(cfg["eumetview"]["wms_url"], session), inc)
+        except Exception as e:  # noqa: BLE001 - a silent line must never stop the worker
+            log.warning("onset of %s: %s", inc.get("id"), e)
+            result = {"failed": True}
+        if load_json(path, {}).get("incident") != inc:
+            return True                                # asked again meanwhile: the newer request stays
+        save_json(path, dict(job, result=result, finished_at=iso(utcnow())), compact=True)
+        return True
+    return False
+
+
+def consume_onsets(cfg, S, now):
+    """Take finished walks into their incidents (the scanner alone writes incidents)."""
+    folder = onset_dir(cfg)
+    if not folder.exists():
+        return 0
+    by_id = {i.get("id"): i for i in S.incidents}
+    taken = 0
+    for path in folder.glob("*.json"):
+        job = load_json(path, {})
+        inc = by_id.get(((job.get("incident") or {}) if isinstance(job, dict) else {}).get("id"))
+        result = job.get("result") if isinstance(job, dict) else None
+        if inc is None:
+            try:
+                if now - parse_time(job.get("created_at")) > dt.timedelta(days=2):
+                    path.unlink(missing_ok=True)
+            except (TypeError, ValueError, AttributeError):
+                path.unlink(missing_ok=True)
+            continue
+        if not result:
+            continue
+        if not result.get("failed") and result.get("for_first") == inc.get("first"):
+            inc["onset"] = result
+            taken += 1
+        elif result.get("failed"):
+            rec = dict(inc.get("onset") or {})
+            if rec.get("for_first") == inc.get("first"):
+                rec["tries"] = int(rec.get("tries") or 0) + 1      # a failing walk is not asked forever
+                inc["onset"] = rec
+            else:
+                inc["onset"] = {"for_first": inc.get("first"), "complete": False, "tries": 1,
+                                "v": onset.VERSION}
+        path.unlink(missing_ok=True)                   # asked again by the scanner while still wanted
+    return taken
+

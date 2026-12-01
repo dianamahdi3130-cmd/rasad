@@ -7,14 +7,18 @@ the heat can show in the Meteosat-12 pictures long before it:
 - a plant in northern Ghawar, 1 Dec 2026: posted as starting at 23:30 for a streak already strong at
   22:50 in its own video.
 
-The media worker, which reads the same pictures for the video, walks back from the first sighting one
-picture at a time and keeps the earliest picture of the unbroken run of strong heat at the spot. Strong
-heat is the test that drew the thirteen Ghawar sites of 29 Nov from the pictures: the red of the Fire
-Temperature picture above max(110, the picture's median + 70), within a few km of the spot. Small
-flares stay under it, so a plant's usual flare does not make a run (the Ghawar plants showed nothing
-from 23:00 to 01:20 that night).
+The media worker, when it has no video to make (mediaqueue.process_onset_one), walks back from the first
+sighting one picture at a time and keeps the earliest picture of the unbroken run of strong heat at the
+spot. Strong heat is the test that drew the thirteen Ghawar sites of 29 Nov from the pictures: the red of
+the Fire Temperature picture above max(110, the picture's median + 70), within a few km of the spot.
+Small flares stay under it (Abqaiq and Ras Tanura's usual flares on two whole nights: red at most 27), so
+a plant's usual flare does not make a run.
 
-The result is `inc["onset"]`; the app shows it as one line under «أول رصد». Posts do not use it until
+A walk that the time budget or the server cuts short is told as "at least since" and resumed at the next
+idle moment, never as a start it did not reach (the independent review of 2 Dec 2026). Land only: in a
+coastal box mostly of sea, the day's median can sit at the sea's and let sunlit land pass.
+
+The result is `inc["onset"]`; the app shows it as one line under the facts. Posts do not use it until
 the owner says so (CLAUDE.md, «No hot fixes»)."""
 from __future__ import annotations
 
@@ -27,35 +31,46 @@ import numpy as np
 from .patterns import _n
 from .util import box_around, floor_time, iso, log, parse_time
 
-VERSION = 1
+VERSION = 2
 LAYER = "mtg_fd:rgb_firetemperature"
 SETTINGS = {
     "enabled": True,
     "max_hours": 8.0,        # how far back to look; still hot there = "at least" that long
+    "max_age_days": 2.0,     # events older than this are not walked (the server keeps a few days)
     "step_min": 10,          # Meteosat-12 takes a picture every 10 minutes
     "half_km": 12.0,         # the picture asked for: 24 km square around the spot...
     "km_per_px": 0.25,       # ...at full detail (a coarser picture is a blurred copy one picture late)
     "radius_km": 4.0,        # Meteosat places heat to about 3 km
     "misses": 3,             # three pictures in a row without the heat end the run
-    "max_missing": 6,        # pictures the server cannot give before the walk stops
+    "max_missing": 6,        # pictures the server cannot give before this walk stops (resumed later)
     "timeout_s": 20,
-    "budget_s": 60,          # the media worker has other videos to make: a long walk ends as "at least"
-    "min_lead_min": 10,      # an onset is told only when it is at least a picture before the first sighting
+    "budget_s": 60,          # per walk; a longer one is resumed at the worker's next idle moment
+    "max_tries": 6,
+    "min_lead_min": 10,      # told only when at least a picture before the first sighting
 }
-PLACES = ("land", "coast")   # the sea has its own look back (seawatch.look_back)
+PLACES = ("land",)
 
 
 def settings(cfg):
-    return {**SETTINGS, **(cfg.get("onset") or {})}
+    extra = cfg.get("onset")
+    return {**SETTINGS, **(extra if isinstance(extra, dict) else {})}
 
 
-def wanted(inc, cfg):
-    """Heat on land, not walked back yet for its present first sighting."""
+def wanted(inc, cfg, now):
+    """Heat on land that counts, recent, and not walked to the end for its present first sighting."""
     S = settings(cfg)
-    if not S.get("enabled", True) or inc.get("place") not in PLACES or inc.get("preliminary"):
+    if not S.get("enabled", True) or inc.get("place") not in PLACES or inc.get("preliminary") \
+            or inc.get("priority") != "high" or not inc.get("first"):
         return False
-    done = inc.get("onset") or {}
-    return not (done.get("for_first") == inc.get("first") and done.get("v") == VERSION)
+    try:
+        if now - parse_time(inc["first"]) > dt.timedelta(days=float(S["max_age_days"])):
+            return False
+    except (TypeError, ValueError):
+        return False
+    rec = inc.get("onset") or {}
+    if rec.get("v") != VERSION or rec.get("for_first") != inc.get("first"):
+        return True
+    return not rec.get("complete") and int(rec.get("tries") or 0) < int(S["max_tries"])
 
 
 def hot_near(red, bbox, lat, lon, radius_km):
@@ -77,9 +92,12 @@ def hot_near(red, bbox, lat, lon, radius_km):
 
 
 def find(cfg, wms, inc):
-    """Walk back from the first sighting. Returns the record kept on the incident:
-    {"for_first", "seen_from" (earliest picture of the run, or None), "open" (still hot at the oldest
-    picture asked: at least that long), "pictures", "missing", "v"}."""
+    """Walk back from the first sighting, or resume an unfinished walk kept in inc["onset"].
+
+    The record: "for_first"; "seen_from" (the earliest picture of the run found so far, or None);
+    "complete" (three pictures without the heat ended the run, or the window's end was reached);
+    "open" (the start itself was not seen: "at least since"); "stop" (misses, window, budget,
+    missing); "next" (the picture to resume from); counts; "tries"; "v"."""
     S = settings(cfg)
     lat, lon = float(inc["lat"]), float(inc["lon"])
     first = parse_time(inc["first"])
@@ -89,44 +107,62 @@ def find(cfg, wms, inc):
     size = max(16, int(round(2 * half / float(S["km_per_px"]))))
     oldest = first - dt.timedelta(hours=float(S["max_hours"]))
     deadline = time.monotonic() + float(S["budget_s"])
-    t = floor_time(first, int(S["step_min"]))
-    if t >= first:
-        t -= step                                      # the picture of the first sighting itself is known
-    earliest, misses, read, missing, oldest_read = None, 0, 0, 0, None
-    while t >= oldest and time.monotonic() < deadline:
+    prev = inc.get("onset") or {}
+    resume = prev.get("v") == VERSION and prev.get("for_first") == inc["first"] and not prev.get("complete") \
+        and prev.get("next")
+    if resume:
+        t = parse_time(prev["next"])
+        earliest = parse_time(prev["seen_from"]) if prev.get("seen_from") else None
+        misses, read, missing = int(prev.get("misses") or 0), int(prev.get("pictures") or 0), 0
+        tries = int(prev.get("tries") or 0)
+    else:
+        t = floor_time(first, int(S["step_min"]))
+        if t >= first:
+            t -= step                                  # the picture of the first sighting itself is known
+        earliest, misses, read, missing, tries = None, 0, 0, 0, 0
+    stop = None
+    while True:
+        if t < oldest:
+            stop = "window"
+            break
+        if time.monotonic() >= deadline:
+            stop = "budget"
+            break
         img, served = wms.getmap(LAYER, bbox, size, size, t=t, quiet=True, timeout=float(S["timeout_s"]))
         if img is None or (served is not None and abs((served - t).total_seconds()) > 120):
             missing += 1                               # never another moment's picture in its place
             if missing > int(S["max_missing"]):
+                stop = "missing"
                 break
             t -= step
             continue
         read += 1
-        oldest_read = t
         red = np.asarray(img.convert("RGB"))[..., 0]
         if hot_near(red, bbox, lat, lon, float(S["radius_km"])) > 0:
             earliest, misses = t, 0
         else:
             misses += 1
             if misses >= int(S["misses"]):
+                stop = "misses"
                 break
         t -= step
-    still_hot = earliest is not None and oldest_read is not None and earliest == oldest_read \
-        and earliest - step < oldest
-    out = {"for_first": inc["first"], "seen_from": iso(earliest) if earliest else None, "open": bool(still_hot),
-           "pictures": read, "missing": missing, "v": VERSION}
+    complete = stop in ("misses", "window")
+    out = {"for_first": inc["first"], "seen_from": iso(earliest) if earliest else None,
+           "complete": complete, "open": earliest is not None and stop != "misses", "stop": stop,
+           "next": None if complete else iso(t), "misses": misses, "pictures": read, "missing": missing,
+           "tries": tries + 1, "v": VERSION}
     log.info("onset %s: %s", inc.get("id"), out)
     return out
 
 
 def text(inc, cfg):
-    """The app's line, or "" when the pictures show nothing before the first sighting."""
+    """The app's line, or "" when the pictures show nothing at least a picture before the first sighting."""
     rec = inc.get("onset") or {}
-    S = settings(cfg)
-    if rec.get("for_first") != inc.get("first") or not rec.get("seen_from"):
+    if rec.get("v") != VERSION or not rec.get("seen_from") or not inc.get("first"):
         return ""
+    S = settings(cfg)
     first, seen = parse_time(inc["first"]), parse_time(rec["seen_from"])
-    lead = (first - seen).total_seconds() / 60
+    lead = (first - seen).total_seconds() / 60          # from the present first sighting, which can move
     if lead < float(S["min_lead_min"]):
         return ""
     lt = cfg["local_time"]

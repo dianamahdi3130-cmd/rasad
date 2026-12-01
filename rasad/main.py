@@ -26,10 +26,15 @@ def geo_needed(cfg):
 def media_worker(cfg, interval=2.0, max_minutes=340.0, once=False):
     """Render queued clips without owning or saving the scanner's state."""
     from .mediaqueue import process_one
+    try:   # the walk back for when heat began (onset.py), below every video
+        from .mediaqueue import process_onset_one
+    except ImportError:
+        process_onset_one = None
     stop_at = time.monotonic() + max(0.0, float(max_minutes)) * 60
     while once or time.monotonic() < stop_at:
         try:
-            worked = process_one(cfg)
+            # videos first; the walk back for when heat began (onset.py) only when no video is due
+            worked = process_one(cfg) or bool(process_onset_one and process_onset_one(cfg))
         except Exception:  # noqa: BLE001
             log.exception("media worker failed; pending jobs remain available for retry")
             worked = False

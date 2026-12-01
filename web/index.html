@@ -1663,7 +1663,7 @@ function cardHTML(it){
         <span class="stripe ${c.cls}${cat === "candidate" ? " spot" : ""}"></span>
         <span class="main">
           <span class="top">${kindHTML(cat)}${sevHTML(it)}${it.alerted ? sentTag() : ""}${signalCount(it) ? `<span class="tag sig-n" title="مؤشرات تستحق الانتباه">⚠ ${esc(signalWord(signalCount(it)))}</span>` : ""}
-            <span class="when">${Number.isFinite(Date.parse(it.first)) ? "بدأ " + ago(it.first) : "آخر رصد " + ago(it.last)}</span></span>
+            <span class="when">${Number.isFinite(Date.parse(it.first)) ? "أول رصد " + ago(it.first) : "آخر رصد " + ago(it.last)}</span></span>
           <h3>${bidi(it.headline)}</h3>
           <span class="where">${bidi(it.where||"")}</span>
           ${chainHTML(it)}
@@ -2161,7 +2161,7 @@ function reportHTML(it){
     <dl class="rp-grid">
       ${row("النوع", esc(it.category_text || CAT[cat][0]))}
       ${row("المكان", esc(PLACE[it.place] || "غير محدد") + (it.region_name ? " · " + esc(it.region_name) : ""))}
-      ${row("بدأ", esc(it.start_text || "—"))}
+      ${row("أول رصد", esc(it.start_text || "—"))}
       ${row("آخر رصد", esc(it.last_text || "—"))}
       ${row("الإحداثيات", `<bdi dir="ltr">${it.lat.toFixed(5)}, ${it.lon.toFixed(5)}</bdi>`)}
       ${row("الشدة", esc(cardStrengthText(it)) + (it.size ? " · " + esc(it.size) : ""))}
@@ -2677,7 +2677,7 @@ function archivedHTML(a){
     <div class="sub">${bidi(a.where || "")}</div>
     <div class="verdict">${dialHTML(c)}<div class="v"><span class="badge ${c.cls}">${esc(a.verdict || "غير محدد")}</span><span class="lvl">${esc(c.label)}: ${esc(c.level)}</span><p>${esc(a.reason || "")}</p></div></div>
     <dl class="facts">
-      <div class="fact"><dt>بدأ</dt><dd>${esc(when(a.first))}</dd></div>
+      <div class="fact"><dt>أول رصد</dt><dd>${esc(when(a.first))}</dd></div>
       <div class="fact"><dt>آخر رصد</dt><dd>${esc(when(a.last))}</dd></div>
       <div class="fact"><dt>الشدة</dt><dd><b>${esc(cardStrengthText(a))}</b>${a.size ? `<small> · ${esc(a.size)}</small>` : ""}</dd></div>
       <div class="fact"><dt>المكان</dt><dd>${esc(PLACE[a.place] || "غير محدد")}${a.region_name ? `<small> · ${esc(a.region_name)}</small>` : ""}</dd></div>
@@ -2751,7 +2751,7 @@ function renderPlaces(){
         <div class="co">${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</div>
         <div class="near">${near.length
           ? `<b>${plural(near.length, "حدث واحد", "حدثان", "أحداث", "حدثاً")}</b> ضمن ${km} كم${high ? `، منها ${high} مهم` : ""}${fresh ? ` <span class="badge v-likely">جديد ${fresh}</span>` : ""}
-             <button type="button" data-id="${esc(top.id)}">${bidi(top.headline)}<small>${Number.isFinite(Date.parse(top.first)) ? "بدأ " + ago(top.first) : "آخر رصد " + ago(top.last)} · على بعد ${Math.round(kmBetween(p.lat, p.lon, top.lat, top.lon))} كم</small></button>`
+             <button type="button" data-id="${esc(top.id)}">${bidi(top.headline)}<small>${Number.isFinite(Date.parse(top.first)) ? "أول رصد " + ago(top.first) : "آخر رصد " + ago(top.last)} · على بعد ${Math.round(kmBetween(p.lat, p.lon, top.lat, top.lon))} كم</small></button>`
           : `<span class="none">لا أحداث ضمن ${km} كم خلال ${PERIOD_AR[S.hours]}.</span>`}</div>
         <div class="actions">
           <button class="btn" type="button" data-place="map" data-i="${i}">${icon("pin")}على الخريطة</button>
