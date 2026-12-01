@@ -237,6 +237,16 @@ class AlertUpdateIntegrationTests(unittest.TestCase):
         inc.update(headline="حرارة جديدة مستمرة في السعودية")
         self.assertIn("تحديث: الحرارة مؤكدة الآن", alert_message(inc, self.cfg, update=True, threaded=True))
 
+    def test_a_first_post_names_its_time_the_first_sighting_not_the_start(self):
+        # The time is Rasad's first sighting: the heat may have shown in the pictures earlier
+        # (HGOSP 3, 29 Nov 2026: «البداية: 12:30» for heat seen since 05:40).
+        from rasad.brain import alert_message
+        inc = self.incident()
+        inc.update(headline="حريق في البحر قرب مضيق هرمز", reason="رصده قمران", where="في البحر قرب مضيق هرمز")
+        text = alert_message(inc, self.cfg)
+        self.assertIn("🕒 <b>أول رصد:</b> 13:00 بتوقيت بغداد", text)
+        self.assertNotIn("البداية", text)
+
     def test_a_finished_event_gets_rasads_reading_once_under_its_post(self):
         self.cfg["reading"] = {"enabled": True}
         self.change_incident(alerted_max_frp=164, clip_max_frp=164, clip_peak_time="2026-11-08T11:50:00Z",
