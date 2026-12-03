@@ -91,3 +91,28 @@ Not settled: NASA's night passes are to be checked.
 maximum, `clip.min_span` 6) shows a red of 10 as white-hot. The owner saw «a big fire» in it. With
 `min_span` 30 the same pictures look as faint as they are. For the weekly list: the channel's video
 should keep one honest range.
+
+## 3 Dec: two «pairs» that were one picture served twice (Duba 20:10 and Didamar 21:00)
+
+**Found while building the app's heat-picture section.** EUMETView answered the 21:10 picture of the
+Didamar box with the 21:00 picture again: the same bytes (md5 `56e7e9d2…` for 18:00 and 18:10 UTC), and
+no `Warning` header saying a nearer time was used.
+
+**All sea-finder-alone posts since 26 Nov, checked the same way** (a 24 km box at each post, both slots):
+- **7 of 9: two different pictures.** These are the posts of 26, 29 and 30 Nov, Bardkhun on 1 Dec, and
+  three on 2-3 Dec.
+- **2 of 9: one picture twice.**
+  - `20261203-1710_26.939_35.504`, the Red Sea 50 km south of Duba: 17:10 and 17:20 UTC identical.
+  - `20261203-1800_26.527_56.510`, Didamar: 18:00 and 18:10 UTC identical.
+
+**Why the finder counted them.** `seawatch` trusts a picture unless the server's `Warning` header names
+another time (`_valid_time`: `actual is None` passes). It never compares a picture with the one before.
+The alert video already drops a picture equal to the one before it (`twopanel.render`).
+
+**What it means.** Both posts rest on one picture, below the bar a single picture needs (`strong`: a rise
+of 15 with a glow of 4; Didamar's was 7.7). Both are most likely wrong posts.
+
+**The fix, for the owner's yes.** A picture identical to the box's picture before it is not a new
+picture: no sighting, no pair, and it should be asked again later. It changes a decision only when the
+server repeats itself. To be built with a test from these two cases, with the app's section already
+showing such a picture as «الخادم أعاد الصورة السابقة نفسها».
