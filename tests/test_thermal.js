@@ -197,3 +197,36 @@ test("the page: a third section, its screen, its route, its key and the incident
   assert.doesNotMatch(js, /هجوم|استهداف|ضربة/, "never a cause word");
   assert.match(js, /view\.eumetsat\.int/);
 });
+
+test("the held last picture says the highest reading of the video's time, its missing pictures' too", () => {
+  // the Jafurah video of 25 Nov 2026: 13, 64, 9, 45 MW; a 64 MW reading next to a repeated picture
+  const t0 = T("2026-12-03T18:00:00Z"), series = [["2026-12-03T18:00:00Z", 13], ["2026-12-03T18:21:00Z", 64], ["2026-12-03T18:40:00Z", 9]];
+  const times = [t0, t0 + 1200000, t0 + 2400000];            // the 18:20 picture was a repeat, left out
+  const r = H.readingsAt(times, series);
+  assert.deepEqual(r.measured, [13, 64, 9], "18:21 is within half a picture of 18:20");
+  const kept = [t0, t0 + 2400000];
+  const rk = H.readingsAt(kept, series);
+  assert.deepEqual(rk.measured, [13, 9]);
+  assert.equal(H.holdPeak(rk.measured, rk.shown), 13, "its pictures alone would end on 13");
+  assert.deepEqual(H.readingsWithin(series, kept[0], kept[1]), [13, 64, 9]);
+  assert.equal(H.holdPeak(rk.measured, rk.shown, H.readingsWithin(series, kept[0], kept[1])), 64, "the video's whole time: 64");
+  assert.equal(H.holdPeak([5, 9], [5, 9]), null, "the last reading is the highest: nothing to add");
+  assert.equal(H.holdPeak([], []), null);
+});
+
+test("the colour range's top is the speck's own brightest in the video's pictures", () => {
+  const {b, pics, t0} = pictures(9, {r: 78, c: 103, v: 60, from: 3});
+  const sp = H.findSpeck(pics, b, {first: t0 + 3 * 600000, place: "sea"});
+  assert.ok(sp.mask && sp.mask.length === b.nx * b.ny, "the speck's pixels come back with it");
+  assert.equal(H.speckTop(sp.mask, pics.map(p => p.red)), 60);
+  assert.equal(H.speckTop(sp.mask, pics.slice(0, 3).map(p => p.red)), 5, "a video of the pictures before it: the sea's");
+});
+
+test("the page lets go of the heat section where it lets go of «قبل وبعد»", () => {
+  const html = web("index.html");
+  const lock = /function lock\(reason\)\{[\s\S]*?\n\}/.exec(html)[0];
+  assert.match(lock, /if \(hasTH\(\)\) TH\.leave\(\);/, "a closed door leaves nothing of it behind");
+  const route = /function route\(\)\{[\s\S]*?\n\}/.exec(html)[0];
+  assert.ok(route.indexOf("if (thermal && hasBA()) BA.leave();") < route.indexOf("if (TH.route(h)) return;"),
+    "«قبل وبعد» lets go before the heat section takes the fires off the map");
+});

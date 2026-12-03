@@ -282,7 +282,13 @@ function findSpeck(pics, box, opts = {}) {
     const at = after.find(i => strength[i] >= Math.max(vis, 0.5 * peak));
     fireIdx = at == null ? null : at;
   }
-  return {gx: sc / sw, gy: sr / sw, found, strength, speckMax, fireIdx, night};
+  return {gx: sc / sw, gy: sr / sw, found, strength, speckMax, fireIdx, night, mask: speck};
+}
+// the speck's brightest pixel over some pictures (the top of the colour range of a video of them)
+function speckTop(mask, reds) {
+  let top = 0;
+  for (const red of reds) for (let k = 0; k < mask.length; k++) if (mask[k] && red[k] > top) top = red[k];
+  return top;
 }
 // the part of the picture shown: `zoom` times nearer than the 40 km read, centred on the circle
 function cropOf(gx, gy, box, zoom) {
@@ -315,6 +321,21 @@ function readingsAt(times, series, from = 0) {
   return {measured, shown};
 }
 const mwText = v => (v < 10 ? v.toFixed(1) : String(Math.round(v))) + " MW";
+// the readings of the video's time, its pictures' own and those whose picture is missing or a repeat
+function readingsWithin(series, t0, t1) {
+  const slot = STEP / 2 + MIN;
+  return (Array.isArray(series) ? series : []).map(r => Array.isArray(r) ? [Date.parse(r[0]), +r[1]] : null)
+    .filter(r => r && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[1] >= 0 && r[0] >= t0 - slot && r[0] <= t1 + slot)
+    .map(r => r[1]);
+}
+// the highest reading of the video's time for its held last picture, when higher than the one it shows
+// (rasad/twopanel.py _hold_peak: the Jafurah video of 25 Nov 2026 ended on 9.4 MW for a 64 MW event)
+function holdPeak(measured, shown, others = []) {
+  const values = [...measured, ...others].filter(x => x != null);
+  if (!values.length) return null;
+  const top = Math.max(...values), last = shown.length ? shown[shown.length - 1] : null;
+  return last == null || top > last + 0.05 ? top : null;
+}
 // the frames of the video: two pictures a second, the opening circle where the fire appears, the
 // last picture held. Returns [{pic, hold, reveal}] (reveal: 0..1 while the circle opens)
 function filmFrames(n, fireAt) {
@@ -338,7 +359,7 @@ const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x
 
 TH._ = {parseRoute, routeOf, parsePlace, timesBetween, windowFor, latestTime, floorStep, boxOf, wmsUrl, clockOf, dayOf,
   stampOf, timeOfStamp, timeOfLocal, localOf, lut, quantile, scaleOf, shade, sunElevation, findSpeck, cropOf,
-  gridOfTap, placeOfGrid, readingsAt, mwText, filmFrames, fitTitle, blobOf,
+  gridOfTap, placeOfGrid, readingsAt, readingsWithin, holdPeak, speckTop, mwText, filmFrames, fitTitle, blobOf,
   STEP, MAX_PICS, FW, FH, PW, PH, LX, RX, PY, HEAT, LOOK, SPAN};
 if (typeof document === "undefined") return;       // Node: only the helpers above
 
@@ -393,12 +414,13 @@ TH.route = function (h) {
 TH.isOpen = () => !!(V || (home && !home.hidden));
 TH.busy = () => picking || TH.isOpen();
 TH.leave = function () { stopPick(); closeViewer(); closeChooser(); };      // the app moved to another screen
+const back = to => { if (typeof leave === "function") leave(to); else goRoute(to); };   // the page's own «رجوع»
 TH.escape = function () {
   const shot = el("#shot");
   if (shot && !shot.hidden && shot.dataset.th) { closeShot(); return; }
-  if (V) TH.back(); else goRoute(from || "");
+  if (V) TH.back(); else back(from || "");
 };
-TH.back = function () { goRoute("th"); };          // from the pictures to the choice of a place
+TH.back = function () { back("th"); };          // from the pictures to the choice of a place
 TH.go = function (hash) {
   const cur = decodeURIComponent(location.hash.slice(1));
   if (!cur.startsWith("th")) from = cur;
@@ -433,7 +455,7 @@ function chooserHTML() {
     <div class="th-hero"><span class="th-kicker">${ICON.heat} الصور الحرارية</span>
       <b>صور القمر الأوروبي كل 10 دقائق</b>
       <p>اضغط على الخريطة لاختيار موقع، أو على نقطة حدث. يمكنك أيضاً كتابة الإحداثيات.</p></div>
-    <form class="th-find" id="thFind"><input id="thFindQ" type="text" inputmode="decimal" placeholder="26.5273, 56.5103" aria-label="الإحداثيات" autocomplete="off">
+    <form class="th-find" id="thFind"><input id="thFindQ" type="text" dir="ltr" placeholder="26.5273, 56.5103" aria-label="الإحداثيات" autocomplete="off">
       <button class="btn" type="submit">اعرض</button><button class="btn" type="button" data-act="close">إغلاق</button></form>
     ${recent.length ? `<p class="th-label">آخر الأحداث</p><div class="th-list">${recent.map(row).join("")}</div>` : ""}
   </div>`;
@@ -443,7 +465,7 @@ function onHomeClick(e) {
   const b = e.target.closest("[data-act],[data-ev]");
   if (!b) return;
   if (b.dataset.ev) { goRoute("th:i:" + b.dataset.ev); return; }
-  if (b.dataset.act === "close") goRoute(from || "");
+  if (b.dataset.act === "close") back(from || "");
 }
 function onHomeSubmit(e) {
   if (!e.target || e.target.id !== "thFind") return;
@@ -464,6 +486,7 @@ function startPick() {
       interactive: false}).addTo(pickLayer);
   }
   S.map.on("click", onPick);
+  document.body.classList.add("th-picking");
 }
 function stopPick() {
   if (!picking) return;
@@ -474,6 +497,7 @@ function stopPick() {
     if (S.layer) S.layer.addTo(S.map);
   }
   pickLayer = null;
+  document.body.classList.remove("th-picking");
 }
 function onPick(e) {
   const at = e.containerPoint;
@@ -564,6 +588,7 @@ function setWindow(fromT, toT, focus) {
   let idx = times.findIndex(t => t >= floorStep(focus));
   v.idx = idx < 0 ? times.length - 1 : idx;
   v.speck = null; v.scale = null; v.still = null; v.panelCache.clear();
+  v.gen = (v.gen || 0) + 1;                       // the pictures of an earlier window are no longer asked for
   const r = el("#thRange");
   if (r) { r.max = String(Math.max(0, times.length - 1)); r.value = String(v.idx); }
   const at = el("#thAt");
@@ -595,50 +620,56 @@ function pixelsOf(bitmap, nx, ny) {
   g.drawImage(bitmap, 0, 0, nx, ny);
   return g.getImageData(0, 0, nx, ny).data;
 }
-async function loadOne(v, t) {
-  if (v.pics.has(t)) return v.pics.get(t);
+// one time's two pictures; a time already asked for is waited for, never asked twice
+function loadOne(v, t) {
+  const have = v.pics.get(t);
+  if (have) return have.wait || Promise.resolve(have);
   const rec = {t, state: "loading"};
   v.pics.set(t, rec);
-  try {
-    const [heat, look] = await Promise.all([fetchPicture(HEAT, t, v.ctl.signal),
-      fetchPicture(LOOK, t, v.ctl.signal).catch(() => null)]);
-    if (V !== v) return rec;
-    const data = pixelsOf(heat, v.box.nx, v.box.ny), N = v.box.nx * v.box.ny, red = new Uint8Array(N);
-    let seen = 0;
-    for (let k = 0; k < N; k++) { red[k] = data[k * 4]; if (data[k * 4 + 3] > 0) seen++; }
-    if (seen < 0.5 * N) { rec.state = "missing"; return rec; }       // the server has no picture there
-    rec.red = red; rec.look = look; rec.state = "ok";
-  } catch (e) {
-    rec.state = v.ctl.signal.aborted ? "aborted" : "failed";
-    if (rec.state === "failed") v.failed++;
-  }
-  return rec;
+  rec.wait = (async () => {
+    try {
+      const [heat, look] = await Promise.all([fetchPicture(HEAT, t, v.ctl.signal),
+        fetchPicture(LOOK, t, v.ctl.signal).catch(() => null)]);
+      if (V !== v) return rec;
+      const data = pixelsOf(heat, v.box.nx, v.box.ny), N = v.box.nx * v.box.ny, red = new Uint8Array(N);
+      let seen = 0;
+      for (let k = 0; k < N; k++) { red[k] = data[k * 4]; if (data[k * 4 + 3] > 0) seen++; }
+      if (seen < 0.5 * N) { rec.state = "missing"; return rec; }       // the server has no picture there
+      rec.red = red; rec.look = look; rec.state = "ok";
+    } catch (e) {
+      rec.state = v.ctl.signal.aborted ? "aborted" : "failed";
+      if (rec.state === "failed") v.failed++;
+    }
+    return rec;
+  })();
+  return rec.wait;
 }
 async function loadAll() {
-  const v = V;
+  const v = V, gen = v && v.gen;
   if (!v || !v.times.length) { setStatus("لا صور في هذه المدة."); return; }
+  const live = () => V === v && v.gen === gen;
   // the picture on screen first, then outwards from it
   const order = v.times.map((t, i) => [Math.abs(i - v.idx), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]).filter(t => !v.pics.has(t));
   let done = 0;
   const total = order.length;
   const run = async () => {
-    while (order.length && V === v) {
+    while (order.length && live()) {
       const t = order.shift();
       await loadOne(v, t);
       done++;
-      if (V !== v) return;
+      if (!live()) return;
       if (total) setStatus(`تُحمّل الصور… ${done} من ${total}`);
       if (t === v.times[v.idx] || done % 4 === 0) { refreshSpeck(); paint(); }
     }
   };
   await Promise.all([run(), run(), run(), run()]);
-  if (V !== v) return;
+  if (!live()) return;
   markRepeats(v);
   refreshSpeck(true);
   paint();
   const ok = v.times.filter(t => (v.pics.get(t) || {}).state === "ok").length;
   setStatus(ok ? `${ok} صورة من ${v.times.length} في هذه المدة.` + (v.failed ? " بعض الصور لم تصل؛ اضغط «اذهب» لإعادة المحاولة." : "")
-    : "خادم الصور الأوروبي لا يستجيب الآن، أو لا صور لهذا الوقت. حاول بعد قليل.");
+    : "خادم الصور الأوروبي لا يستجيب الآن، أو لا صور لهذا الوقت. اضغط «اذهب» بعد قليل.");
 }
 // a picture the same as the one before it is another moment's copy, never a picture of its own
 function markRepeats(v) {
@@ -660,9 +691,17 @@ function refreshSpeck(force) {
   sp.n = ok.length;
   sp.idx = ok.map(x => x.i);
   v.speck = sp;
-  v.scale = scaleOf(ok[0].p.red, sp.speckMax, v.look);
+  v.scale = rangeScale(v);
   v.still = null;
-  v.panelCache.clear();
+}
+// as on the alert's video: dark up to the first picture's usual brightness, the speck's own top at the
+// top, both read from the pictures of the video as chosen (from «يبدأ» to «ينتهي»)
+function rangeScale(v) {
+  const ok = usable(v).filter(x => x.i >= v.a && x.i <= v.b);
+  const pics = ok.length ? ok : usable(v);
+  if (!pics.length) return null;
+  const top = v.speck ? speckTop(v.speck.mask, pics.map(x => x.p.red)) : 0;
+  return scaleOf(pics[0].p.red, top, v.look);
 }
 function circleOf(v) {
   if (v.circle.mode === "manual" && v.circle.gx != null) return {gx: v.circle.gx, gy: v.circle.gy, crop: v.circle.crop};
@@ -717,13 +756,13 @@ function logoPattern(g) {     // the channel's logo in staggered rows (drawn fai
 }
 // the heat panel of one picture at the current crop and colours (kept: the video draws it 12 times)
 function heatPanel(v, i, crop) {
-  const t = v.times[i], key = `${t}|${crop.c0},${crop.r0},${crop.cw},${crop.ch}|${v.look}`;
+  const s = v.scale || {lo: 0, hi: 4, top: 10};
+  const t = v.times[i], key = `${t}|${crop.c0},${crop.r0},${crop.cw},${crop.ch}|${s.lo},${s.hi},${s.top}`;
   if (v.panelCache.has(key)) return v.panelCache.get(key);
   const p = v.pics.get(t);
   const small = document.createElement("canvas");
   small.width = crop.cw; small.height = crop.ch;
   const sg = small.getContext("2d"), img = sg.createImageData(crop.cw, crop.ch);
-  const s = v.scale || {lo: 0, hi: 4, top: 10};
   for (let r = 0; r < crop.ch; r++) for (let c = 0; c < crop.cw; c++) {
     const val = p && p.red ? p.red[(crop.r0 + r) * v.box.nx + crop.c0 + c] : 0, k = shade(val, s) * 3, o = (r * crop.cw + c) * 4;
     img.data[o] = COLORS[k]; img.data[o + 1] = COLORS[k + 1]; img.data[o + 2] = COLORS[k + 2]; img.data[o + 3] = 255;
@@ -909,7 +948,7 @@ function callout(g, v, look, f, k, r) {
   if (f.hold && look.peak != null) { val = look.peak; caption = "أعلى شدة"; }
   if (val == null) { look.since = null; return; }
   if (look.since == null || k < look.since) look.since = k;
-  const grow = smooth((k - look.since + 1) / (FPS * 0.45));
+  const grow = f.still ? 1 : smooth((k - look.since + 1) / (FPS * 0.45));     // it draws itself in on the video
   const cx = LX + look.crop.tx, cy = PY + look.crop.ty;
   const sx = look.crop.tx > PW * 0.62 ? -1 : 1, sy = look.crop.ty < PH * 0.30 ? 1 : -1;
   const text = mwText(val);
@@ -1011,8 +1050,8 @@ function onSheetClick(e) {
       const to = Math.min(t1 + HOUR, end);
       setWindow(Math.max(t0, to - most), to, cur);
     }
-  } else if (act === "from") { v.a = Math.min(v.idx, v.b); if (v.idx > v.b) v.b = v.idx; renderSpan(); }
-  else if (act === "to") { v.b = Math.max(v.idx, v.a); if (v.idx < v.a) v.a = v.idx; renderSpan(); }
+  } else if (act === "from") { v.a = v.idx; if (v.b < v.a) v.b = v.times.length - 1; v.scale = rangeScale(v); paint(); }
+  else if (act === "to") { v.b = v.idx; if (v.a > v.b) v.a = 0; v.scale = rangeScale(v); paint(); }
   else if (act === "auto" || act === "manual") {
     v.circle.mode = act;
     if (act === "auto") { v.circle.gx = v.circle.gy = null; v.circle.crop = null; }
@@ -1027,7 +1066,7 @@ function onSheetClick(e) {
   } else if (act === "look") {
     v.look = b.dataset.look;
     for (const x of sheet().querySelectorAll('[data-act="look"]')) x.setAttribute("aria-pressed", String(x.dataset.look === v.look));
-    refreshSpeck(true); paint();
+    v.scale = rangeScale(v); paint();
   } else if (act === "film") takeFilm();
 }
 function onSheetSubmit(e) {
@@ -1038,11 +1077,15 @@ function onSheetSubmit(e) {
   const v = V, end = latestTime(Date.now()), at = Math.min(floorStep(t), end);
   if (t > end + STEP) say("أحدث صورة متاحة الآن " + clockOf(end));
   const i = v.times.indexOf(at);
-  // a time inside the window: go to it (and try again pictures that did not arrive); else a new window around it
-  if (i >= 0 && !v.failed) { stopPlay(); v.idx = i; paint(); return; }
-  for (const [tt, p] of v.pics) if (p.state === "failed") v.pics.delete(tt);
-  v.failed = 0;
   stopPlay();
+  const retry = () => { for (const [tt, p] of v.pics) if (p.state === "failed" || p.state === "aborted") v.pics.delete(tt); v.failed = 0; };
+  if (i >= 0) {                      // a time inside the window: go to it, and ask again for the pictures that did not arrive
+    v.idx = i;
+    if (v.failed) { retry(); v.gen = (v.gen || 0) + 1; loadAll(); }
+    paint();
+    return;
+  }
+  retry();                           // else a new window around it
   setWindow(at - 90 * MIN, Math.min(at + 90 * MIN, end), at);
 }
 function onStageTap(e) {
@@ -1085,75 +1128,94 @@ function filmType() {
   const kinds = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   return kinds.find(k => { try { return MediaRecorder.isTypeSupported(k); } catch (e) { return false; } }) || null;
 }
-function closeShot() { const box = el("#shot"); if (box) { box.hidden = true; box.innerHTML = ""; delete box.dataset.th; } }
+let filmUrl = null;              // the last video's address, let go when another is made or the box closes
+function closeShot() {
+  const box = el("#shot");
+  if (box) { box.hidden = true; box.innerHTML = ""; delete box.dataset.th; }
+  if (filmUrl) { URL.revokeObjectURL(filmUrl); filmUrl = null; }
+}
 const button = (id, text, primary) => `<button class="btn${primary ? " primary" : ""}" type="button" id="${id}">${text}</button>`;
+// The box of the video (#shot) is the page's: Escape and the phone's «رجوع» hide it (index.html), and
+// whatever this video was doing stops then: the wait, the name form, the recording.
 async function takeFilm() {
   const v = V, box = el("#shot"), type = filmType();
   if (!box) return;
   stopPlay();
+  if (filmUrl) { URL.revokeObjectURL(filmUrl); filmUrl = null; }
   box.dataset.th = "1";
+  const gone = () => V !== v || box.hidden || box.dataset.th !== "1";
+  const say2 = html => { box.innerHTML = html; box.hidden = false; };
   if (!type || !document.createElement("canvas").captureStream) {
-    box.innerHTML = `<p>هذا المتصفح لا يسجّل الفيديو.</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`;
-    box.hidden = false; el("#thShotClose").onclick = closeShot;
+    say2(`<p>هذا المتصفح لا يسجّل الفيديو.</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`);
+    el("#thShotClose").onclick = closeShot;
     return;
   }
-  // every picture of the video must be in hand first
+  // every picture of the video must be in hand first (a picture being read is waited for)
   const want = v.times.slice(v.a, v.b + 1);
   if (want.some(t => !v.pics.has(t) || v.pics.get(t).state === "loading")) {
-    box.innerHTML = `<p role="status">تنتظر الصور حتى تكتمل…</p>`;
-    box.hidden = false;
+    say2(`<p role="status">تنتظر الصور حتى تكتمل…</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`);
+    el("#thShotClose").onclick = closeShot;
     await Promise.all(want.map(t => loadOne(v, t)));
-    if (V !== v) { closeShot(); return; }
+    if (gone()) { if (V !== v) closeShot(); return; }
     markRepeats(v); refreshSpeck(true);
   }
   const keep = [];
   for (let i = v.a; i <= v.b; i++) if ((v.pics.get(v.times[i]) || {}).state === "ok") keep.push(i);
   if (keep.length < 2) {
-    box.innerHTML = `<p>الفيديو يحتاج صورتين على الأقل في المدة المختارة.</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`;
-    box.hidden = false; el("#thShotClose").onclick = closeShot;
-    return;
-  }
-  const named = await new Promise(res => {          // the name at the top of the video, as the owner writes it
-    box.innerHTML = `<form class="th-filmname" id="thFilmName"><label for="thFilmTitle">النص أعلى الفيديو</label>
-      <input id="thFilmTitle" type="text" maxlength="90" autocomplete="off" value="${esc(v.title)}">
-      <label for="thFilmSub">السطر الثاني (البلد)</label>
-      <input id="thFilmSub" type="text" maxlength="60" autocomplete="off" value="${esc(v.sub || "")}">
-      <div class="actions">${button("thFilmGo", "سجّل الفيديو", true)}${button("thShotClose", "إلغاء")}</div></form>`;
-    box.hidden = false;
-    const input = el("#thFilmTitle");
-    if (input && input.focus) input.focus();
-    el("#thFilmGo").onclick = () => res(true);
-    el("#thFilmName").addEventListener("submit", e => { e.preventDefault(); res(true); });
-    el("#thShotClose").onclick = () => res(false);
-  });
-  if (!named || V !== v) { closeShot(); return; }
-  v.title = String(el("#thFilmTitle").value || "").trim() || v.title;
-  v.sub = String(el("#thFilmSub").value || "").trim();
-  await ready();
-  box.innerHTML = `<canvas id="thFilmCanvas" width="${FW}" height="${FH}" aria-label="الفيديو أثناء التسجيل"></canvas>
-    <p id="thFilmStatus" role="status">جارٍ تسجيل الفيديو…</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`;
-  let cancel = false;
-  el("#thShotClose").onclick = () => { cancel = true; closeShot(); };
-  let blob = null;
-  try { blob = await record(v, keep, el("#thFilmCanvas"), type, share => { const s = el("#thFilmStatus"); if (s) s.textContent = `جارٍ تسجيل الفيديو… ${Math.round(share * 100)}%`; }, () => cancel || V !== v); }
-  catch (e) { blob = null; }
-  if (cancel || V !== v) return;
-  if (!blob) {
-    box.innerHTML = `<p>تعذّر تسجيل الفيديو. حاول مرة أخرى.</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`;
+    say2(`<p>الفيديو يحتاج صورتين على الأقل في المدة المختارة.</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`);
     el("#thShotClose").onclick = closeShot;
     return;
   }
-  const ext = blob.type.includes("mp4") ? "mp4" : "webm";
+  const named = await new Promise(res => {          // the name at the top of the video, as the owner writes it
+    say2(`<form class="th-filmname" id="thFilmName"><label for="thFilmTitle">النص أعلى الفيديو</label>
+      <input id="thFilmTitle" type="text" maxlength="90" autocomplete="off" value="${esc(v.title)}">
+      <label for="thFilmSub">السطر الثاني (البلد)</label>
+      <input id="thFilmSub" type="text" maxlength="60" autocomplete="off" value="${esc(v.sub || "")}">
+      <div class="actions">${button("thFilmGo", "سجّل الفيديو", true)}${button("thShotClose", "إلغاء")}</div></form>`);
+    const input = el("#thFilmTitle");
+    if (input && input.focus) input.focus();
+    const watch = setInterval(() => { if (gone()) { clearInterval(watch); res(false); } }, 250);
+    const done = ok => { clearInterval(watch); res(ok); };
+    el("#thFilmGo").onclick = () => done(true);
+    el("#thFilmName").addEventListener("submit", e => { e.preventDefault(); done(true); });
+    el("#thShotClose").onclick = () => done(false);
+  });
+  if (!named || gone()) { closeShot(); return; }
+  v.title = String(el("#thFilmTitle").value || "").trim() || v.title;
+  v.sub = String(el("#thFilmSub").value || "").trim();
+  await ready();
+  if (gone()) { closeShot(); return; }
+  say2(`<canvas id="thFilmCanvas" width="${FW}" height="${FH}" aria-label="الفيديو أثناء التسجيل"></canvas>
+    <p id="thFilmStatus" role="status">جارٍ تسجيل الفيديو… أبقِ الشاشة مفتوحة.</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`);
+  let cancel = false;
+  el("#thShotClose").onclick = () => { cancel = true; closeShot(); };
+  let out = {blob: null, away: false};
+  try {
+    out = await record(v, keep, el("#thFilmCanvas"), type, share => {
+      const st = el("#thFilmStatus"); if (st) st.textContent = `جارٍ تسجيل الفيديو… ${Math.round(share * 100)}% · أبقِ الشاشة مفتوحة.`;
+    }, () => cancel || gone());
+  } catch (e) { out = {blob: null, away: false}; }
+  if (cancel || gone()) { closeShot(); return; }
+  if (!out.blob) {
+    say2(`<p>${out.away ? "توقف التسجيل لأن التطبيق خرج من الشاشة. أعد التسجيل وأبقِ الشاشة مفتوحة حتى ينتهي."
+      : "تعذّر تسجيل الفيديو. حاول مرة أخرى."}</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`);
+    el("#thShotClose").onclick = closeShot;
+    return;
+  }
+  const blob = out.blob, ext = blob.type.includes("mp4") ? "mp4" : "webm";
   const name = `ALFAQAAR-thermal-${v.lat.toFixed(3)}_${v.lon.toFixed(3)}-${stampOf(v.times[keep[keep.length - 1]])}.${ext}`;
-  const file = typeof File === "function" ? new File([blob], name, {type: blob.type}) : null, url = URL.createObjectURL(blob);
+  const file = typeof File === "function" ? new File([blob], name, {type: blob.type}) : null;
+  filmUrl = URL.createObjectURL(blob);
   const canShare = !!(file && navigator.canShare && navigator.canShare({files: [file]}));
-  box.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>
-    <div class="actions"><a class="btn primary" href="${url}" download="${esc(name)}">حفظ الفيديو</a>
-    ${canShare ? button("thShare", "مشاركة") : ""}${button("thShotClose", "إغلاق")}</div>`;
-  el("#thShotClose").onclick = () => { closeShot(); URL.revokeObjectURL(url); };
+  say2(`<video src="${filmUrl}" controls playsinline preload="metadata"></video>
+    <div class="actions"><a class="btn primary" href="${filmUrl}" download="${esc(name)}">حفظ الفيديو</a>
+    ${canShare ? button("thShare", "مشاركة") : ""}${button("thShotClose", "إغلاق")}</div>`);
+  el("#thShotClose").onclick = closeShot;
   if (canShare) el("#thShare").onclick = () => navigator.share({files: [file]}).catch(() => {});
 }
-// the pictures `keep` (indices of v.times) drawn frame by frame and recorded at 24 frames a second
+// The pictures `keep` (indices of v.times) drawn frame by frame and recorded at 24 frames a second, in
+// real time. A page that leaves the screen stops its clock (a phone pauses it, a browser slows it to a
+// tick a second), so pictures would be skipped: the recording stops then and says so ({away: true}).
 async function record(v, keep, canvas, type, onProgress, cancelled) {
   const g = canvas.getContext("2d");
   // the video's own copy of the times: only its pictures, so the time line and the first sighting match
@@ -1161,15 +1223,15 @@ async function record(v, keep, canvas, type, onProgress, cancelled) {
   const fire = v.speck && v.speck.fireIdx != null && v.circle.mode === "auto" ? v.speck.idx[v.speck.fireIdx] : null;
   const fireAt = fire == null ? null : keep.indexOf(fire);
   const look = lookOf(sub, v.title, 0, keep.length - 1);
-  // the strengths at the video's own pictures
+  // the strengths at the video's own pictures, and the highest of its whole time for the held last one
   look.mw = v.series ? readingsAt(sub.times, v.series, fireAt != null && fireAt >= 0 ? fireAt : 0) : null;
-  if (look.mw) {
-    const vals = look.mw.measured.filter(x => x != null), lastShown = look.mw.shown[keep.length - 1];
-    look.peak = vals.length && (lastShown == null || Math.max(...vals) > lastShown + 0.05) ? Math.max(...vals) : null;
-  }
+  look.peak = look.mw ? holdPeak(look.mw.measured, look.mw.shown, readingsWithin(v.series, sub.times[0], sub.times[sub.times.length - 1])) : null;
   look.fireFrom = fireAt != null && fireAt >= 0 ? fireAt : null;
-  // the video's pictures share one colour range and one crop with the screen
   const frames = filmFrames(keep.length, fireAt != null && fireAt > 0 ? fireAt : null);
+  let away = !!document.hidden;
+  const onVis = () => { if (document.hidden) away = true; };
+  document.addEventListener("visibilitychange", onVis);
+  const stop = () => away || cancelled();
   drawFrame(g, sub, look, frames[0], 0);
   const stream = canvas.captureStream(FPS), chunks = [];
   const recorder = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: 12000000});
@@ -1178,20 +1240,24 @@ async function record(v, keep, canvas, type, onProgress, cancelled) {
   recorder.start(200);
   const started = performance.now();
   let last = -1;
-  await new Promise(res => {
-    const step = () => {
-      if (cancelled()) return res();
-      const k = Math.floor((performance.now() - started) / 1000 * FPS);
-      if (k >= frames.length) return res();
-      if (k !== last) { drawFrame(g, sub, look, frames[k], k); last = k; onProgress(k / frames.length); }
-      setTimeout(step, 1000 / FPS / 2);              // also when the page is not in front
-    };
-    step();
-  });
-  if (recorder.state !== "inactive") recorder.stop();
-  await stopped;
-  stream.getTracks().forEach(track => track.stop());
-  return cancelled() || !chunks.length ? null : new Blob(chunks, {type: type.split(";")[0]});
+  try {
+    await new Promise(res => {
+      const step = () => {
+        if (stop()) return res();
+        const k = Math.floor((performance.now() - started) / 1000 * FPS);
+        if (k >= frames.length) return res();
+        if (k !== last) { drawFrame(g, sub, look, frames[k], k); last = k; onProgress(k / frames.length); }
+        setTimeout(step, 1000 / FPS / 2);
+      };
+      step();
+    });
+  } finally {
+    document.removeEventListener("visibilitychange", onVis);
+    if (recorder.state !== "inactive") recorder.stop();
+    await stopped.catch(() => null);
+    stream.getTracks().forEach(track => track.stop());
+  }
+  return {blob: stop() || !chunks.length ? null : new Blob(chunks, {type: type.split(";")[0]}), away};
 }
 
 /* ------------------------------------------------------------------ start */
@@ -1217,7 +1283,7 @@ const STYLE = `
 #thSheet{padding:0;overflow-y:auto;background:var(--bg,#0a101c)}
 .th-app{--s:var(--surface,#111a2b);--l:var(--line,#24314c);--f:var(--fg,#e8edf6);--m:var(--muted,#93a0b8);--a:var(--accent,#ff7a1a);
   max-width:1180px;margin:0 auto;padding:0 12px 28px;color:var(--f);font:14px/1.6 var(--font-ui,system-ui)}
-.th-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 0;background:var(--bg,#0a101c)}
+.th-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 0 10px;background:var(--bg,#0a101c)}
 .th-titles{display:flex;flex-direction:column;min-width:0}
 .th-titles b{font:800 17px/1.4 var(--font-display,var(--font-ui,system-ui));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .th-titles span{color:var(--m);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1242,7 +1308,7 @@ const STYLE = `
 .th-k{color:var(--m);font-weight:700;font-size:12.5px;min-width:52px}
 .th-row .btn[aria-pressed="true"]{border-color:var(--a);background:color-mix(in srgb,var(--a) 18%,var(--s));color:var(--f)}
 .th-span,.th-hint{color:var(--m);font-size:12.5px}
-.th-row input[type=datetime-local]{font:14px var(--font-ui,system-ui);padding:7px 10px;border-radius:10px;border:1px solid var(--l);background:var(--bg,#0a101c);color:var(--f);color-scheme:dark}
+.th-row input[type=datetime-local]{font:14px var(--font-ui,system-ui);padding:7px 10px;border-radius:10px;border:1px solid var(--l);background:var(--bg,#0a101c);color:var(--f)}
 .th-actions{display:flex;gap:8px;margin-top:14px}
 .th-actions .btn{display:inline-flex;align-items:center;gap:8px}
 .th-note{color:var(--m);font-size:12px;margin-top:10px}
@@ -1251,7 +1317,8 @@ const STYLE = `
 .th-filmname input{font:16px var(--font-ui,system-ui);padding:10px 12px;border-radius:10px;border:1px solid var(--line,#24314c);background:var(--surface,#111a2b);color:var(--fg,#e8edf6)}
 #shot video{max-width:min(960px,94vw);width:100%;border-radius:10px;background:#000}
 #thFilmCanvas{max-width:min(960px,94vw);width:100%;height:auto;border-radius:10px}
-.th-home{position:fixed;z-index:1500;top:calc(var(--top-h,58px) + 10px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));
+body.th-picking .leaflet-container{cursor:crosshair}
+.th-home{position:fixed;z-index:1500;top:calc(var(--top,58px) + 10px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));
   max-height:min(62vh,560px);overflow-y:auto;border-radius:16px;border:1px solid var(--line,#24314c);background:color-mix(in srgb,var(--surface,#111a2b) 94%,transparent);
   box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(8px);color:var(--fg,#e8edf6);font:14px/1.6 var(--font-ui,system-ui)}
 .th-card{padding:14px 14px 12px}

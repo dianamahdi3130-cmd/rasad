@@ -1840,7 +1840,10 @@ function route(){
   const thermal = h === "th" || h.startsWith("th:");
   setSection(hasTH() && thermal ? "thermal" : hasBA() && (h === "ba" || h.startsWith("ba:")) ? "imagery" : "fires");
   if (hasTH()){
-    if (TH.route(h)) { if (hasBA()) BA.leave(); return; }      // the heat pictures, over whatever was open
+    // «قبل وبعد» lets go first: leaving it puts the fires back on the map, which the heat section's
+    // choosing takes off again (the other way round the fires would stay tappable under it)
+    if (thermal && hasBA()) BA.leave();
+    if (TH.route(h)) return;                // the heat pictures, over whatever was open
     TH.leave();
   } else if (thermal) h = "";
   if (hasBA()){
@@ -2900,6 +2903,7 @@ function lock(reason){
   S.locked = true; S.me = null; S.items = []; S.meta = null; S.loaded = false; S.sel = null; S.arcSel = null; S.tl = null;
   clearInterval(S.playTimer); S.playing = false;
   if (hasBA()) BA.leave();
+  if (hasTH()) TH.leave();            // its pictures, its list of events and its dots on the map go too
   for (const id of ["#sheet", "#adminSheet", "#shot", "#timeBar"]) $(id).hidden = true;
   for (const id of ["#detail", "#adminBody", "#shot", "#viewStats", "#viewPlaces", "#viewSources", "#arcOut", "#report"]) { const el = $(id); el.innerHTML = ""; el._html = ""; }
   setList('<div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>');
