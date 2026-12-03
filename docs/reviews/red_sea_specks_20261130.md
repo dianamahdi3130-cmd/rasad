@@ -66,3 +66,28 @@ the Red Sea, this one).
 - **The step.** Make the sea finder's own posts app-only until the surge is understood:
   `seawatch.alerts: false`. NASA-confirmed sea fires would still be posted.
 - **Then.** Read the pictures of a surge night and find what makes the specks.
+
+## 3 Dec, 21:00 Baghdad: a faint pair north-west of Didamar (Strait of Hormuz), posted
+
+**The post.** `20261203-1800_26.527_56.510`: «حريق في البحر قرب مضيق هرمز», «مرجّح», posted at 21:30 with its video.
+- **What the finder saw.** Only Rasad's sea finder saw it, in the pictures of 21:00 and 21:10.
+- **How faint.** A rise of 7.7, not `strong`; `flame` was set.
+
+**The pictures** (read from EUMETView in this session, 56.0-57.0 E, 26.2-26.9 N, 0.25 km).
+- **The pair.** At the point, red 10 against a sea of 1 at 21:00 and 21:10, green 1 and blue 2. Nothing
+  there at 20:30-20:50 or at 21:20-21:40.
+- **Specks around.** Faint specks of red 11-13, each in one picture, 13-15 km away: at 21:20, 21:30 and
+  21:40.
+- **A wide faint patch.** At 21:50 and 22:00 a faint warm area of 90-122 km² (red ≥ 5, at most 13-15,
+  no short-wave glow) lay west of the point and then over it.
+- **For comparison.** The burning tanker off Khasab on 1 Dec rose 16 above the sea at 01:40, when NASA
+  measured 15 MW, and 23 at 04:30 with a clear glow (green 12, blue 11).
+
+**Reading.** Faint, short heat at a place with no history, inside a night of faint warm patches that come
+and go without a flame's glow. That looks more like the pictures' specks or a weather effect than a fire.
+Not settled: NASA's night passes are to be checked.
+
+**The video stretches faint heat.** The alert template's colour range (`twopanel`: `top` = the speck's own
+maximum, `clip.min_span` 6) shows a red of 10 as white-hot. The owner saw «a big fire» in it. With
+`min_span` 30 the same pictures look as faint as they are. For the weekly list: the channel's video
+should keep one honest range.
