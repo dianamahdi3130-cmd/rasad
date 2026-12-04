@@ -13,8 +13,8 @@ test("links: a place with its window and name, an event, the chooser", () => {
   const v = {lat: 26.5273, lon: 56.5103, from: T("2026-12-03T17:30:00Z"), to: T("2026-12-03T19:00:00Z"), name: "ديدامر; المضيق"};
   const h = H.routeOf(v);
   assert.equal(h, "th:26.52730,56.51030,202612031730,202612031900;ديدامر; المضيق");
-  assert.deepEqual(H.parseRoute(h), {view: "point", lat: 26.5273, lon: 56.5103, from: v.from, to: v.to, name: "ديدامر; المضيق"});
-  assert.deepEqual(H.parseRoute("th:26.5,56.5"), {view: "point", lat: 26.5, lon: 56.5, from: null, to: null, name: ""});
+  assert.deepEqual(H.parseRoute(h), {view: "point", lat: 26.5273, lon: 56.5103, from: v.from, to: v.to, name: "ديدامر; المضيق", shape: null});
+  assert.deepEqual(H.parseRoute("th:26.5,56.5"), {view: "point", lat: 26.5, lon: 56.5, from: null, to: null, name: "", shape: null});
   assert.deepEqual(H.parseRoute("th:i:20261203-1800_26.527_56.510"), {view: "incident", id: "20261203-1800_26.527_56.510"});
   assert.equal(H.routeOf({id: "20261203-1800_26.527_56.510"}), "th:i:20261203-1800_26.527_56.510");
   assert.deepEqual(H.parseRoute("th"), {view: "chooser"});
@@ -229,4 +229,42 @@ test("the page lets go of the heat section where it lets go of «قبل وبعد
   const route = /function route\(\)\{[\s\S]*?\n\}/.exec(html)[0];
   assert.ok(route.indexOf("if (thermal && hasBA()) BA.leave();") < route.indexOf("if (TH.route(h)) return;"),
     "«قبل وبعد» lets go before the heat section takes the fires off the map");
+});
+
+test("a square or a circle drawn on the map: its link, its box and the view that shows it whole", () => {
+  const sq = {lat: 25.1946, lon: 49.3594, shape: {kind: "square", halfH: 1.5, halfW: 2}};
+  const h = H.routeOf(sq);
+  assert.equal(h, "th:25.19460,49.35940,q=1.50x2.00");
+  assert.deepEqual(H.parseRoute(h).shape, {kind: "square", halfH: 1.5, halfW: 2});
+  const ci = H.parseRoute("th:26.5,56.5,202612031730,202612031930,r=2.50;ديدامر");
+  assert.deepEqual(ci.shape, {kind: "circle", r: 2.5});
+  assert.equal(ci.from, T("2026-12-03T17:30:00Z")); assert.equal(ci.name, "ديدامر");
+  assert.equal(H.parseRoute("th:26.5,56.5").shape, null, "a plain place has no shape");
+  assert.equal(H.parseRoute("th:26.5,56.5,r=0").shape, null);
+  assert.equal(H.parseRoute("th:26.5,56.5,r=500").shape, null, "150 km at most");
+  // a small circle is shown near, a big square from further away; the box read always holds it
+  const small = H.fitShape({kind: "circle", r: 2.5}), big = H.fitShape({kind: "square", halfH: 30, halfW: 40});
+  assert.equal(small.half, 20); assert.ok(small.zoom > 3);
+  assert.ok(big.half > 40 && big.zoom >= 1);
+  assert.deepEqual(H.fitShape(null), {half: 20, zoom: 2}, "no shape: the alert video's own view");
+  const b = H.boxOf(26.5, 56.5, big.half);
+  assert.ok((b.n - b.s) * 111.32 >= 2 * 30 && b.ny > 160, "a wider box for a big shape");
+});
+
+test("the drawn shape lands on the panels where it is, at its size", () => {
+  const b = H.boxOf(25.1946, 49.3594), crop = H.cropOf(b.nx / 2 - 0.5, b.ny / 2 - 0.5, b, 4);
+  const sq = H.shapeOnPanel({kind: "square", halfH: 2, halfW: 2}, b, crop);
+  const half = H.PW / crop.cw / 2 + 1;                       // the view starts on a whole pixel of the picture
+  assert.ok(Math.abs(sq.cx - H.PW / 2) < half && Math.abs(sq.cy - H.PH / 2) < half, "centred, as the view is");
+  const kmPerPanel = crop.ch * 0.25;                        // the view's height in km
+  assert.ok(Math.abs(sq.hh - 2 / kmPerPanel * H.PH) < 1, "2 km of a " + kmPerPanel + " km view");
+  const ci = H.shapeOnPanel({kind: "circle", r: 1}, b, crop);
+  assert.ok(Math.abs(ci.r - 1 / kmPerPanel * H.PH) < 2);
+  // two corners -> the square between them; a centre and an edge -> the circle
+  const s2 = H.squareOfCorners({lat: 25.18, lon: 49.34}, {lat: 25.21, lon: 49.38});
+  assert.ok(Math.abs(s2.lat - 25.195) < 1e-9 && Math.abs(s2.shape.halfH - 0.015 * 110.9) < 1e-6);
+  const c2 = H.circleOfPoints({lat: 25.19, lon: 49.36}, {lat: 25.19, lon: 49.38});
+  assert.ok(Math.abs(c2.shape.r - 0.02 * 111.32 * Math.cos(25.19 * Math.PI / 180)) < 1e-6);
+  assert.equal(H.shapeText({kind: "square", halfH: 1.5, halfW: 2}), "مربع 4 × 3 كم");
+  assert.equal(H.shapeText({kind: "circle", r: 2.5}), "دائرة نصف قطرها 2.5 كم");
 });

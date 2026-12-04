@@ -79,9 +79,10 @@ function windowFor(it, now) {
   }
   return {from: end - 3 * HOUR, to: end};
 }
-// the box read around the place: 40 km high, as wide as the panels' shape (rasad/twopanel.py)
-function boxOf(lat, lon) {
-  const halfH = HALF_KM, halfW = HALF_KM * PW / PH;
+// the box read around the place: 40 km high, as wide as the panels' shape (rasad/twopanel.py); wider
+// when a shape drawn on the map needs it
+function boxOf(lat, lon, halfKm = HALF_KM) {
+  const halfH = Math.max(HALF_KM, +halfKm || HALF_KM), halfW = halfH * PW / PH;
   const nx = Math.max(64, Math.round(2 * halfW / PX_KM)), ny = Math.max(64, Math.round(2 * halfH / PX_KM));
   const dlat = halfH / 111.32, dlon = halfW / (111.32 * Math.max(Math.cos(lat * Math.PI / 180), 0.05));
   return {lat, lon, nx, ny, w: lon - dlon, s: lat - dlat, e: lon + dlon, n: lat + dlat};
@@ -93,6 +94,19 @@ function wmsUrl(layer, b, t) {
     ["HEIGHT", String(b.ny)], ["FORMAT", "image/png"], ["TRANSPARENT", "TRUE"],
     ["TIME", new Date(t).toISOString().slice(0, 19) + ".000Z"], ["EXCEPTIONS", "application/vnd.ogc.se_xml"]];
   return WMS_URL + "?" + q.map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+}
+// a shape drawn on the map: a square (half height and half width, km) or a circle (radius, km)
+const MAX_SHAPE_KM = 150;
+function shapeOf(token) {
+  let m = /^q=(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(token || "");
+  if (m && +m[1] > 0 && +m[2] > 0 && +m[1] <= MAX_SHAPE_KM && +m[2] <= MAX_SHAPE_KM) return {kind: "square", halfH: +m[1], halfW: +m[2]};
+  m = /^r=(\d+(?:\.\d+)?)$/.exec(token || "");
+  if (m && +m[1] > 0 && +m[1] <= MAX_SHAPE_KM) return {kind: "circle", r: +m[1]};
+  return null;
+}
+function shapeToken(sh) {
+  if (!sh) return "";
+  return sh.kind === "square" ? `q=${(+sh.halfH).toFixed(2)}x${(+sh.halfW).toFixed(2)}` : `r=${(+sh.r).toFixed(2)}`;
 }
 function parseRoute(h) {
   h = String(h || "");
@@ -106,16 +120,50 @@ function parseRoute(h) {
   const lat = +p[0], lon = +p[1];
   if (p.length < 2 || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 75 || Math.abs(lon) > 180)
     return {view: "chooser"};
-  const from = timeOfStamp(p[2]), to = timeOfStamp(p[3]);
-  return {view: "point", lat, lon, from: from != null && to != null && to >= from ? from : null,
-    to: from != null && to != null && to >= from ? to : null, name};
+  const stamps = p.slice(2).map(timeOfStamp).filter(t => t != null);
+  const shape = p.slice(2).map(shapeOf).find(Boolean) || null;
+  const from = stamps[0], to = stamps[1];
+  const ok = from != null && to != null && to >= from;
+  return {view: "point", lat, lon, from: ok ? from : null, to: ok ? to : null, name, shape};
 }
 function routeOf(v) {
   if (v.id) return "th:i:" + v.id;
   let h = `th:${(+v.lat).toFixed(5)},${(+v.lon).toFixed(5)}`;
   if (v.from != null && v.to != null) h += "," + stampOf(v.from) + "," + stampOf(v.to);
+  if (v.shape) h += "," + shapeToken(v.shape);
   if (v.name) h += ";" + v.name;
   return h;
+}
+// the read box and the zoom that show a drawn shape whole, with room around it
+function fitShape(sh) {
+  if (!sh) return {half: HALF_KM, zoom: 2};
+  const needH = sh.kind === "square" ? Math.max(sh.halfH, sh.halfW * PH / PW) : sh.r;    // the shape's half height in the panels' shape
+  const viewH = Math.max(needH * 1.6, 3);                                                     // the view's half height, km
+  const half = Math.max(HALF_KM, viewH * 1.25);
+  return {half, zoom: Math.max(1, Math.min(8, half / viewH))};
+}
+// a shape on the panels: its centre and size in panel points, for the view `crop` of the box `b`
+function shapeOnPanel(sh, b, crop) {
+  const kmX = PW / (crop.cw * PX_KM), kmY = PH / (crop.ch * PX_KM);    // panel points per km
+  const cx = ((b.lon - b.w) / (b.e - b.w) * b.nx - crop.c0) / crop.cw * PW;
+  const cy = ((b.n - b.lat) / (b.n - b.s) * b.ny - crop.r0) / crop.ch * PH;
+  return sh.kind === "square" ? {kind: "square", cx, cy, hw: sh.halfW * kmX, hh: sh.halfH * kmY}
+    : {kind: "circle", cx, cy, r: sh.r * (kmX + kmY) / 2};
+}
+// the square of a drawn rectangle (south-west and north-east corners) and the circle of a centre and an edge
+function squareOfCorners(a, c) {
+  const lat = (a.lat + c.lat) / 2, lon = (a.lon + c.lon) / 2;
+  const halfH = Math.abs(a.lat - c.lat) / 2 * 110.9, halfW = Math.abs(a.lon - c.lon) / 2 * 111.32 * Math.cos(lat * Math.PI / 180);
+  return {lat, lon, shape: {kind: "square", halfH: Math.max(0.2, halfH), halfW: Math.max(0.2, halfW)}};
+}
+function circleOfPoints(center, edge) {
+  const r = Math.hypot((edge.lat - center.lat) * 110.9, (edge.lon - center.lon) * 111.32 * Math.cos(center.lat * Math.PI / 180));
+  return {lat: center.lat, lon: center.lon, shape: {kind: "circle", r: Math.max(0.2, r)}};
+}
+const kmWords = v => (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace(/\.0$/, "");
+function shapeText(sh) {
+  if (!sh) return "";
+  return sh.kind === "square" ? `مربع ${kmWords(2 * sh.halfW)} × ${kmWords(2 * sh.halfH)} كم` : `دائرة نصف قطرها ${kmWords(sh.r)} كم`;
 }
 // "26.23, 50.83", Arabic digits too
 function parsePlace(text) {
@@ -357,7 +405,8 @@ function fitTitle(text, measure, room) {      // the largest size that fits, els
 }
 const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
-TH._ = {parseRoute, routeOf, parsePlace, timesBetween, windowFor, latestTime, floorStep, boxOf, wmsUrl, clockOf, dayOf,
+TH._ = {parseRoute, routeOf, shapeOf, shapeToken, fitShape, shapeOnPanel, squareOfCorners, circleOfPoints, shapeText,
+  parsePlace, timesBetween, windowFor, latestTime, floorStep, boxOf, wmsUrl, clockOf, dayOf,
   stampOf, timeOfStamp, timeOfLocal, localOf, lut, quantile, scaleOf, shade, sunElevation, findSpeck, cropOf,
   gridOfTap, placeOfGrid, readingsAt, readingsWithin, holdPeak, speckTop, mwText, filmFrames, fitTitle, blobOf,
   STEP, MAX_PICS, FW, FH, PW, PH, LX, RX, PY, HEAT, LOOK, SPAN};
@@ -407,13 +456,19 @@ TH.route = function (h) {
     stopPick(); closeChooser();
     const w = r.from != null ? {from: r.from, to: Math.min(r.to, latestTime(Date.now()))} : windowFor(null, Date.now());
     openViewer({lat: r.lat, lon: r.lon, title: r.name || `${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}`, sub: "",
-      headline: r.name || "موقع مختار", first: null, verdict: "", place: null, series: null, from: w.from, to: w.to});
+      headline: r.name || (r.shape ? shapeText(r.shape) : "موقع مختار"), first: null, verdict: "", place: null, series: null,
+      from: w.from, to: w.to, shape: r.shape});
   } else openChooser();
   return true;
 };
 TH.isOpen = () => !!(V || (home && !home.hidden));
 TH.busy = () => picking || TH.isOpen();
-TH.leave = function () { stopPick(); closeViewer(); closeChooser(); };      // the app moved to another screen
+TH.leave = function () {                       // the app moved to another screen
+  stopPick(); closeViewer(); closeChooser();
+  // the detailed map this section switched on goes back to the map that was there
+  if (draw.base && typeof pickBase === "function" && typeof baseName === "function" && baseName() === "sat") pickBase(draw.base);
+  draw.base = null;
+};
 const back = to => { if (typeof leave === "function") leave(to); else goRoute(to); };   // the page's own «رجوع»
 TH.escape = function () {
   const shot = el("#shot");
@@ -440,6 +495,7 @@ function openChooser() {
     document.body.appendChild(home);
   }
   home.innerHTML = chooserHTML();
+  home.classList.toggle("th-compact", draw.mode !== "point");
   home.hidden = false;
   startPick();
 }
@@ -451,10 +507,17 @@ function chooserHTML() {
     return `<button type="button" class="th-ev" data-ev="${esc(it.id)}"><b>${esc(it.headline || "")}</b>
       <span>${esc(it.where || "")}</span><small>${Number.isFinite(t) ? esc(clockOf(t) + " · " + dayOf(t)) : ""}</small></button>`;
   };
+  const mode = draw.mode, sat = typeof baseName === "function" && baseName() === "sat";
+  const modeBtn = (m, t) => `<button class="btn" type="button" data-act="mode" data-mode="${m}" aria-pressed="${mode === m}">${t}</button>`;
   return `<div class="th-card">
     <div class="th-hero"><span class="th-kicker">${ICON.heat} الصور الحرارية</span>
-      <b>صور القمر الأوروبي كل 10 دقائق</b>
-      <p>اضغط على الخريطة لاختيار موقع، أو على نقطة حدث. يمكنك أيضاً كتابة الإحداثيات.</p></div>
+      <b>صور القمر الأوروبي كل 10 دقائق</b></div>
+    <div class="th-modes" role="group" aria-label="ما تختاره على الخريطة">${modeBtn("point", "نقطة")}${modeBtn("square", "مربع")}${modeBtn("circle", "دائرة")}
+      <button class="btn" type="button" data-act="detail" aria-pressed="${sat}">خريطة تفصيلية</button></div>
+    <p class="th-pickhint" id="thPickHint">${esc(pickHint())}</p>
+    <div class="th-drawn" id="thDrawn" ${draw.result ? "" : "hidden"}><b id="thShapeText">${esc(draw.result ? shapeText(draw.result.shape) : "")}</b>
+      <button class="btn primary" type="button" data-act="showshape">اعرض الصور الحرارية</button>
+      <button class="btn" type="button" data-act="clearshape">امسح</button></div>
     <form class="th-find" id="thFind"><input id="thFindQ" type="text" dir="ltr" placeholder="26.5273, 56.5103" aria-label="الإحداثيات" autocomplete="off">
       <button class="btn" type="submit">اعرض</button><button class="btn" type="button" data-act="close">إغلاق</button></form>
     ${recent.length ? `<p class="th-label">آخر الأحداث</p><div class="th-list">${recent.map(row).join("")}</div>` : ""}
@@ -465,7 +528,108 @@ function onHomeClick(e) {
   const b = e.target.closest("[data-act],[data-ev]");
   if (!b) return;
   if (b.dataset.ev) { goRoute("th:i:" + b.dataset.ev); return; }
-  if (b.dataset.act === "close") back(from || "");
+  const act = b.dataset.act;
+  if (act === "close") back(from || "");
+  else if (act === "mode") setDrawMode(b.dataset.mode);
+  else if (act === "detail") {               // the app's own high-detail satellite map, or back to the plain map
+    if (typeof pickBase === "function") pickBase(typeof baseName === "function" && baseName() === "sat" ? (draw.base || "map") : (draw.base = baseName(), "sat"));
+    b.setAttribute("aria-pressed", String(typeof baseName === "function" && baseName() === "sat"));
+  } else if (act === "showshape" && draw.result) goRoute(routeOf({lat: draw.result.lat, lon: draw.result.lon, shape: draw.result.shape}));
+  else if (act === "clearshape") { clearShape(); renderDrawn(); }
+}
+function pickHint() {
+  if (draw.mode === "square") return draw.first ? "اضغط الزاوية المقابلة" : "اسحب على الخريطة لرسم المربع، أو اضغط زاويتين متقابلتين. حرّك الخريطة بإصبعين.";
+  if (draw.mode === "circle") return draw.first ? "اضغط على حافة الدائرة" : "اسحب من المركز إلى الحافة، أو اضغط المركز ثم الحافة. حرّك الخريطة بإصبعين.";
+  return "اضغط على الخريطة لاختيار موقع، أو على نقطة حدث. يمكنك أيضاً كتابة الإحداثيات.";
+}
+function renderDrawn() {
+  const hint = el("#thPickHint"), box = el("#thDrawn"), t = el("#thShapeText");
+  if (hint) hint.textContent = pickHint();
+  if (box) box.hidden = !draw.result;
+  if (t) t.textContent = draw.result ? shapeText(draw.result.shape) : "";
+}
+
+/* ---------- a square or a circle drawn on the map: a drag, or two taps ---------- */
+const draw = {mode: "point", down: null, first: null, firstMark: null, layer: null, result: null, base: null, touch: ""};
+const DRAW_EVENTS = [["pointerdown", onDrawDown], ["pointermove", onDrawMove], ["pointerup", onDrawUp], ["pointercancel", () => { draw.down = null; }]];
+function setDrawMode(mode) {
+  if (!picking || typeof S !== "object" || !S || !S.map) return;
+  const map = S.map, box = map.getContainer(), was = draw.mode !== "point";
+  draw.mode = mode;
+  draw.first = null;
+  if (draw.firstMark && draw.layer) { draw.layer.removeLayer(draw.firstMark); draw.firstMark = null; }
+  const on = mode !== "point";
+  if (on && !was) {                       // one finger draws; two fingers still move and zoom the map
+    map.dragging.disable();
+    if (map.doubleClickZoom) map.doubleClickZoom.disable();
+    if (map.boxZoom) map.boxZoom.disable();
+    draw.touch = box.style.touchAction;
+    box.style.touchAction = "none";
+    for (const [type, fn] of DRAW_EVENTS) box.addEventListener(type, fn);
+  } else if (!on && was) {
+    for (const [type, fn] of DRAW_EVENTS) box.removeEventListener(type, fn);
+    box.style.touchAction = draw.touch || "";
+    map.dragging.enable();
+    if (map.doubleClickZoom) map.doubleClickZoom.enable();
+    if (map.boxZoom) map.boxZoom.enable();
+    draw.down = null;
+  }
+  if (home) {
+    for (const x of home.querySelectorAll('[data-act="mode"]')) x.setAttribute("aria-pressed", String(x.dataset.mode === mode));
+    home.classList.toggle("th-compact", on);       // while drawing the card keeps only what drawing needs
+  }
+  renderDrawn();
+}
+function onDrawDown(e) {
+  if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) { draw.down = null; return; }   // a second finger zooms
+  if (e.target.closest && e.target.closest(".leaflet-control")) return;
+  const pt = S.map.mouseEventToContainerPoint(e);
+  draw.down = {id: e.pointerId, x: pt.x, y: pt.y, moved: false, at: S.map.containerPointToLatLng(pt)};
+  try { S.map.getContainer().setPointerCapture(e.pointerId); } catch (err) { /* the moves still arrive */ }
+}
+function onDrawMove(e) {
+  const d = draw.down;
+  if (!d || e.pointerId !== d.id) return;
+  const pt = S.map.mouseEventToContainerPoint(e);
+  if (!d.moved && Math.hypot(pt.x - d.x, pt.y - d.y) < 8) return;
+  d.moved = true;
+  setShape(d.at, S.map.containerPointToLatLng(pt));
+  e.preventDefault();
+}
+function onDrawUp(e) {
+  const d = draw.down;
+  if (!d || e.pointerId !== d.id) return;
+  draw.down = null;
+  if (d.moved) { renderDrawn(); return; }
+  if (!draw.first) {                         // a tap: the first sets a corner (or the centre), the second the other
+    clearShape();
+    draw.first = d.at;
+    draw.firstMark = root.L.circleMarker(d.at, {radius: 6, color: "#fff", weight: 2, fillColor: "#e83e3e", fillOpacity: 1, interactive: false}).addTo(drawLayer());
+  } else {
+    const a = draw.first;
+    draw.first = null;
+    setShape(a, d.at);
+  }
+  renderDrawn();
+}
+function drawLayer() { if (!draw.layer) draw.layer = root.L.layerGroup().addTo(S.map); return draw.layer; }
+function clearShape() {
+  if (draw.layer) draw.layer.clearLayers();
+  draw.firstMark = null; draw.first = null; draw.result = null; draw.shapeLayer = null;
+}
+// the shape as it is drawn, red as it will be on the pictures
+function setShape(a, b) {
+  const L = root.L, lay = drawLayer(), A = {lat: a.lat, lon: a.lng}, B = {lat: b.lat, lon: b.lng};
+  if (draw.firstMark) { lay.removeLayer(draw.firstMark); draw.firstMark = null; }
+  if (draw.shapeLayer) { lay.removeLayer(draw.shapeLayer); draw.shapeLayer = null; }
+  const style = {color: "#e83e3e", weight: 3, fillColor: "#e83e3e", fillOpacity: 0.12, interactive: false};
+  if (draw.mode === "square") {
+    draw.result = squareOfCorners(A, B);
+    draw.shapeLayer = L.rectangle(L.latLngBounds(a, b), style).addTo(lay);
+  } else {
+    draw.result = circleOfPoints(A, B);
+    draw.shapeLayer = L.circle(a, {...style, radius: draw.result.shape.r * 1000}).addTo(lay);
+  }
 }
 function onHomeSubmit(e) {
   if (!e.target || e.target.id !== "thFind") return;
@@ -490,6 +654,10 @@ function startPick() {
 }
 function stopPick() {
   if (!picking) return;
+  setDrawMode("point");
+  clearShape();
+  if (draw.layer && typeof S === "object" && S && S.map) S.map.removeLayer(draw.layer);
+  draw.layer = null;
   picking = false;
   if (typeof S === "object" && S && S.map) {
     S.map.off("click", onPick);
@@ -500,6 +668,7 @@ function stopPick() {
   document.body.classList.remove("th-picking");
 }
 function onPick(e) {
+  if (draw.mode !== "point") return;               // a square or a circle is drawn by the pointer, not chosen by a click
   const at = e.containerPoint;
   let best = null, bestD = 24;
   for (const it of items()) {
@@ -514,8 +683,9 @@ function onPick(e) {
 /* ------------------------------------------------------------------ the viewer */
 function openViewer(o) {
   closeViewer();
-  const box = boxOf(o.lat, o.lon);
-  V = {...o, box, times: [], pics: new Map(), idx: 0, a: 0, b: 0, zoom: 2, look: "channel", circle: {mode: "auto", gx: null, gy: null},
+  const fit = fitShape(o.shape), box = boxOf(o.lat, o.lon, fit.half);
+  V = {...o, shape: o.shape || null, fit, box, times: [], pics: new Map(), idx: 0, a: 0, b: 0, zoom: fit.zoom, look: "channel",
+    circle: {mode: o.shape ? "shape" : "auto", gx: null, gy: null},
     speck: null, scale: null, playing: null, ctl: new AbortController(), loading: 0, failed: 0, panelCache: new Map(), poster: null};
   const s = sheet();
   s.innerHTML = viewerHTML();
@@ -560,12 +730,14 @@ function viewerHTML() {
       <button class="btn" type="button" data-act="from">يبدأ من هذه الصورة</button>
       <button class="btn" type="button" data-act="to">ينتهي عند هذه الصورة</button>
       <span class="th-span" id="thSpan"></span></div>
-    <div class="th-row"><span class="th-k">الدائرة</span>
-      <button class="btn" type="button" data-act="auto" aria-pressed="true">تلقائية</button>
-      <button class="btn" type="button" data-act="manual" aria-pressed="false">يدوية</button>
-      <small class="th-hint" id="thHint">توضع على البقعة التي ارتفعت حرارتها قرب الموقع</small></div>
+    <div class="th-row"><span class="th-k">العلامة</span>
+      ${v.shape ? `<button class="btn" type="button" data-act="shape" aria-pressed="true">${v.shape.kind === "square" ? "المربع المرسوم" : "الدائرة المرسومة"}</button>` : ""}
+      <button class="btn" type="button" data-act="auto" aria-pressed="${!v.shape}">دائرة تلقائية</button>
+      <button class="btn" type="button" data-act="manual" aria-pressed="false">دائرة يدوية</button>
+      <small class="th-hint" id="thHint">${v.shape ? esc(shapeText(v.shape)) + "، بالأحمر في الصورتين والفيديو" : "توضع على البقعة التي ارتفعت حرارتها قرب الموقع"}</small></div>
     <div class="th-row"><span class="th-k">التكبير</span>
-      ${[1, 2, 3].map(z => `<button class="btn" type="button" data-act="zoom" data-z="${z}" aria-pressed="${z === 2}">×${z}</button>`).join("")}
+      ${v.shape ? `<button class="btn" type="button" data-act="zoom" data-z="fit" aria-pressed="true">ملاءمة الشكل</button>` : ""}
+      ${[1, 2, 3].map(z => `<button class="btn" type="button" data-act="zoom" data-z="${z}" aria-pressed="${!v.shape && z === 2}">×${z}</button>`).join("")}
       <span class="th-k">الألوان</span>
       <button class="btn" type="button" data-act="look" data-look="channel" aria-pressed="true">مثل القناة</button>
       <button class="btn" type="button" data-act="look" data-look="true" aria-pressed="false">القوة الحقيقية</button></div>
@@ -704,6 +876,7 @@ function rangeScale(v) {
   return scaleOf(pics[0].p.red, top, v.look);
 }
 function circleOf(v) {
+  if (v.circle.mode === "shape") return {gx: v.box.nx / 2 - 0.5, gy: v.box.ny / 2 - 0.5};     // the drawn shape's centre
   if (v.circle.mode === "manual" && v.circle.gx != null) return {gx: v.circle.gx, gy: v.circle.gy, crop: v.circle.crop};
   if (v.speck) return {gx: v.speck.gx, gy: v.speck.gy};
   return {gx: v.box.nx / 2 - 0.5, gy: v.box.ny / 2 - 0.5};
@@ -821,7 +994,10 @@ function staticLayer(v, title) {
   const rightStart = FW - 40 - clockW - 16 - arWidth(g, ZONE, `500 27px ${AR}`);
   const room = 2 * Math.min(FW / 2 - brandEnd - 40, rightStart - FW / 2 - 40);
   const fit = fitTitle(title, (t, size) => arWidth(g, t, `700 ${size}px ${KUFI}`), room);
-  arText(g, fit.text, FW / 2, 50, `700 ${fit.size}px ${KUFI}`, rgba(WHITE));
+  if (/^[\d\s.,°+-]+$/.test(fit.text)) {          // a place without a name: its coordinates, read left to right
+    g.font = `700 ${fit.size}px ${MONO}`; g.fillStyle = rgba(WHITE); g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "ltr";
+    g.fillText(fit.text, FW / 2, 50);
+  } else arText(g, fit.text, FW / 2, 50, `700 ${fit.size}px ${KUFI}`, rgba(WHITE));
   const sub = String(v.sub || "").trim();
   if (sub && !fit.text.includes(sub)) arText(g, sub, FW / 2, 100, `500 27px ${AR}`, rgba(DIM));
   const ov = overlay();
@@ -898,11 +1074,27 @@ function drawFrame(g, v, look, f, k) {
   g.fillStyle = gl; g.fillRect(20, 18, 92, 92);
   if (assets.mark) g.drawImage(assets.mark, 34, 32, 64, 64);
   // the rings: on both pictures, at the circle
-  const r = Math.round(50 * Math.pow(v.zoom, 0.7)), vcol = v.verdict === "مؤكد" ? SURE : HOT;
+  let r = Math.round(50 * Math.pow(Math.min(v.zoom, 3), 0.7));
+  const vcol = v.verdict === "مؤكد" ? SURE : HOT;
   const fireOn = look.fireFrom == null || i >= look.fireFrom;
   g.save();
   g.beginPath(); g.rect(LX, PY, PW, PH); g.rect(RX, PY, PW, PH); g.clip();
-  for (const x0 of [LX, RX]) {
+  const drawn = v.circle.mode === "shape" && v.shape ? shapeOnPanel(v.shape, v.box, crop) : null;
+  if (drawn) {                                                   // the shape drawn on the map, in red, on both pictures
+    for (const x0 of [LX, RX]) {
+      const cx = x0 + drawn.cx, cy = PY + drawn.cy;
+      for (const [w, col] of [[8, "rgba(0,0,0,0.55)"], [4, rgba(SURE)]]) {
+        g.lineWidth = w; g.strokeStyle = col; g.beginPath();
+        if (drawn.kind === "square") g.rect(cx - drawn.hw, cy - drawn.hh, 2 * drawn.hw, 2 * drawn.hh);
+        else g.arc(cx, cy, drawn.r, 0, 2 * Math.PI);
+        g.stroke();
+      }
+    }
+    r = drawn.kind === "square" ? Math.hypot(drawn.hw, drawn.hh) * 0.75 : drawn.r;
+    callout(g, v, look, f, k, r);
+    g.restore();
+  }
+  for (const x0 of drawn ? [] : [LX, RX]) {
     const cx = x0 + crop.tx, cy = PY + crop.ty;
     reticle(g, cx, cy, r);
     dashedRing(g, cx, cy, r + 26, (k * 1.5) % 360);
@@ -919,8 +1111,7 @@ function drawFrame(g, v, look, f, k) {
       g.beginPath(); g.arc(cx, cy, rr, 0, 2 * Math.PI); g.stroke();
     }
   }
-  callout(g, v, look, f, k, r);
-  g.restore();
+  if (!drawn) { callout(g, v, look, f, k, r); g.restore(); }
   // the clock and the time line
   g.font = `700 56px ${MONO}`; g.fillStyle = rgba(WHITE); g.textAlign = "right"; g.textBaseline = "middle"; g.direction = "ltr";
   const clock = clockOf(t);
@@ -1052,16 +1243,17 @@ function onSheetClick(e) {
     }
   } else if (act === "from") { v.a = v.idx; if (v.b < v.a) v.b = v.times.length - 1; v.scale = rangeScale(v); paint(); }
   else if (act === "to") { v.b = v.idx; if (v.a > v.b) v.a = 0; v.scale = rangeScale(v); paint(); }
-  else if (act === "auto" || act === "manual") {
+  else if (act === "auto" || act === "manual" || act === "shape") {
     v.circle.mode = act;
-    if (act === "auto") { v.circle.gx = v.circle.gy = null; v.circle.crop = null; }
-    for (const x of sheet().querySelectorAll('[data-act="auto"],[data-act="manual"]')) x.setAttribute("aria-pressed", String(x.dataset.act === act));
-    el("#thHint").textContent = act === "auto" ? "توضع على البقعة التي ارتفعت حرارتها قرب الموقع" : "اضغط على أي من الصورتين لوضع الدائرة";
+    if (act !== "manual") { v.circle.gx = v.circle.gy = null; v.circle.crop = null; }
+    for (const x of sheet().querySelectorAll('[data-act="auto"],[data-act="manual"],[data-act="shape"]')) x.setAttribute("aria-pressed", String(x.dataset.act === act));
+    el("#thHint").textContent = act === "shape" ? shapeText(v.shape) + "، بالأحمر في الصورتين والفيديو"
+      : act === "auto" ? "توضع على البقعة التي ارتفعت حرارتها قرب الموقع" : "اضغط على أي من الصورتين لوضع الدائرة";
     v.panelCache.clear(); paint();
   } else if (act === "zoom") {
-    v.zoom = +b.dataset.z;
+    v.zoom = b.dataset.z === "fit" ? v.fit.zoom : +b.dataset.z;
     v.circle.crop = null;                 // a new zoom is centred on the circle again
-    for (const x of sheet().querySelectorAll('[data-act="zoom"]')) x.setAttribute("aria-pressed", String(+x.dataset.z === v.zoom));
+    for (const x of sheet().querySelectorAll('[data-act="zoom"]')) x.setAttribute("aria-pressed", String(x.dataset.z === b.dataset.z));
     v.panelCache.clear(); paint();
   } else if (act === "look") {
     v.look = b.dataset.look;
@@ -1318,7 +1510,7 @@ const STYLE = `
 #shot video{max-width:min(960px,94vw);width:100%;border-radius:10px;background:#000}
 #thFilmCanvas{max-width:min(960px,94vw);width:100%;height:auto;border-radius:10px}
 body.th-picking .leaflet-container{cursor:crosshair}
-.th-home{position:fixed;z-index:1500;top:calc(var(--top,58px) + 10px);left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));
+.th-home{position:fixed;z-index:1500;top:calc(var(--top,58px) + 10px);left:12px;width:min(400px,calc(100vw - 24px));
   max-height:min(62vh,560px);overflow-y:auto;border-radius:16px;border:1px solid var(--line,#24314c);background:color-mix(in srgb,var(--surface,#111a2b) 94%,transparent);
   box-shadow:0 18px 50px rgba(0,0,0,.45);backdrop-filter:blur(8px);color:var(--fg,#e8edf6);font:14px/1.6 var(--font-ui,system-ui)}
 .th-card{padding:14px 14px 12px}
@@ -1326,6 +1518,12 @@ body.th-picking .leaflet-container{cursor:crosshair}
 .th-hero p{margin:0;color:var(--muted,#93a0b8);font-size:13px}
 .th-kicker{display:inline-flex;align-items:center;gap:6px;color:var(--accent,#ff7a1a);font-size:12px;font-weight:700}
 .th-kicker svg{width:15px;height:15px}
+.th-modes{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+.th-modes .btn[aria-pressed="true"]{border-color:var(--accent,#ff7a1a);background:color-mix(in srgb,var(--accent,#ff7a1a) 18%,var(--surface,#111a2b));color:var(--fg,#e8edf6)}
+.th-pickhint{margin:6px 0 0;color:var(--muted,#93a0b8);font-size:12.5px}
+.th-drawn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;
+  border:1px solid color-mix(in srgb,#e83e3e 55%,var(--line,#24314c));background:color-mix(in srgb,#e83e3e 10%,var(--surface,#111a2b))}
+.th-drawn[hidden]{display:none}
 .th-find{display:flex;gap:6px;margin:10px 0 4px}
 .th-find input{flex:1;min-width:0;font:15px var(--font-ui,system-ui);padding:8px 10px;border-radius:10px;border:1px solid var(--line,#24314c);background:var(--bg,#0a101c);color:var(--fg,#e8edf6)}
 .th-label{margin:10px 0 6px;color:var(--muted,#93a0b8);font-size:12px;font-weight:700}
@@ -1335,6 +1533,7 @@ body.th-picking .leaflet-container{cursor:crosshair}
 .th-ev:hover{border-color:var(--accent,#ff7a1a)}
 .th-ev b{grid-area:b;font-size:13.5px}.th-ev span{grid-area:s;color:var(--muted,#93a0b8);font-size:12px}
 .th-ev small{grid-area:t;align-self:center;color:var(--muted,#93a0b8);direction:ltr}
+.th-home.th-compact .th-find,.th-home.th-compact .th-label,.th-home.th-compact .th-list{display:none}
 @media (max-width:640px){.th-app{padding:0 8px 24px}.th-k{min-width:0;width:100%}.th-home{max-height:46vh}}
 `;
 })(typeof window !== "undefined" ? window : globalThis);
