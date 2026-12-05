@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T07:43:56Z",
- "scan_started": "2026-12-05T07:43:45Z",
- "scan_finished": "2026-12-05T07:43:56Z",
- "scan_duration_s": 10.6,
+ "generated": "2026-12-05T07:54:03Z",
+ "scan_started": "2026-12-05T07:53:49Z",
+ "scan_finished": "2026-12-05T07:54:03Z",
+ "scan_duration_s": 13.6,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 0,
+ "detections_this_run": 4,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,8 +297,8 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T07:30:00Z",
-   "checked": 12,
+   "latest": "2026-12-05T07:45:00Z",
+   "checked": 0,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -309,7 +309,7 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-05T07:20:00Z",
+   "latest": "2026-12-05T07:30:00Z",
    "checked": 0,
    "missing": 0,
    "pending": 0,
@@ -331,12 +331,12 @@
    "waiting": 4,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-05T07:20:00Z",
-   "last_attempt": "2026-12-05T07:40:00Z",
+   "last_checked": "2026-12-05T07:30:00Z",
+   "last_attempt": "2026-12-05T07:50:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-05T07:20:00Z"
+   "latest": "2026-12-05T07:30:00Z"
   },
   "noaa": {
    "read": 0,
@@ -360,16 +360,16 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 0,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 0,
-   "pending": 14,
+   "detections": 4,
+   "pending": 10,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": null,
+   "latest": "2026-12-05T07:30:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -401,8 +401,8 @@
    "peak": 107.8,
    "typical": 14.84,
    "pictures": 8,
-   "strong": 6,
-   "text": "اشتعلت الشعلة في مصنع بتروكيماويات (⁨Damavand Petrochemical Utility Power Plant⁩‏) أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 6 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "strong": 7,
+   "text": "اشتعلت الشعلة في مصنع بتروكيماويات (⁨Damavand Petrochemical Utility Power Plant⁩‏) أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-7157c60b11-85cc5bf4ca41.mp4",
    "snap": "clips/flare-7157c60b11-85cc5bf4ca41.jpg",
    "clip_note": null
