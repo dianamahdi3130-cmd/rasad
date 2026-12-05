@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-05T01:23:01Z",
- "scan_started": "2026-12-05T01:22:48Z",
- "scan_finished": "2026-12-05T01:23:01Z",
- "scan_duration_s": 13.7,
+ "generated": "2026-12-05T01:33:58Z",
+ "scan_started": "2026-12-05T01:33:34Z",
+ "scan_finished": "2026-12-05T01:33:58Z",
+ "scan_duration_s": 24.7,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-05T01:15:00Z",
-   "checked": 16,
+   "latest": "2026-12-05T01:10:00Z",
+   "checked": 4,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,11 +306,11 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T01:00:00Z",
-   "checked": 0,
+   "latest": "2026-12-05T01:15:00Z",
+   "checked": 4,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 8,
+   "read": 4,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-05T00:32:20Z",
+   "latest": "2026-12-05T01:15:02Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -361,20 +361,36 @@
    "enabled": true,
    "checked": 2,
    "missing": 0,
-   "deferred": 0,
-   "images_fetched": 1,
-   "images_reused": 1,
-   "detections": 6,
-   "pending": 241,
+   "deferred": 1,
+   "images_fetched": 2,
+   "images_reused": 0,
+   "detections": 9,
+   "pending": 232,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-04T07:40:00Z",
+   "latest": "2026-12-04T09:20:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
  "telegram": true,
  "flare_activity": [
+  {
+   "id": "flare-4a80185201",
+   "lat": 24.3091,
+   "lon": 49.0562,
+   "label": "منشأة نفطية في منطقة حرض",
+   "first": "2026-12-03T20:30:00Z",
+   "last": "2026-12-05T01:10:00Z",
+   "peak": 131.4,
+   "typical": 3.91,
+   "pictures": 18,
+   "strong": 18,
+   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
+   "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
+   "clip_note": null
+  },
   {
    "id": "flare-d752fd199a",
    "lat": 27.1635,
@@ -389,22 +405,6 @@
    "text": "اشتعلت الشعلة في مصفاة پالایشگاه ستاره خلیج فارس بندرعباس أكثر من المعتاد: رمز حريق في 15 صورة خلال 3 ساعات، منها 9 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-d752fd199a-f8e010787473.mp4",
    "snap": "clips/flare-d752fd199a-f8e010787473.jpg",
-   "clip_note": null
-  },
-  {
-   "id": "flare-4a80185201",
-   "lat": 24.3091,
-   "lon": 49.0562,
-   "label": "منشأة نفطية في منطقة حرض",
-   "first": "2026-12-03T20:30:00Z",
-   "last": "2026-12-05T00:50:00Z",
-   "peak": 131.4,
-   "typical": 3.91,
-   "pictures": 18,
-   "strong": 18,
-   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
-   "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
    "clip_note": null
   }
  ]
