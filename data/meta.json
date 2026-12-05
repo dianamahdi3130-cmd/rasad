@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T05:36:10Z",
- "scan_started": "2026-12-05T05:35:50Z",
- "scan_finished": "2026-12-05T05:36:10Z",
- "scan_duration_s": 20.2,
+ "generated": "2026-12-05T05:46:13Z",
+ "scan_started": "2026-12-05T05:45:54Z",
+ "scan_finished": "2026-12-05T05:46:13Z",
+ "scan_duration_s": 18.6,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 7,
+ "detections_this_run": 8,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,7 +297,7 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-05T05:10:00Z",
+   "latest": "2026-12-05T05:20:00Z",
    "checked": 16,
    "missing": 0,
    "pending": 0,
@@ -331,20 +331,20 @@
    "waiting": 6,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-05T05:10:00Z",
-   "last_attempt": "2026-12-05T05:30:00Z",
+   "last_checked": "2026-12-05T05:20:00Z",
+   "last_attempt": "2026-12-05T05:40:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-05T05:10:00Z"
+   "latest": "2026-12-05T05:20:00Z"
   },
   "noaa": {
-   "read": 20,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-05T05:02:37Z",
+   "latest": "2026-12-05T05:22:33Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -359,13 +359,13 @@
   },
   "recovery": {
    "enabled": true,
-   "checked": 1,
-   "missing": 1,
+   "checked": 2,
+   "missing": 2,
    "deferred": 0,
-   "images_fetched": 1,
+   "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 5,
+   "pending": 4,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
@@ -375,6 +375,22 @@
  },
  "telegram": true,
  "flare_activity": [
+  {
+   "id": "flare-4a80185201",
+   "lat": 24.3091,
+   "lon": 49.0562,
+   "label": "منشأة نفطية في منطقة حرض",
+   "first": "2026-12-03T20:30:00Z",
+   "last": "2026-12-05T05:20:00Z",
+   "peak": 131.4,
+   "typical": 3.91,
+   "pictures": 18,
+   "strong": 18,
+   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
+   "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
+   "clip_note": null
+  },
   {
    "id": "flare-8929a940f8",
    "lat": 27.4935,
@@ -421,22 +437,6 @@
    "text": "اشتعلت الشعلة في مصفاة پالایشگاه ستاره خلیج فارس بندرعباس أكثر من المعتاد: رمز حريق في 15 صورة خلال 3 ساعات، منها 9 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-d752fd199a-f8e010787473.mp4",
    "snap": "clips/flare-d752fd199a-f8e010787473.jpg",
-   "clip_note": null
-  },
-  {
-   "id": "flare-4a80185201",
-   "lat": 24.3091,
-   "lon": 49.0562,
-   "label": "منشأة نفطية في منطقة حرض",
-   "first": "2026-12-03T20:30:00Z",
-   "last": "2026-12-05T02:40:00Z",
-   "peak": 131.4,
-   "typical": 3.91,
-   "pictures": 18,
-   "strong": 18,
-   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
-   "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
    "clip_note": null
   }
  ]
