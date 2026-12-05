@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T00:21:24Z",
- "scan_started": "2026-12-05T00:21:10Z",
- "scan_finished": "2026-12-05T00:21:24Z",
- "scan_duration_s": 14.1,
+ "generated": "2026-12-05T00:32:30Z",
+ "scan_started": "2026-12-05T00:32:13Z",
+ "scan_finished": "2026-12-05T00:32:30Z",
+ "scan_duration_s": 16.9,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 10,
+ "detections_this_run": 25,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,29 +294,29 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2026-12-05T00:00:00Z",
-   "checked": 16,
-   "missing": 0,
-   "pending": 0,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": false
-  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T00:00:00Z",
-   "checked": 0,
+   "latest": "2026-12-05T00:15:00Z",
+   "checked": 2,
    "missing": 0,
-   "pending": 0,
+   "pending": 14,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2026-12-05T00:10:00Z",
+   "checked": 18,
+   "missing": 0,
+   "pending": 14,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,14 +339,14 @@
    "latest": null
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
-   "pixels": 0,
+   "read": 14,
+   "over": 4,
+   "pixels": 13,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-04T23:34:02Z",
+   "latest": "2026-12-04T23:45:25Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
-   "detections": 0
+   "detections": 13
   },
   "firms": {
    "attempted": 4,
@@ -365,7 +365,7 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 432,
+   "pending": 420,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
