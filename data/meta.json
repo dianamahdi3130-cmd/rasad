@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T00:12:19Z",
- "scan_started": "2026-12-05T00:12:04Z",
- "scan_finished": "2026-12-05T00:12:19Z",
- "scan_duration_s": 14.5,
+ "generated": "2026-12-05T00:21:24Z",
+ "scan_started": "2026-12-05T00:21:10Z",
+ "scan_finished": "2026-12-05T00:21:24Z",
+ "scan_duration_s": 14.1,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 7,
+ "detections_this_run": 10,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,26 +297,26 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-04T23:50:00Z",
-   "checked": 10,
+   "latest": "2026-12-05T00:00:00Z",
+   "checked": 16,
    "missing": 0,
-   "pending": 1,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2026-12-05T00:00:00Z",
-   "checked": 10,
+   "checked": 0,
    "missing": 0,
-   "pending": 6,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -364,17 +364,33 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 3,
-   "pending": 442,
+   "detections": 0,
+   "pending": 432,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-04T23:50:00Z",
+   "latest": null,
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
  "telegram": true,
  "flare_activity": [
+  {
+   "id": "flare-d752fd199a",
+   "lat": 27.1635,
+   "lon": 56.0515,
+   "label": "مصفاة پالایشگاه ستاره خلیج فارس بندرعباس",
+   "first": "2026-12-04T22:50:00Z",
+   "last": "2026-12-05T00:00:00Z",
+   "peak": 20.9,
+   "typical": 6.59,
+   "pictures": 15,
+   "strong": 9,
+   "text": "اشتعلت الشعلة في مصفاة پالایشگاه ستاره خلیج فارس بندرعباس أكثر من المعتاد: رمز حريق في 15 صورة خلال 3 ساعات، منها 9 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-d752fd199a-f8e010787473.mp4",
+   "snap": "clips/flare-d752fd199a-f8e010787473.jpg",
+   "clip_note": null
+  },
   {
    "id": "flare-4a80185201",
    "lat": 24.3091,
@@ -389,22 +405,6 @@
    "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
    "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
-   "clip_note": null
-  },
-  {
-   "id": "flare-d752fd199a",
-   "lat": 27.1635,
-   "lon": 56.0515,
-   "label": "مصفاة پالایشگاه ستاره خلیج فارس بندرعباس",
-   "first": "2026-12-04T22:50:00Z",
-   "last": "2026-12-04T23:50:00Z",
-   "peak": 20.9,
-   "typical": 6.37,
-   "pictures": 14,
-   "strong": 9,
-   "text": "اشتعلت الشعلة في مصفاة پالایشگاه ستاره خلیج فارس بندرعباس أكثر من المعتاد: رمز حريق في 14 صورة خلال 3 ساعات، منها 9 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": "clips/flare-d752fd199a-f8e010787473.mp4",
-   "snap": "clips/flare-d752fd199a-f8e010787473.jpg",
    "clip_note": null
   }
  ]
