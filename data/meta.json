@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T08:03:14Z",
- "scan_started": "2026-12-05T08:02:12Z",
- "scan_finished": "2026-12-05T08:03:14Z",
- "scan_duration_s": 62.2,
+ "generated": "2026-12-05T08:14:00Z",
+ "scan_started": "2026-12-05T08:13:32Z",
+ "scan_finished": "2026-12-05T08:14:00Z",
+ "scan_duration_s": 28.7,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 14,
+ "detections_this_run": 5,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T07:40:00Z",
-   "checked": 16,
+   "latest": "2026-12-05T08:00:00Z",
+   "checked": 13,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,10 +306,10 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-05T07:45:00Z",
+   "latest": "2026-12-05T07:50:00Z",
    "checked": 0,
    "missing": 0,
    "pending": 0,
@@ -328,23 +328,23 @@
    "experimental": true,
    "checked": 0,
    "missing": 4,
-   "waiting": 6,
+   "waiting": 8,
    "candidates": 0,
    "spots": 0,
    "last_checked": "2026-12-05T07:30:00Z",
-   "last_attempt": "2026-12-05T08:00:00Z",
+   "last_attempt": "2026-12-05T08:10:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
    "latest": "2026-12-05T07:30:00Z"
   },
   "noaa": {
-   "read": 15,
-   "over": 1,
+   "read": 19,
+   "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-05T07:02:07Z",
+   "latest": "2026-12-05T07:53:20Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 4,
-   "pending": 7,
+   "detections": 3,
+   "pending": 5,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-05T07:40:00Z",
+   "latest": "2026-12-05T07:50:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
