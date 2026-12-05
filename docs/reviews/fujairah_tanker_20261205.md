@@ -32,7 +32,12 @@ The owner asked why Rasad did not see it.
 - Not a defect of Rasad's rules. Nothing changed.
 
 ## The video another channel posted
-- 4 seconds, no time and no coordinates.
-- Its bright patch is outside its own circle.
-- Nothing like it is in the Meteosat-12 pictures at sea near the spot between 04:40 and 06:00 UTC.
-- It cannot be checked without its time and source.
+- 4 seconds, 12 pictures, no time and no coordinates. It was posted at 09:11 Baghdad time (06:11 UTC),
+  so its pictures end near 05:50 UTC.
+- Its bright patch is outside its own circle, to the south-west, and grows over the last pictures.
+- In Meteosat-12's pictures of the same hours (`fujairah_tanker_20261205_video.png`, same colours) the
+  only thing that grows south-west of the spot is the coast and the mountains of Fujairah. They warm in
+  the morning sun, by 20-60 levels from 04:30 to 07:00 UTC, over tens of kilometres.
+- The patch is many pixels wide, far larger than a ship fire shows in these pictures (a speck of 1-3).
+- Most likely the video shows the sun-warmed coast, not the ship. Without its source and times this
+  cannot be proven.
