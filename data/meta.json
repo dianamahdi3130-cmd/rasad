@@ -1,0 +1,411 @@
+{
+ "generated": "2026-12-05T00:04:08Z",
+ "scan_started": "2026-12-05T00:03:54Z",
+ "scan_finished": "2026-12-05T00:04:08Z",
+ "scan_duration_s": 13.9,
+ "scan_partial": false,
+ "app_name": "رصد",
+ "learning": false,
+ "detections_this_run": 13,
+ "local_offset_hours": 3,
+ "local_name": "بغداد",
+ "regions": [
+  {
+   "id": "hormuz",
+   "name": "مضيق هرمز",
+   "bbox": [
+    55.4,
+    25.3,
+    57.6,
+    27.3
+   ]
+  },
+  {
+   "id": "gulf",
+   "name": "الخليج الفارسي",
+   "bbox": [
+    47.8,
+    23.5,
+    56.6,
+    30.5
+   ]
+  },
+  {
+   "id": "saudi",
+   "name": "السعودية",
+   "bbox": [
+    34.4,
+    16.3,
+    55.7,
+    32.2
+   ]
+  },
+  {
+   "id": "uae",
+   "name": "الإمارات",
+   "bbox": [
+    51.5,
+    22.6,
+    56.4,
+    26.1
+   ]
+  },
+  {
+   "id": "qatar",
+   "name": "قطر",
+   "bbox": [
+    50.7,
+    24.4,
+    51.7,
+    26.2
+   ]
+  },
+  {
+   "id": "bahrain",
+   "name": "البحرين",
+   "bbox": [
+    50.3,
+    25.5,
+    50.9,
+    26.4
+   ]
+  },
+  {
+   "id": "kuwait",
+   "name": "الكويت",
+   "bbox": [
+    46.5,
+    28.5,
+    48.5,
+    30.1
+   ]
+  },
+  {
+   "id": "oman",
+   "name": "عُمان",
+   "bbox": [
+    51.9,
+    16.6,
+    60.0,
+    26.5
+   ]
+  },
+  {
+   "id": "iraq",
+   "name": "العراق",
+   "bbox": [
+    38.7,
+    29.0,
+    48.8,
+    37.4
+   ]
+  },
+  {
+   "id": "red_sea",
+   "name": "البحر الأحمر وباب المندب",
+   "bbox": [
+    32.0,
+    12.0,
+    44.5,
+    30.0
+   ]
+  }
+ ],
+ "sea_watch": [
+  {
+   "id": "hormuz_oman",
+   "bbox": [
+    55.0,
+    22.4,
+    60.2,
+    27.2
+   ]
+  },
+  {
+   "id": "gulf_south",
+   "bbox": [
+    50.5,
+    23.8,
+    55.2,
+    27.8
+   ]
+  },
+  {
+   "id": "gulf_north",
+   "bbox": [
+    47.8,
+    27.8,
+    51.5,
+    30.4
+   ]
+  },
+  {
+   "id": "red_sea_bab",
+   "bbox": [
+    39.2,
+    12.0,
+    44.5,
+    16.4
+   ]
+  },
+  {
+   "id": "red_sea_south",
+   "bbox": [
+    38.0,
+    16.2,
+    42.8,
+    20.5
+   ]
+  },
+  {
+   "id": "red_sea_middle",
+   "bbox": [
+    35.5,
+    20.0,
+    40.4,
+    23.9
+   ]
+  },
+  {
+   "id": "red_sea_upper",
+   "bbox": [
+    34.0,
+    23.7,
+    38.4,
+    26.6
+   ]
+  },
+  {
+   "id": "red_sea_north",
+   "bbox": [
+    32.3,
+    26.5,
+    36.0,
+    30.0
+   ]
+  },
+  {
+   "id": "arabian_west",
+   "bbox": [
+    52.5,
+    16.4,
+    56.2,
+    18.0
+   ]
+  },
+  {
+   "id": "arabian_east",
+   "bbox": [
+    56.1,
+    16.4,
+    60.2,
+    22.5
+   ]
+  },
+  {
+   "id": "site_east_sa",
+   "bbox": [
+    49.3,
+    25.7,
+    50.35,
+    27.2
+   ]
+  },
+  {
+   "id": "site_bahrain",
+   "bbox": [
+    50.4,
+    25.9,
+    50.75,
+    26.3
+   ]
+  },
+  {
+   "id": "site_qatar",
+   "bbox": [
+    51.3,
+    24.85,
+    51.75,
+    26.05
+   ]
+  },
+  {
+   "id": "site_kuwait",
+   "bbox": [
+    47.75,
+    28.55,
+    48.45,
+    29.45
+   ]
+  },
+  {
+   "id": "site_uae_west",
+   "bbox": [
+    52.5,
+    23.55,
+    53.95,
+    24.25
+   ]
+  },
+  {
+   "id": "site_jebel_ali",
+   "bbox": [
+    54.9,
+    24.85,
+    55.25,
+    25.15
+   ]
+  },
+  {
+   "id": "site_fujairah",
+   "bbox": [
+    56.2,
+    25.0,
+    56.45,
+    25.35
+   ]
+  },
+  {
+   "id": "site_yanbu",
+   "bbox": [
+    37.9,
+    23.8,
+    38.4,
+    24.25
+   ]
+  },
+  {
+   "id": "site_jeddah",
+   "bbox": [
+    39.05,
+    21.25,
+    39.35,
+    21.7
+   ]
+  },
+  {
+   "id": "site_jizan",
+   "bbox": [
+    42.45,
+    16.7,
+    42.85,
+    17.05
+   ]
+  }
+ ],
+ "sources": {
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2026-12-04T23:40:00Z",
+   "checked": 16,
+   "missing": 0,
+   "pending": 0,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": false
+  },
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
+   "ok": true,
+   "latest": "2026-12-04T23:45:00Z",
+   "checked": 4,
+   "missing": 0,
+   "pending": 8,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": true,
+   "budget_exhausted": true
+  },
+  "seawatch": {
+   "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
+   "ok": true,
+   "latest": null
+  },
+  "seawatch_day": {
+   "enabled": true,
+   "experimental": true,
+   "checked": 0,
+   "missing": 0,
+   "waiting": 0,
+   "candidates": 0,
+   "spots": 0,
+   "last_checked": null,
+   "last_attempt": null,
+   "daylight": false,
+   "name": "كاشف رصد النهاري (Meteosat-12)",
+   "ok": true,
+   "latest": null
+  },
+  "noaa": {
+   "read": 0,
+   "over": 0,
+   "pixels": 0,
+   "failed": 0,
+   "ok": true,
+   "latest": "2026-12-04T23:34:02Z",
+   "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
+   "detections": 0
+  },
+  "firms": {
+   "attempted": 4,
+   "completed": 4,
+   "failed": 0,
+   "deferred": 0,
+   "ok": true,
+   "name": "الأقمار الأمريكية (ناسا)",
+   "latest": "2026-12-04T22:07:00Z"
+  },
+  "recovery": {
+   "enabled": true,
+   "checked": 2,
+   "missing": 0,
+   "deferred": 0,
+   "images_fetched": 2,
+   "images_reused": 0,
+   "detections": 4,
+   "pending": 452,
+   "targets": 6,
+   "invalid_targets": 1,
+   "historical": true,
+   "latest": "2026-12-04T23:40:00Z",
+   "name": "استرجاع رصد سابق قرب المنشآت"
+  }
+ },
+ "telegram": true,
+ "flare_activity": [
+  {
+   "id": "flare-4a80185201",
+   "lat": 24.3091,
+   "lon": 49.0562,
+   "label": "منشأة نفطية في منطقة حرض",
+   "first": "2026-12-03T20:30:00Z",
+   "last": "2026-12-04T23:40:00Z",
+   "peak": 131.4,
+   "typical": 3.3,
+   "pictures": 18,
+   "strong": 18,
+   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة حرض أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-4a80185201-dcdaa4c09b58.mp4",
+   "snap": "clips/flare-4a80185201-dcdaa4c09b58.jpg",
+   "clip_note": null
+  },
+  {
+   "id": "flare-d752fd199a",
+   "lat": 27.1635,
+   "lon": 56.0515,
+   "label": "مصفاة پالایشگاه ستاره خلیج فارس بندرعباس",
+   "first": "2026-12-04T22:50:00Z",
+   "last": "2026-12-04T23:40:00Z",
+   "peak": 20.9,
+   "typical": 6.37,
+   "pictures": 13,
+   "strong": 9,
+   "text": "اشتعلت الشعلة في مصفاة پالایشگاه ستاره خلیج فارس بندرعباس أكثر من المعتاد: رمز حريق في 13 صورة خلال 3 ساعات، منها 9 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-d752fd199a-f8e010787473.mp4",
+   "snap": "clips/flare-d752fd199a-f8e010787473.jpg",
+   "clip_note": null
+  }
+ ]
+}
