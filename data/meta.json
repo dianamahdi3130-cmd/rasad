@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T01:44:35Z",
- "scan_started": "2026-12-05T01:44:10Z",
- "scan_finished": "2026-12-05T01:44:35Z",
- "scan_duration_s": 24.9,
+ "generated": "2026-12-05T01:50:01Z",
+ "scan_started": "2026-12-05T01:49:46Z",
+ "scan_finished": "2026-12-05T01:50:01Z",
+ "scan_duration_s": 15.4,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 10,
+ "detections_this_run": 3,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,23 +294,23 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2026-12-05T01:30:00Z",
-   "checked": 10,
+   "checked": 14,
    "missing": 0,
-   "pending": 4,
+   "pending": 8,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
    "budget_exhausted": true
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T01:20:00Z",
-   "checked": 10,
+   "latest": "2026-12-05T01:45:00Z",
+   "checked": 6,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,7 +339,7 @@
    "latest": null
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -365,11 +365,11 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 2,
-   "pending": 222,
+   "pending": 216,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-04T10:50:00Z",
+   "latest": "2026-12-04T11:50:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 49.0562,
    "label": "منشأة نفطية في منطقة حرض",
    "first": "2026-12-03T20:30:00Z",
-   "last": "2026-12-05T01:20:00Z",
+   "last": "2026-12-05T01:30:00Z",
    "peak": 131.4,
    "typical": 3.91,
    "pictures": 18,
@@ -397,7 +397,7 @@
    "lon": 56.0515,
    "label": "مصفاة پالایشگاه ستاره خلیج فارس بندرعباس",
    "first": "2026-12-04T22:50:00Z",
-   "last": "2026-12-05T01:20:00Z",
+   "last": "2026-12-05T01:30:00Z",
    "peak": 20.9,
    "typical": 6.59,
    "pictures": 15,
