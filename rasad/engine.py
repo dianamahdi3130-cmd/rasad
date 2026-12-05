@@ -20,7 +20,7 @@ from .clip import NotVisible, make_clip
 from .geodb import Geo
 from . import seawatch
 from . import backfill, geocollect, mediaqueue, earlyalerts
-from . import acquisitions, archive, assess, chains, flares, follow, noaafire, patterns, reading, repairs, satpic, smoke
+from . import acquisitions, archive, assess, chains, flares, follow, noaafire, onset, patterns, reading, repairs, satpic, smoke
 from .notify import deliver, telegram_ready, tg_send
 from .sources import detect_geo_layer, fetch_frp, firms_fetch, region_tiles, union_bbox
 from .updates import intensity_update_due, peak_reading
@@ -781,6 +781,10 @@ def run_cycle(cfg, send=True, alert_now=False):
     if cfg.get("_background_media"):
         mediaqueue.consume_results(cfg, S, now)
         flares.take_videos(S.state, cfg, now, mediaqueue.import_result)   # the app's flare markers
+        try:   # when heat on land really showed in the pictures (onset.py): the app only
+            mediaqueue.consume_onsets(cfg, S, now)
+        except Exception as e:  # noqa: BLE001 - a silent line must never stop a check
+            log.warning("onset results not taken: %s", e)
     geo = Geo(cfg, session, wms, S.state)
     if cfg.get("_background_media"):
         method = getattr(type(wms), "budget", None)
@@ -1711,6 +1715,12 @@ def run_cycle(cfg, send=True, alert_now=False):
             mediaqueue.write_awaited(cfg, awaited_videos(S))
         except Exception as e:  # noqa: BLE001
             log.warning("videos awaited by posts not written: %s", e)
+        try:   # the media worker walks these back when it has no video to make (onset.py)
+            for inc in S.incidents:
+                if onset.wanted(inc, cfg, now):
+                    mediaqueue.request_onset(cfg, inc, now)
+        except Exception as e:  # noqa: BLE001 - a silent line must never stop a check
+            log.warning("onset requests not written: %s", e)
     publish(cfg, S, status, now, learning, len(dets), finished=finished, duration=elapsed)
     try:   # the long-term record the app searches; it must never stop a check
         archive.update(cfg, S.incidents, finished)
@@ -1736,7 +1746,9 @@ PUBLIC = ["id", "kind", "headline", "where", "country", "place", "facility", "st
           # the heat pattern (patterns.py): a label with its reasons, shown in the app only
           "pattern",
           # signals worth attention (patterns.signals_of), app only
-          "signals"]
+          "signals",
+          # when the heat showed in the pictures before the first sighting on land (onset.py), app only
+          "onset"]
 # the longer parts of the assessment go out only for events worth opening, to keep the feed light
 PUBLIC_DETAIL = ["evidence", "sources", "agreement"]
 
@@ -1784,6 +1796,11 @@ def publish(cfg, S, status, now, learning, n_dets, *, finished=None, duration=No
         else:
             item["clip_status_text"] = "لا يتوفر فيديو لهذا الحدث حالياً"
         item["smoke_text"] = smoke.text(item.get("smoke"))
+        try:
+            item["onset_text"] = onset.text(item, cfg)
+        except Exception as e:  # noqa: BLE001 - a silent line must never stop the app's data
+            item["onset_text"] = ""
+            log.warning("onset text of %s: %s", item.get("id"), e)
     items.sort(key=lambda i: i["last"], reverse=True)
     # every important incident, but only the latest small ones, so the app stays light on a phone
     low = [i for i in items if i["priority"] != "high"][250:]

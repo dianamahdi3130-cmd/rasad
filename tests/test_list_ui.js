@@ -55,7 +55,7 @@ test("real card renderer orders new starts before older confirmed fires with new
   const cards = elements.get("#list").innerHTML;
   assert.deepEqual(cardIds(cards), ["newest", "middle", "old-confirmed"]);
   assert.match(cards, /أعلى شدة 181 MW/);
-  assert.match(cards, /بدأ قبل ساعة/);
+  assert.match(cards, /أول رصد قبل ساعة/);
   assert.deepEqual(items.map(item => item.id), ["old-confirmed", "newest", "middle"],
     "rendering must not reorder the source feed");
 });

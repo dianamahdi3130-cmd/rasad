@@ -1013,7 +1013,10 @@ def alert_message(inc, cfg, update=False, threaded=False, intensity=False, video
     lines.extend(pattern_lines(inc))
     lines.append("")
     lines.append(f"📍 <b>المكان:</b> {esc(bidi_safe(inc['where']))}")
-    lines.append(f"🕒 <b>البداية:</b> {when}")
+    # The first sighting in Rasad's record, not when the heat began: the official lists and NASA's
+    # passes can come hours after the heat shows in the pictures (HGOSP 3, 29 Nov 2026: posted as
+    # «البداية: 12:30» for heat seen since 05:40; northern Ghawar, 1 Dec 2026: 23:30 for heat seen at 22:50).
+    lines.append(f"🕒 <b>أول رصد:</b> {when}")
     lines.extend(_strength_lines(inc, cfg, with_size=True))
     f = inc.get("facility")
     if f:

@@ -138,22 +138,24 @@ test("flames already there before are told apart from new ones", () => {
 });
 
 /* ---------- the app's side ---------- */
-test("the app adds both scripts itself, with one version shared by the page and the offline cache", () => {
+test("the app adds its tool scripts itself, with one version shared by the page and the offline cache", () => {
   const html = web("index.html"), sw = web("sw.js");
-  // Behind the private app's door the two scripts answer 401 until somebody is signed in, so the
+  // Behind the private app's door the tool scripts answer 401 until somebody is signed in, so the
   // page never asks for them with plain script tags: it names them and adds them once it may run.
-  assert.doesNotMatch(html, /<script[^>]*src="(imagery|beforeafter)\.js/);
-  const tools = /const TOOLS = \["imagery\.js\?v=(\d+)", "beforeafter\.js\?v=(\d+)"\];/.exec(html);
-  assert.ok(tools, "the page names the two scripts, the picture engine first");
+  assert.doesNotMatch(html, /<script[^>]*src="(imagery|beforeafter|thermal)\.js/);
+  const tools = /const TOOLS = \["imagery\.js\?v=(\d+)", "beforeafter\.js\?v=(\d+)", "thermal\.js\?v=(\d+)"\];/.exec(html);
+  assert.ok(tools, "the page names the scripts, the picture engine first, then its screen, then the heat pictures");
   const version = tools[1];
   assert.equal(tools[2], version);
+  assert.equal(tools[3], version);
+  assert.ok(sw.includes(`"thermal.js?v=${version}"`), "the offline cache keeps the heat pictures' script too");
   assert.ok(html.includes(`<script src="access.js?v=${version}"></script>`), "the sign-in script carries the same version");
   assert.ok(html.indexOf(`access.js?v=${version}`) < html.indexOf("const S ="), "and is there before the app starts");
   assert.ok(sw.includes(`"imagery.js?v=${version}"`) && sw.includes(`"beforeafter.js?v=${version}"`) && sw.includes(`"access.js?v=${version}"`), "the offline cache holds the same versions");
   assert.ok(sw.includes(`const CACHE = "firms-v${version}"`), "and the cache name moves with them");
   // a file that may answer 401 (before sign-in) or 404 (no private app) is never in the install's all-or-nothing list
   const shell = /const SHELL = \[([^\]]*)\]/.exec(sw)[1];
-  for (const file of ["imagery.js", "beforeafter.js", "access.js"]) assert.ok(!shell.includes(file), file + " is not pre-cached with the shell");
+  for (const file of ["imagery.js", "beforeafter.js", "thermal.js", "access.js"]) assert.ok(!shell.includes(file), file + " is not pre-cached with the shell");
   assert.match(sw, /LATER\.map\(file => c\.add\(file\)\.catch\(/, "each is tried on its own, and a failure stops nothing");
   assert.match(sw, /includes\("\/api\/"\) \|\| url\.pathname\.includes\("\/clips\/"\)\) return;/, "the door's answers and the clips are never kept");
   // the page knows its own version, to tell when the site has a newer one (an installed app stays open for days)
@@ -164,7 +166,7 @@ test("the app adds both scripts itself, with one version shared by the page and 
   assert.equal(newer("something else"), false);
   for (const id of ["finder", "finderQ", "update", "updateBtn"]) assert.ok(html.includes(`id="${id}"`), id);
   for (const id of ["baBtn", "baSheet", "pickBar", "pickCancel", "shot", "toast", "map"]) assert.ok(html.includes(`id="${id}"`), id);
-  for (const file of ["imagery.js", "beforeafter.js"]) assert.ok(!web(file).includes("الخليج العربي"));
+  for (const file of ["imagery.js", "beforeafter.js", "thermal.js"]) assert.ok(!web(file).includes("الخليج العربي"));
 });
 
 test("an incident opened from a link is not pulled back to the overview by a map animation", () => {
