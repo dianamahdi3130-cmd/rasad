@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T01:33:58Z",
- "scan_started": "2026-12-05T01:33:34Z",
- "scan_finished": "2026-12-05T01:33:58Z",
- "scan_duration_s": 24.7,
+ "generated": "2026-12-05T01:44:35Z",
+ "scan_started": "2026-12-05T01:44:10Z",
+ "scan_finished": "2026-12-05T01:44:35Z",
+ "scan_duration_s": 24.9,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 9,
+ "detections_this_run": 10,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,23 +294,23 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2026-12-05T01:10:00Z",
-   "checked": 4,
-   "missing": 0,
-   "pending": 0,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": false
-  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T01:15:00Z",
-   "checked": 4,
+   "latest": "2026-12-05T01:30:00Z",
+   "checked": 10,
+   "missing": 0,
+   "pending": 4,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2026-12-05T01:20:00Z",
+   "checked": 10,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 4,
+   "read": 1,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-05T01:15:02Z",
+   "latest": "2026-12-05T01:16:26Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -355,21 +355,21 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-04T22:07:00Z"
+   "latest": "2026-12-04T23:48:00Z"
   },
   "recovery": {
    "enabled": true,
    "checked": 2,
    "missing": 0,
-   "deferred": 1,
+   "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 9,
-   "pending": 232,
+   "detections": 2,
+   "pending": 222,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-04T09:20:00Z",
+   "latest": "2026-12-04T10:50:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 49.0562,
    "label": "منشأة نفطية في منطقة حرض",
    "first": "2026-12-03T20:30:00Z",
-   "last": "2026-12-05T01:10:00Z",
+   "last": "2026-12-05T01:20:00Z",
    "peak": 131.4,
    "typical": 3.91,
    "pictures": 18,
@@ -397,7 +397,7 @@
    "lon": 56.0515,
    "label": "مصفاة پالایشگاه ستاره خلیج فارس بندرعباس",
    "first": "2026-12-04T22:50:00Z",
-   "last": "2026-12-05T01:00:00Z",
+   "last": "2026-12-05T01:20:00Z",
    "peak": 20.9,
    "typical": 6.59,
    "pictures": 15,
