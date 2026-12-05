@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-05T04:53:26Z",
- "scan_started": "2026-12-05T04:53:12Z",
- "scan_finished": "2026-12-05T04:53:26Z",
- "scan_duration_s": 13.6,
+ "generated": "2026-12-05T04:56:15Z",
+ "scan_started": "2026-12-05T04:55:43Z",
+ "scan_finished": "2026-12-05T04:56:15Z",
+ "scan_duration_s": 32.7,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 7,
+ "detections_this_run": 18,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-05T04:45:00Z",
-   "checked": 0,
+   "latest": "2026-12-05T04:30:00Z",
+   "checked": 16,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-05T04:30:00Z",
-   "checked": 0,
+   "latest": "2026-12-05T04:45:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 12,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": "2026-12-05T04:30:00Z"
   },
   "noaa": {
-   "read": 0,
+   "read": 1,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-05T04:32:45Z",
+   "latest": "2026-12-05T04:34:11Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 7,
-   "pending": 14,
+   "detections": 9,
+   "pending": 12,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-05T04:30:00Z",
+   "latest": "2026-12-05T03:10:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -396,15 +396,15 @@
    "lat": 24.1242,
    "lon": 49.1211,
    "label": "منشأة نفطية (HGOSP 3)",
-   "first": "2026-12-05T03:30:00Z",
+   "first": "2026-12-05T03:20:00Z",
    "last": "2026-12-05T03:30:00Z",
    "peak": 78.8,
    "typical": 4.9,
-   "pictures": 8,
+   "pictures": 9,
    "strong": 7,
-   "text": "اشتعلت الشعلة في منشأة نفطية (⁨HGOSP 3⁩‏) أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": null,
-   "snap": null,
+   "text": "اشتعلت الشعلة في منشأة نفطية (⁨HGOSP 3⁩‏) أكثر من المعتاد: رمز حريق في 9 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-9ca25d38b9-64c8c3bbe2e5.mp4",
+   "snap": "clips/flare-9ca25d38b9-64c8c3bbe2e5.jpg",
    "clip_note": null
   },
   {
