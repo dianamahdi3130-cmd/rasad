@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-06T14:13:19Z",
- "scan_started": "2026-12-06T14:12:59Z",
- "scan_finished": "2026-12-06T14:13:19Z",
- "scan_duration_s": 20.7,
+ "generated": "2026-12-06T14:22:52Z",
+ "scan_started": "2026-12-06T14:22:31Z",
+ "scan_finished": "2026-12-06T14:22:52Z",
+ "scan_duration_s": 21.5,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
@@ -297,8 +297,8 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-06T14:00:00Z",
-   "checked": 12,
+   "latest": "2026-12-06T14:15:00Z",
+   "checked": 0,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -327,8 +327,8 @@
    "enabled": true,
    "experimental": true,
    "checked": 0,
-   "missing": 3,
-   "waiting": 20,
+   "missing": 1,
+   "waiting": 22,
    "candidates": 0,
    "spots": 0,
    "last_checked": "2026-12-06T13:30:00Z",
@@ -355,7 +355,7 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-06T11:36:00Z"
+   "latest": "2026-12-06T11:46:00Z"
   },
   "recovery": {
    "enabled": true,
@@ -381,7 +381,7 @@
    "lon": 49.0562,
    "label": "منشأة نفطية في منطقة حرض",
    "first": "2026-12-05T17:00:00Z",
-   "last": "2026-12-06T13:40:00Z",
+   "last": "2026-12-06T13:50:00Z",
    "peak": 140.1,
    "typical": 3.3,
    "pictures": 18,
