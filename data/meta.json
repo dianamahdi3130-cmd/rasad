@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-06T09:14:46Z",
- "scan_started": "2026-12-06T09:14:13Z",
- "scan_finished": "2026-12-06T09:14:46Z",
- "scan_duration_s": 33.0,
+ "generated": "2026-12-06T09:24:39Z",
+ "scan_started": "2026-12-06T09:24:16Z",
+ "scan_finished": "2026-12-06T09:24:39Z",
+ "scan_duration_s": 22.5,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 13,
+ "detections_this_run": 77,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,7 +297,7 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-06T08:50:00Z",
+   "latest": "2026-12-06T09:00:00Z",
    "checked": 6,
    "missing": 0,
    "pending": 0,
@@ -309,14 +309,14 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-06T09:00:00Z",
-   "checked": 14,
+   "latest": "2026-12-06T09:15:00Z",
+   "checked": 6,
    "missing": 0,
-   "pending": 8,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -331,22 +331,22 @@
    "waiting": 6,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-06T08:50:00Z",
-   "last_attempt": "2026-12-06T09:10:00Z",
+   "last_checked": "2026-12-06T09:00:00Z",
+   "last_attempt": "2026-12-06T09:20:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-06T08:50:00Z"
+   "latest": "2026-12-06T09:00:00Z"
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
-   "pixels": 0,
+   "read": 9,
+   "over": 5,
+   "pixels": 82,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-06T08:31:18Z",
+   "latest": "2026-12-06T08:35:34Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
-   "detections": 0
+   "detections": 82
   },
   "firms": {
    "attempted": 4,
@@ -359,17 +359,17 @@
   },
   "recovery": {
    "enabled": true,
-   "checked": 2,
+   "checked": 1,
    "missing": 1,
    "deferred": 0,
-   "images_fetched": 2,
+   "images_fetched": 1,
    "images_reused": 0,
-   "detections": 2,
+   "detections": 0,
    "pending": 2,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-06T08:50:00Z",
+   "latest": null,
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 49.0562,
    "label": "منشأة نفطية في منطقة حرض",
    "first": "2026-12-05T17:00:00Z",
-   "last": "2026-12-06T08:50:00Z",
+   "last": "2026-12-06T09:00:00Z",
    "peak": 131.7,
    "typical": 6.54,
    "pictures": 18,
