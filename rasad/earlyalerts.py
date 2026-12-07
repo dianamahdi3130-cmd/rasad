@@ -12,7 +12,7 @@ from html import escape
 import math
 from pathlib import Path
 
-from . import mediaqueue, patterns, preliminary
+from . import mediaqueue, patterns, preliminary, seawatch
 from .brain import app_link, at_sea
 from .util import haversine_km, iso, local_text, parse_time
 
@@ -194,6 +194,10 @@ def sync(cfg, S, now):
         # A faint first speck waits for its second picture (then it is a normal alert): only an
         # unmistakable one, a strong rise with a flame's glow, is told from a single picture.
         if settings.get("strong_only") and not (original.get(_identity(origin)) or {}).get("strong"):
+            continue
+        # In a sea whose finder posts are off (`seawatch.quiet_boxes`) a first sighting waits in the app too
+        if seawatch.quiet_here({"observations": [{"src": seawatch.SRC, "lat": origin["lat"],
+                                                  "lon": origin["lon"]}]}, cfg.get("seawatch") or {}):
             continue
         # Among platforms whose flares NASA knows, one picture is told only when far stronger than a
         # flare (a rise of `platform_min_rise`); otherwise it waits for its second picture.

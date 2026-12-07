@@ -756,24 +756,48 @@ def sparkle_nights(lat, lon, base, geo=None):
     return max(base, math.ceil(OPEN_WATER_SHARE * SPARKLE_KEEP_DAYS))
 
 
-def confirm(cands, spot, km=3.0, minutes=40):
-    """A speck counts only when another picture shows one at the same place within 40 minutes. A
-    picture the server sent again for a later time (the same digest) is not another picture: its speck
-    is the same sighting, never the second of a pair (Duba 20:10 and Didamar 21:00, 3 Dec 2026)."""
+def confirm(cands, spot, km=3.0, minutes=40, repeated=()):
+    """A speck counts only when another picture shows one at the same place within 40 minutes. The
+    times in `repeated` are pictures the server sent again for the spot's own time (the same piece of
+    picture around it): a speck there is the same sighting, never the second of a pair, whichever box
+    saw it (Duba 20:10 and Didamar 21:00, 3 Dec 2026)."""
     from .util import haversine_km
     t = parse_time(spot["t"])
-    same = spot.get("digest")
-    return [c for c in cands if c["t"] != spot["t"]
-            and not (same and c.get("digest") == same)
+    return [c for c in cands if c["t"] != spot["t"] and c["t"] not in repeated
             and abs((t - parse_time(c["t"])).total_seconds()) <= minutes * 60
             and haversine_km(c["lat"], c["lon"], spot["lat"], spot["lon"]) <= km]
 
 
-def picture_digest(arr):
-    """A short fingerprint of the picture the finder read: equal for a picture the server sent twice."""
-    if not isinstance(arr, np.ndarray):
+def _pieces(W, H):
+    return [((w, h), (x0, y0)) for (_l, _b, w, h, _t), (x0, y0) in tile_requests("", (0.0, 0.0, 1.0, 1.0), W, H, None)]
+
+
+def picture_prints(arr):
+    """Short fingerprints of the picture the finder read, one per piece the server is asked for
+    (`tile_requests`): a piece the server sends again for a later time has the same fingerprint."""
+    if not isinstance(arr, np.ndarray) or arr.ndim < 2:
         return None
-    return hashlib.sha1(np.ascontiguousarray(arr).tobytes()).hexdigest()[:16]
+    H, W = arr.shape[:2]
+    return [hashlib.sha1(np.ascontiguousarray(arr[y0:y0 + h, x0:x0 + w]).tobytes()).hexdigest()[:16]
+            for (w, h), (x0, y0) in _pieces(W, H)]
+
+
+def piece_at(bbox, W, H, lat, lon):
+    """Which piece of a box's picture holds this place (None outside the box)."""
+    w, s, e, n = bbox
+    x, y = (float(lon) - w) / (e - w) * W, (n - float(lat)) / (n - s) * H
+    for k, ((pw, ph), (x0, y0)) in enumerate(_pieces(W, H)):
+        if x0 <= x < x0 + pw and y0 <= y < y0 + ph:
+            return k
+    return None
+
+
+def repeated_times(book, t, prints, k):
+    """The other times whose picture of this box has the same piece `k` as the picture at `t`."""
+    if not prints or k is None or k >= len(prints):
+        return set()
+    return {tt for tt, pp in (book or {}).items()
+            if tt != t and isinstance(pp, list) and k < len(pp) and pp[k] == prints[k]}
 
 
 def quiet_here(inc, C):
@@ -781,21 +805,22 @@ def quiet_here(inc, C):
     (`quiet_boxes`, 7 Dec 2026: the Red Sea and the northern Gulf gave six likely-wrong posts in nine
     days). The sighting stays in the app and is posted once NASA or the official symbols see it too
     (the caller asks only about events the finder alone saw). The great sites on land are never quiet:
-    a point inside a site's box, or a sighting marked as a site's, keeps its post."""
+    a sighting the site watch made is marked as a site's (`site`) and keeps its post; a speck the sea
+    box saw in the water of a site's rectangle is the sea's."""
     names = set((C or {}).get("quiet_boxes") or [])
     if not names:
         return False
     obs = [o for o in inc.get("observations") or [] if o.get("src") in FINDER_SOURCES]
     if not obs or any(o.get("site") or o.get("land") for o in obs):
         return False
-    boxes = [b for b in (C or {}).get("boxes") or [] if b.get("bbox")]
+    boxes = [b for b in (C or {}).get("boxes") or [] if b.get("bbox") and not b.get("land")]
     for o in obs:
         try:
             lat, lon = float(o["lat"]), float(o["lon"])
         except (KeyError, TypeError, ValueError):
             return False
         inside = [b for b in boxes if b["bbox"][0] <= lon <= b["bbox"][2] and b["bbox"][1] <= lat <= b["bbox"][3]]
-        if not inside or any(b.get("land") or b["id"] not in names for b in inside):
+        if not inside or any(b["id"] not in names for b in inside):
             return False
     return True
 
@@ -893,6 +918,8 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
         live = live[offset:] + live[:offset]
         state["sea_day_box_cursor"] = (offset + 1) % len(live)
     sparkle = state.setdefault("sea_sparkle", {})  # ~5 km cell -> nights a speck was seen there
+    printed = state.get("sea_prints")   # box -> time -> the fingerprints of its picture's pieces
+    printed = printed if isinstance(printed, dict) else {}
     span = max(int(C["slots_per_run"]), int(round(float(C.get("catchup_hours", 3)) * 60 / cad)))
     per_run, budget, t_start = int(C["slots_per_run"]), float(C.get("budget_s", 240)), time.time()
     # one tiny picture over the strait answers for the whole view; asked for at full detail,
@@ -1005,8 +1032,10 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             else:
                 spots, notes = finder(cfg, pics, box, t, mem, geo, refs=refs)
             steady = _steady(cfg, pics, box, t, size, state, geo) if is_day and spots is not None else []
-            # the picture's fingerprint, so that a picture the server sends again is never a pair
-            digest = picture_digest(pics.get(C["layer"], box["bbox"], *size, t, 0)) if not is_day and spots else None
+            # the picture's fingerprints, piece by piece, so that a picture the server sends again for a
+            # later time is never the second picture of a pair, in this box or one that overlaps it
+            prints = picture_prints(pics.get(C["layer"], box["bbox"], *size, t, 0)) \
+                if not is_day and spots is not None else None
             pics.cache = {}  # this box's pictures are done with
             if spots is None:
                 log.info("sea watch %s %s: %s", box["id"], iso(t), notes)
@@ -1015,6 +1044,9 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
                     resume_candidate = iso(t)
                 continue  # the download failed: try again next run
             done[key] = iso(t)
+            book = printed.setdefault(box["id"], {})
+            if prints:
+                book[iso(t)] = prints
             if is_day:
                 day_status["checked"] += 1
                 day_status["candidates"] += len(spots)
@@ -1025,7 +1057,12 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             # become prior-night evidence against each other.
             night = (t - dt.timedelta(hours=12)).date().isoformat()
             for sp in spots:
-                pair = confirm([c for c in cands if c.get("src", SRC) == src], dict(sp, digest=digest))
+                repeated = repeated_times(book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) \
+                    if prints else set()
+                pair = confirm([c for c in cands if c.get("src", SRC) == src], sp, repeated=repeated)
+                if repeated and not pair and confirm([c for c in cands if c.get("src", SRC) == src], sp):
+                    log.info("sea watch %s %s: the server sent the picture of %s again: one sighting, not a pair",
+                             box["id"], iso(t), ", ".join(sorted(repeated)))
                 width, height = box_size(box, day_km if is_day else km)
                 cands.append(dict(
                     {k2: sp[k2] for k2 in ("t", "lat", "lon", "rise")}, src=src,
@@ -1034,7 +1071,7 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
                     source_grid={"box_id": box["id"], "bbox": list(box["bbox"]),
                                  "width": width, "height": height,
                                  "km_per_px": day_km if is_day else km, "layer": C["layer"]},
-                    reference_minutes=list(refs), **({"digest": digest} if digest else {})))
+                    reference_minutes=list(refs)))
                 if is_day:
                     if pair:
                         found += [dict(row, src=day_src, family="mtg", kind="geo", frp=None,
@@ -1072,6 +1109,9 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
         del done[key]
     keep_h = float(C.get("catchup_hours", 3)) + 1   # a late slot still pairs with its neighbours
     state["sea_candidates"] = [c for c in cands if now - parse_time(c["t"]) <= dt.timedelta(hours=keep_h)]
+    state["sea_prints"] = {bid: kept for bid, v in printed.items() if isinstance(v, dict)
+                           for kept in [{tt: pp for tt, pp in v.items()
+                                         if now - parse_time(tt) <= dt.timedelta(hours=keep_h)}] if kept}
     oldest = (now - dt.timedelta(days=SPARKLE_KEEP_DAYS)).date().isoformat()
     state["sea_sparkle"] = {k: [d for d in v if d >= oldest] for k, v in sparkle.items()
                             if any(d >= oldest for d in v)}

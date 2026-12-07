@@ -247,9 +247,13 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
   - **Why.** Those seas gave six likely-wrong posts in nine days.
   - **Why not off everywhere.** A full switch-off (`seawatch.alerts: false`) would have lost the strait's burning
     ship of 25 Nov and delayed Khasab's fires by 2.5-8.5 hours (`docs/reviews/red_sea_specks_20261130.md`).
-  - **Repeated pictures.** A picture the server sends twice is never a pair. Candidates carry the picture's
-    fingerprint (`seawatch.picture_digest`), and `confirm` never pairs two specks with one fingerprint (Duba and
-    Didamar, 3 Dec).
+  - **First sightings.** If early alerts are switched on again, they honour the quiet seas too.
+  - **Repeated pictures.** A picture the server sends twice is never a pair (Duba and Didamar, 3 Dec).
+    - Each box keeps the fingerprints of its pictures, one per piece the server is asked for
+      (`seawatch.picture_prints`, `state["sea_prints"]`).
+    - A speck is never paired with a sighting of a time whose piece around it was the same picture
+      (`repeated_times`, `confirm(..., repeated=)`), whichever box saw it. This holds where boxes overlap.
+    - A repeated slot is not asked again: a real fire there pairs one picture later.
 - What the sea finder finds alone is posted only once its closer look at the pictures shows it
   (the alert then carries its video): `engine` → `waits_for_closer_look`, `seawatch.closer_look_first`.
   Not shown, it is doubted and stays in the app; without an answer within

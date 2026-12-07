@@ -156,3 +156,21 @@ Its real catches are in `hormuz_oman`.
 2. A picture identical to the box's previous one is not a new picture.
 
 Then the exam again.
+
+## 7 Dec: what was done (the owner's «اعمل المناسب»)
+
+- **The finder alone is quiet in the Red Sea boxes and `gulf_north`** (`seawatch.quiet_boxes`). It still posts in
+  `hormuz_oman`, `gulf_south`, the Arabian Sea and at the great sites.
+- **A picture sent twice is not a pair.** Fingerprints are kept per box, per time and per piece. An independent
+  review found that one fingerprint per picture would still pair where two boxes overlap, which is about 3,400 km²
+  off Dubai between `hormuz_oman` and `gulf_south`. A test replays it in the finder itself.
+- **First sightings.** If they are switched on again, they honour the quiet seas.
+- **Exam against `main`** (1660 stored events): 5 changes, all in the quiet seas.
+  - Not posted:
+    - the Red Sea specks of 29 and 30 Nov;
+    - Bardkhun (1 Dec);
+    - Eritrea's coast (25 Nov, unknown truth).
+  - Delayed: the Gulf of Suez point of 24 Nov, by about 5 hours, until NOAA-21 saw it. It is most likely a
+    platform flare, like the 29 Nov one.
+  - Nothing changes in the strait, the southern Gulf, the Arabian Sea or at a site.
+  - The exam's events end on 1 Dec. Duba, Didamar and Harqus are covered by tests.
