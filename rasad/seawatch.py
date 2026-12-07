@@ -757,12 +757,47 @@ def sparkle_nights(lat, lon, base, geo=None):
 
 
 def confirm(cands, spot, km=3.0, minutes=40):
-    """A speck counts only when another picture shows one at the same place within 40 minutes."""
+    """A speck counts only when another picture shows one at the same place within 40 minutes. A
+    picture the server sent again for a later time (the same digest) is not another picture: its speck
+    is the same sighting, never the second of a pair (Duba 20:10 and Didamar 21:00, 3 Dec 2026)."""
     from .util import haversine_km
     t = parse_time(spot["t"])
+    same = spot.get("digest")
     return [c for c in cands if c["t"] != spot["t"]
+            and not (same and c.get("digest") == same)
             and abs((t - parse_time(c["t"])).total_seconds()) <= minutes * 60
             and haversine_km(c["lat"], c["lon"], spot["lat"], spot["lon"]) <= km]
+
+
+def picture_digest(arr):
+    """A short fingerprint of the picture the finder read: equal for a picture the server sent twice."""
+    if not isinstance(arr, np.ndarray):
+        return None
+    return hashlib.sha1(np.ascontiguousarray(arr).tobytes()).hexdigest()[:16]
+
+
+def quiet_here(inc, C):
+    """True when everything the finder alone saw of this event lies in seas whose own posts are off
+    (`quiet_boxes`, 7 Dec 2026: the Red Sea and the northern Gulf gave six likely-wrong posts in nine
+    days). The sighting stays in the app and is posted once NASA or the official symbols see it too
+    (the caller asks only about events the finder alone saw). The great sites on land are never quiet:
+    a point inside a site's box, or a sighting marked as a site's, keeps its post."""
+    names = set((C or {}).get("quiet_boxes") or [])
+    if not names:
+        return False
+    obs = [o for o in inc.get("observations") or [] if o.get("src") in FINDER_SOURCES]
+    if not obs or any(o.get("site") or o.get("land") for o in obs):
+        return False
+    boxes = [b for b in (C or {}).get("boxes") or [] if b.get("bbox")]
+    for o in obs:
+        try:
+            lat, lon = float(o["lat"]), float(o["lon"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        inside = [b for b in boxes if b["bbox"][0] <= lon <= b["bbox"][2] and b["bbox"][1] <= lat <= b["bbox"][3]]
+        if not inside or any(b.get("land") or b["id"] not in names for b in inside):
+            return False
+    return True
 
 
 def _steady(cfg, pics, box, t, size, state, geo, cached=True):
@@ -970,6 +1005,8 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             else:
                 spots, notes = finder(cfg, pics, box, t, mem, geo, refs=refs)
             steady = _steady(cfg, pics, box, t, size, state, geo) if is_day and spots is not None else []
+            # the picture's fingerprint, so that a picture the server sends again is never a pair
+            digest = picture_digest(pics.get(C["layer"], box["bbox"], *size, t, 0)) if not is_day and spots else None
             pics.cache = {}  # this box's pictures are done with
             if spots is None:
                 log.info("sea watch %s %s: %s", box["id"], iso(t), notes)
@@ -988,7 +1025,7 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             # become prior-night evidence against each other.
             night = (t - dt.timedelta(hours=12)).date().isoformat()
             for sp in spots:
-                pair = confirm([c for c in cands if c.get("src", SRC) == src], sp)
+                pair = confirm([c for c in cands if c.get("src", SRC) == src], dict(sp, digest=digest))
                 width, height = box_size(box, day_km if is_day else km)
                 cands.append(dict(
                     {k2: sp[k2] for k2 in ("t", "lat", "lon", "rise")}, src=src,
@@ -997,7 +1034,7 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
                     source_grid={"box_id": box["id"], "bbox": list(box["bbox"]),
                                  "width": width, "height": height,
                                  "km_per_px": day_km if is_day else km, "layer": C["layer"]},
-                    reference_minutes=list(refs)))
+                    reference_minutes=list(refs), **({"digest": digest} if digest else {})))
                 if is_day:
                     if pair:
                         found += [dict(row, src=day_src, family="mtg", kind="geo", frp=None,

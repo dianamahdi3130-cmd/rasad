@@ -201,8 +201,12 @@ def first_post_gate(brain, seawatch, inc, cfg):
     if brain.VERDICT_RANK[inc["verdict"]] < brain.VERDICT_RANK.get(cfg["alerts"]["min_verdict"], 1):
         return f"verdict {inc['verdict']}"
     finder = getattr(seawatch, "FINDER_SOURCES", frozenset({"mtg_spot", "mtg_day_spot"}))
-    if not sw.get("alerts") and set(inc.get("srcs") or []) <= finder:
-        return "sea finder on trial"
+    if set(inc.get("srcs") or []) <= finder:
+        if not sw.get("alerts"):
+            return "sea finder on trial"
+        quiet = getattr(seawatch, "quiet_here", None)
+        if quiet is not None and quiet(inc, sw):
+            return "sea finder quiet in this sea"
     return None
 
 
