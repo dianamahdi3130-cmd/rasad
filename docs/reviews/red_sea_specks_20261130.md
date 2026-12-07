@@ -116,3 +116,43 @@ of 15 with a glow of 4; Didamar's was 7.7). Both are most likely wrong posts.
 picture: no sighting, no pair, and it should be asked again later. It changes a decision only when the
 server repeats itself. To be built with a test from these two cases, with the app's section already
 showing such a picture as «الخادم أعاد الصورة السابقة نفسها».
+
+## 7 Dec, 02:30 Baghdad: «حريق في مياه الخليج الفارسي», 66 km north of Harqus (28.5174 N 49.7875 E)
+
+**The post.** From the sea finder alone: «مرجّح», confidence 50%, «بقعة حرارية ثابتة ليلاً في صورتين».
+
+**The pictures.** Meteosat-12 Fire Temperature at 0.25 km, 22:00-01:00 UTC, every 10 minutes.
+- Within 3 km of the point the red stays at the night floor (1) in 13 of 19 pictures.
+- The other 6 show 3-8, each at a different place 2.5-3 km from the point. No spot repeats.
+- Clouds were moving in (GeoColour).
+- Rasad's own alert video shows nothing in the thermal panel.
+- NASA's long-term map: no heat here or around, no platform field. No NASA pixel that night.
+
+**Reading.** Most likely not a fire: cloud-edge or noise specks paired by the finder. The sixth likely-wrong post from
+the finder alone since 29 Nov.
+
+**The exam of a full switch-off** (`seawatch.alerts: false`, against `main`, 1660 stored events):
+- Lost, as wanted: the two Red Sea specks (29-30 Nov) and the Bardkhun post (1 Dec).
+- Lost, as wanted: the doubled Hormuz post of 25 Nov 20:10.
+- Lost, unknown truth: Eritrea's coast (25 Nov) and the Arabian Sea off Oman (26 Nov).
+- Lost, a real fire: the burning ship of 25 Nov (posted 18:02).
+- Delayed, real fires, until NASA saw them:
+  - Khasab, 24 Nov: 2 h 40 min later;
+  - Khasab, 27 Nov: 7 h later;
+  - the 44 MW anchorage fire of 27-28 Nov: 8 h 30 min later.
+- The finder alone also lifts the great sites' night blazes (Ras Tanura), which the same switch would hold.
+
+**So.** A full switch-off costs the strait's real ship fires.
+
+All its wrong posts came from:
+- the Red Sea boxes (3);
+- `gulf_north` (2);
+- one repeated picture in Hormuz (Didamar 3 Dec, and Duba the same night).
+
+Its real catches are in `hormuz_oman`.
+
+**The narrower step, for the owner's yes.**
+1. The finder's own posts stay off in the Red Sea boxes and in `gulf_north` (a per-box switch). Those sightings stay in the app.
+2. A picture identical to the box's previous one is not a new picture.
+
+Then the exam again.
