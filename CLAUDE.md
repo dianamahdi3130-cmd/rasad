@@ -240,6 +240,20 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
     was in every Meteosat-12 picture and in no official fire symbol (`docs/reviews/ras_tanura_20261125.md`;
     cuts `tests/fixtures/site_*.npz`). Replayed: found in four pictures; two whole ordinary nights
     at all ten sites gave nothing.
+- **The finder alone is quiet in some seas since 7 Dec 2026** (`seawatch.quiet_boxes`: the Red Sea boxes and
+  `gulf_north`; the owner's «اعمل المناسب»).
+  - **What it does.** What the finder alone sees there stays in the app until NASA or the official symbols see it
+    too (`engine.finder_held`, `seawatch.quiet_here`). The great sites on land are never quiet.
+  - **Why.** Those seas gave six likely-wrong posts in nine days.
+  - **Why not off everywhere.** A full switch-off (`seawatch.alerts: false`) would have lost the strait's burning
+    ship of 25 Nov and delayed Khasab's fires by 2.5-8.5 hours (`docs/reviews/red_sea_specks_20261130.md`).
+  - **First sightings.** If early alerts are switched on again, they honour the quiet seas too.
+  - **Repeated pictures.** A picture the server sends twice is never a pair (Duba and Didamar, 3 Dec).
+    - Each box keeps the fingerprints of its pictures, one per piece the server is asked for
+      (`seawatch.picture_prints`, `state["sea_prints"]`).
+    - A speck is never paired with a sighting of a time whose piece around it was the same picture
+      (`repeated_times`, `confirm(..., repeated=)`), whichever box saw it. This holds where boxes overlap.
+    - A repeated slot is not asked again: a real fire there pairs one picture later.
 - What the sea finder finds alone is posted only once its closer look at the pictures shows it
   (the alert then carries its video): `engine` → `waits_for_closer_look`, `seawatch.closer_look_first`.
   Not shown, it is doubted and stays in the app; without an answer within

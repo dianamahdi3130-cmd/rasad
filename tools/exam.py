@@ -201,8 +201,12 @@ def first_post_gate(brain, seawatch, inc, cfg):
     if brain.VERDICT_RANK[inc["verdict"]] < brain.VERDICT_RANK.get(cfg["alerts"]["min_verdict"], 1):
         return f"verdict {inc['verdict']}"
     finder = getattr(seawatch, "FINDER_SOURCES", frozenset({"mtg_spot", "mtg_day_spot"}))
-    if not sw.get("alerts") and set(inc.get("srcs") or []) <= finder:
-        return "sea finder on trial"
+    if set(inc.get("srcs") or []) <= finder:
+        if not sw.get("alerts"):
+            return "sea finder on trial"
+        quiet = getattr(seawatch, "quiet_here", None)
+        if quiet is not None and quiet(inc, sw):
+            return "sea finder quiet in this sea"
     return None
 
 
@@ -254,7 +258,7 @@ def decide(events, brain, seawatch, cfg):
             "last": stored["last"], "headline": f.get("headline"), "max_frp": f.get("max_frp"),
             "live": stored.get("status"), "live_at": stored.get("alerted_at"),
         }
-    early = early_posts(events, out, cfg)
+    early = early_posts(events, out, cfg, seawatch)
     for rec in early:
         target = out.get(rec.get("promoted_to") or "")
         if rec["posted"] and target is not None and target["posted"] and rec["post_t"] <= target["post_t"]:
@@ -264,7 +268,7 @@ def decide(events, brain, seawatch, cfg):
     return {"incidents": out, "early": early}
 
 
-def early_posts(events, out, cfg):
+def early_posts(events, out, cfg, seawatch=None):
     """Which kept first-sighting records this version would send («رصد حراري أولي»).
 
     Live, a first sighting is held back only when that very sighting (same source, same picture) is
@@ -278,9 +282,15 @@ def early_posts(events, out, cfg):
     for rec in events["early"]:
         if not rec.get("sent_at"):
             continue
+        quiet = getattr(seawatch, "quiet_here", None)
+        hush = bool(on and quiet is not None and rec.get("lat") is not None and rec.get("lon") is not None
+                    and quiet({"observations": [{"src": getattr(seawatch, "SRC", "mtg_spot"), "lat": rec["lat"],
+                                                 "lon": rec["lon"]}]}, sw))
         res.append({"id": rec["id"], "lat": rec.get("lat"), "lon": rec.get("lon"), "first": rec.get("first"),
                     "post_t": rec.get("sent_at"), "promoted_to": rec.get("promoted_to"), "live": True,
-                    "posted": on, "why_not": None if on else "first sightings switched off"})
+                    "posted": on and not hush,
+                    "why_not": None if on and not hush else ("sea finder quiet in this sea" if hush
+                                                             else "first sightings switched off")})
     return res
 
 

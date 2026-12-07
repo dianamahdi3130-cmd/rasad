@@ -168,6 +168,8 @@ DEFAULTS = {
     # Own image finders: nighttime alerts and experimental daytime candidates for review.
     "seawatch": {
         "enabled": True, "alerts": True, "look_back": True, "look_back_km_per_px": 0.25,
+        # seas where what the finder alone sees stays in the app (seawatch.quiet_here)
+        "quiet_boxes": [],
         # What the finder alone found is posted only once its closer look at the pictures shows
         # it (the alert then carries the video); what the closer look does not show stays in the
         # app. Without an answer within this many minutes the alert goes out as text, as before.
@@ -466,6 +468,14 @@ def smallest_region(cfg, lat, lon):
         return None, []
     inside.sort(key=lambda r: (r["bbox"][2] - r["bbox"][0]) * (r["bbox"][3] - r["bbox"][1]))
     return inside[0], [r["id"] for r in inside]
+
+
+def finder_held(inc, sw):
+    """What the sea finder alone saw, while its own posts are off everywhere (`seawatch.alerts`) or in
+    this sea (`seawatch.quiet_boxes`): shown in the app, not sent, until NASA or the official symbols
+    see it too (then its sources are no longer the finder's alone)."""
+    return (set(inc.get("srcs") or []) <= seawatch.FINDER_SOURCES
+            and (not sw.get("alerts") or seawatch.quiet_here(inc, sw)))
 
 
 def too_old_for_first_alert(inc, now, max_age, by_change=False):
@@ -1391,9 +1401,8 @@ def run_cycle(cfg, send=True, alert_now=False):
         if day_requires_confirmation(inc) or association_requires_confirmation(inc) or inc.get("recovered_historical"):
             continue  # experimental day evidence cannot send alerts or updates without corroboration
         rank = VERDICT_RANK[inc["verdict"]]
-        if inc.get("alerted_verdict") is None and rank >= min_rank and not SW.get("alerts") \
-                and set(inc.get("srcs") or []) <= seawatch.FINDER_SOURCES:
-            continue  # the sea finder is still on trial: shown in the app, not sent, until others confirm
+        if inc.get("alerted_verdict") is None and rank >= min_rank and finder_held(inc, SW):
+            continue  # the sea finder alone, off here: shown in the app, not sent, until others see it
         if inc.get("alerted_verdict") is None and rank >= min_rank:
             if too_old_for_first_alert(inc, now, max_age, by_change):
                 # e.g. the first run after installing: shown in the app, not pushed as news

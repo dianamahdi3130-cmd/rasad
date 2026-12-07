@@ -58,6 +58,14 @@ class Decide(unittest.TestCase):
         self.assertTrue(d["posted"])
         self.assertEqual(d["post_t"], "2026-11-27T15:52:00Z")     # the second picture and the finder's delay
 
+    def test_the_finder_alone_waits_in_a_quiet_sea(self):
+        """North of Harqus, 7 Dec 2026: the northern Gulf is a quiet sea for the finder alone (config.yaml);
+        the same two pictures in the strait still post (the test above)."""
+        rows = [spot("2026-12-06T23:30:00Z", 28.5174, 49.7875), spot("2026-12-07T00:00:00Z", 28.5241, 49.8157)]
+        d = exam.decide(events(incident("q", rows, regions=["gulf"])), BRAIN, SEAWATCH, CFG)["incidents"]["q"]
+        self.assertFalse(d["posted"])
+        self.assertEqual(d["why_not"], "sea finder quiet in this sea")
+
     def test_nasa_at_night_in_open_water_posts_only_where_no_heat_was_seen(self):
         """The Khasab case of 26 Nov as the rules stand: one earlier day of heat (the ship of 23-25 Nov)
         holds NASA's two night pixels back."""
