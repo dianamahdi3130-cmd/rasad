@@ -34,3 +34,17 @@ lower. The difference between two lines is the useful part.
 - **Not settled.** Whether the northern Ghawar readings before 23:30 were above 17 MW: the memory keeps
   daily peaks only.
 - **Before switching.** The owner's yes.
+
+## A case of 5-9 Dec 2026: the Al-Zour refinery, Kuwait (a manual search on 9 Dec)
+- **What NASA saw.** The refinery's flare (28.72 N 48.33 E; NASA's long-term map: a usual flare) had daily
+  peaks of 1-3 MW all through November. From 5 Dec: 17.2, 11.3, 18.7 and 15.6 MW (5-8 Dec), then 27.4 MW
+  at 22:27 UTC on 8 Dec (NOAA-21), its highest of the month.
+- **What Meteosat-12 showed.** On the night of 8-9 Dec the spot stood above its surroundings from 19:00 UTC
+  and was still there at 23:10 UTC, rising and falling (18-36 levels of red above its surroundings).
+- **Why nothing was posted.** On 5 Dec, 17.2 MW was under the +25 MW term (a bar of about 27 MW). From
+  then on the new level is the plant's own habit, so the doubling rule asks for about 34 MW.
+- **What +15 MW would have done.** About 17 MW on 5 Dec: at the bar, not clearly over it.
+- **What it cannot tell.** The heat is at the flare's own spot: the pictures do not tell a strong flare
+  from a fire there, nor the cause. No news of the refinery that week was found.
+- **For the weekly list.** A flare that steps up and stays up makes its own new habit within two days,
+  and neither term catches its second step.
