@@ -272,3 +272,28 @@ in Kuwait City (now «before» is taken from the track of «after» when a clear
 - **Checked** in a real browser over Samtah (2 km box zoomed three times, 30 Nov and 10 Dec 2026):
   25 tiles at zoom 18, the film recorded as MP4, 1920 × 1080, 18.8 s; the map at zoom 19 shows the
   camp where it showed grey tiles.
+
+### 12 Dec 2026: all picture, no words, several dates (the owner's list)
+The owner asked for: a thinner rectangle; shown only with the newest picture, and appearing
+professionally; no words; no dark frame, the picture as big as the video; several dates, the
+reference whole first and then each picture after the other.
+- **The video is square, 1080 × 1080, and all picture**: the view on screen as it is framed (zoom,
+  pan), with no title, no date, no side panel and no side-by-side end. Only the small credit the
+  licences ask for stays in a corner («Imagery © Esri, Maxar, Earthstar Geographics», then «Contains
+  modified Copernicus Sentinel data»), 14 points at 60%.
+- **The steps** (`refSteps`, `filmPlan("ref", n)`): the high-detail picture whole for 3.5 s; each chosen
+  date drawn over the one before by a thin divider (1.4 s), held 2 s; the newest held 1 s while its
+  marks draw themselves, then 3.5 s. One date: 9.4 s; three: 16.2 s.
+- **The dates** are picked in the film's form as chips (clear and partly clear passes, newest first;
+  the two on the screen chosen at first; up to 6; kept for the next film, `v.filmKeys`). Those on the
+  screen at full sharpness are used as they are; the others are read for the bands of the view
+  (`filmScenes`), and all share one brightness range so that they compare (`filmPictures`).
+- **The marks** come only on the newest picture: drawn in along their outline (1 s, easing out), a
+  thin line (1.4 points at the 520-point stand, about 3 in the video) with a soft glow of its own
+  colour and a dark shadow under it, then one quiet pulse around a rectangle; an arrow's head comes
+  at the end of its line; the owner's words beside a mark come once it is closed (`filmMarks`). On
+  the screen, the photo and the other film, marks are thinner too (`drawNote`: 1.4 and 3.2).
+- **Nothing else is drawn on the pictures** of this film: no hot-point rings, no place ticks, no change
+  layer, no measuring tools (`drawPanes(..., plain: true)`).
+- **Checked** in a real browser over Samtah with 20 Nov, 30 Nov and 10 Dec 2026: an MP4 of 1080 × 1080,
+  16.3 s, recorded in 17 s; the mark appears only on 10 Dec.
