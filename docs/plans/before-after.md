@@ -225,3 +225,23 @@ that only dried or of tower shadows (now a patch needs 0.5 ha with a 0.2 ha core
 class: 0 ha at all three places), and a pair from two neighbouring tracks measured 50 ha of change
 in Kuwait City (now «before» is taken from the track of «after» when a clear pass of it is at most
 12 days older: 11 ha).
+
+## The reference film (11 Dec 2026, the owner asked for the template of his airport video)
+- **What it is.** A second template under «فيديو»: «صورة عالية الدقة ثم صورة القمر». It needs one
+  picture, not two.
+- **The steps.** The older high-detail picture of the same box for 4.5 s; the satellite's picture
+  drawn over it by the divider; that picture held; then the two side by side (`FILM_STEPS.ref`,
+  about 19 s).
+- **The high-detail picture.** Esri World Imagery, the map's «تفاصيل عالية الدقة», cut to the grid's
+  own corners at the finest zoom with at most 9 tiles a side, 19 at most (`refTiles`, `refImage`).
+  Its date is not known, and it is older than the satellite's: the film says «صورة مرجعية أقدم» and
+  credits Esri. The tiles allow drawing into a video (`Access-Control-Allow-Origin: *`). Without
+  them the film says so and stops.
+- **The layout.** 1920 × 1080. The picture square on the left, as the screen frames it (zoom, pan,
+  marks), and the words on the right: the owner's title, a line under it, the date in digits (10/12/2026),
+  «صورة اليوم» when the pass is of today, his description (a typed line break starts a paragraph),
+  and the picture's detail. Words fade out before the next ones come; never one over the other.
+- **Marks with words.** Typed in «تعليم» before the mark is drawn; drawn beside a rectangle on the
+  side that has room, or past an arrow's tail, on the screen, the photo and both films.
+- **Checked** in a real browser on the Riyadh airport (2 km box, 6 Oct and 10 Dec 2026): the film
+  recorded as MP4, 1920 × 1080, 18.8 s.

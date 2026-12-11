@@ -131,6 +131,32 @@ test("the film follows the display chosen on the screen: divider, one picture, b
   assert.equal(H.filmType(), null, "no recorder here: the app then says so instead of failing");
 });
 
+test("the reference film: the high-detail picture, the satellite's over it, then both; dates in digits; the map's tiles fit the box", () => {
+  const film = H.filmPlan("ref");
+  assert.equal(film.mode, "ref");
+  assert.ok(Math.abs(film.duration - 18.7) < 1e-9);
+  assert.deepEqual(film.at(0), {phase: "ref", split: 0, share: 0}, "the high-detail picture first");
+  assert.equal(film.at(3).phase, "ref");
+  assert.equal(film.at(5.3).phase, "sweep"); assert.ok(Math.abs(film.at(5.3).split - 0.5) < 1e-9, "half way at the middle of the sweep");
+  assert.deepEqual([film.at(8).phase, film.at(8).split], ["after", 1], "then the satellite's picture, held");
+  assert.equal(film.at(12.4).phase, "fade");
+  assert.deepEqual([film.at(15).phase, film.at(15).split], ["side", 1], "and the two side by side to the end");
+  assert.equal(H.filmPlan("split").at(0).share, undefined, "the other films keep their two numbers");
+  assert.equal(H.dateNum(Date.parse("2026-12-10T07:42:00Z")), "10/12/2026");
+  assert.equal(H.dateNum(Date.parse("2026-12-09T22:30:00Z")), "10/12/2026", "Baghdad's day");
+  // the map's tiles: a 2 km box over Riyadh's airport at the finest zoom with at most 9 a side
+  const I = require("../web/imagery.js");
+  const t = H.refTiles(I.makeGrid(24.9573, 46.7051, 1.0));
+  assert.equal(t.z, 17);
+  assert.ok(t.tx1 - t.tx0 < 9 && t.ty1 - t.ty0 < 9);
+  assert.ok(t.gx0 >= t.tx0 * 256 && t.gx1 <= (t.tx1 + 1) * 256 && t.gy0 >= t.ty0 * 256 && t.gy1 <= (t.ty1 + 1) * 256, "the tiles cover the box");
+  assert.ok(Math.abs((t.gx1 - t.gx0) - (t.gy1 - t.gy0)) < 1, "a square box stays square");
+  assert.equal(H.refTiles(I.makeGrid(24.9573, 46.7051, 0.25)).z, 19, "a small box gets the finest picture");
+  // words cut into lines on a canvas; a typed line break starts a new paragraph
+  const g = {measureText: s => ({width: s.length * 10})};
+  assert.deepEqual(H.wrapWords(g, "أ ب ج د\nه", 30).map(l => [l.text, l.para]), [["أ ب", 0], ["ج د", 0], ["ه", 1]]);
+});
+
 test("flames already there before are told apart from new ones", () => {
   const after = [{lat: 30.61, lon: 47.33}, {lat: 30.65, lon: 47.36}], before = [{lat: 30.6101, lon: 47.3301}];
   assert.deepEqual(H.splitHot(after, before), {fresh: 1, old: 1});
@@ -281,7 +307,8 @@ function page(archive, extra = {}) {
       setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
       fire(type, event) { (listeners[type] || []).forEach(fn => fn(event)); },
       toBlob(done) { done({size: 1, type: "image/png"}); }, toDataURL: () => "data:image/jpeg;base64,AAAA",
-      getContext: () => canvasContext, getBoundingClientRect: () => ({left: 0, top: 0, width: 390, height: 390}), setPointerCapture() {}};
+      getContext: () => canvasContext, getBoundingClientRect: () => ({left: 0, top: 0, width: 390, height: 390}), setPointerCapture() {},
+      ...(extra.recorder ? {captureStream: () => ({getTracks: () => []})} : {})};
   };
   const el = sel => { if (!els.has(sel)) els.set(sel, element()); return els.get(sel); };
   const mapHandlers = {}, leaflet = extra.leaflet ? fakeLeaflet(extra.leaflet, mapHandlers) : null;
@@ -302,6 +329,7 @@ function page(archive, extra = {}) {
       ...(view ? {getBounds: () => ({getSouth: () => view[0], getWest: () => view[1], getNorth: () => view[2], getEast: () => view[3]})} : {})}},
     ...(leaflet ? {L: leaflet.L} : {}),
     toast: t => toasts.push(t), copy() {}, bidi: s => String(s), presentPicture: (make, name, title, wait) => { pictures.push({make, name, title, wait}); },
+    ...(extra.recorder ? {MediaRecorder: class { static isTypeSupported(t) { return /mp4/.test(t); } }} : {}),
   });
   context.setRoute = hash => {               // as the app's router does
     routes.push(hash);
@@ -716,6 +744,59 @@ test("marks, the place's ticks and moving the area: the owner's tools of 24 Nov 
   p.act("shift", {dx: "1", dy: "0"});
   const now = decodeURIComponent(p.context.location.hash), lon = +/ba:[\d.]+,([\d.]+),1/.exec(now)[1];
   assert.ok(lon > 50.005 && lon < 50.015, now + " after " + was);
+  p.context.BA.leave();
+});
+
+test("marks with a few words beside them, and the reference film: its form, its words, each of its steps", async () => {
+  const p = page(makeArchive({lat: 26, lon: 50, passes: PASSES()}), {recorder: true});
+  p.context.setRoute("ba:26.00000,50.00000,1");
+  await p.loaded();
+  // the words are typed first, then the mark is drawn; they stay beside it
+  p.act("tool", {tool: "mark"});
+  assert.match(p.el("#baMeasure").innerHTML, /id="baMarkText"[^>]*placeholder="نص بجانب العلامة التالية/);
+  const words = p.el("#baMarkText");
+  words.value = "  مبنى 4 · ظهرت بين 20/11 و25/11 "; words.oninput();
+  const stage = p.el("#baStage"), finger = (type, x, y) => stage.fire(type, {type, pointerId: 3, clientX: x, clientY: y, target: {closest: () => null}});
+  p.drawn.length = 0;
+  finger("pointerdown", 150, 150); finger("pointermove", 230, 215); finger("pointerup", 230, 215);
+  assert.ok(p.drawn.includes("مبنى 4 · ظهرت بين 20/11 و25/11"), "the words are drawn beside the mark");
+  assert.match(p.el("#baMeasure").innerHTML, /data-act="mundo"/, "the mark is kept");
+  assert.match(p.el("#baMeasure").innerHTML, /value="مبنى 4 · ظهرت بين 20\/11 و25\/11"/, "the words wait for the next mark");
+  // the film's form: two templates; the reference film's own words, kept for the next film
+  p.act("film");
+  const form = p.el("#shot").innerHTML;
+  assert.match(form, /id="filmKindCompare" aria-pressed="true">قبل وبعد/);
+  assert.match(form, /id="filmKindRef" aria-pressed="false">صورة عالية الدقة ثم صورة القمر/);
+  assert.match(form, /id="filmRef" hidden/, "the reference film's words show only when it is chosen");
+  p.el("#filmKindRef").onclick();
+  assert.equal(p.el("#filmRef").hidden, false);
+  assert.equal(p.el("#filmKindRef").attrs["aria-pressed"], "true"); assert.equal(p.el("#filmKindCompare").attrs["aria-pressed"], "false");
+  p.el("#filmTitle").value = "مطار الملك خالد الدولي · الرياض";
+  p.el("#filmSub").value = "سقفا مبنى الركاب 3 و4";
+  p.el("#filmDesc").value = "مبنى الركاب 3: بقعة داكنة في موضع أثر تشرين الأول\nمبنى الركاب 4: بقعة ظهرت بين 20/11 و25/11";
+  p.el("#filmGo").onclick();
+  // no map pictures in a test: the film says it could not have the high-detail picture, and stops
+  await p.until("the high-detail picture's failure, said", () => /تعذّر تحميل الصورة عالية الدقة/.test(p.el("#shot").innerHTML));
+  p.el("#shotClose").onclick();
+  p.act("film");
+  const again = p.el("#shot").innerHTML;
+  assert.match(again, /id="filmKindRef" aria-pressed="true"/, "the template chosen last");
+  assert.match(again, /value="سقفا مبنى الركاب 3 و4"/);
+  assert.match(again, />مبنى الركاب 3: بقعة داكنة في موضع أثر تشرين الأول\nمبنى الركاب 4/);
+  p.el("#shotClose").onclick();
+  // the film itself, step by step, on a stand-in canvas
+  const F = p.context.BA._film, look = F.refLook(p.el("#refStandIn"));
+  assert.equal(look.today, false, "a pass of days ago is not «today»");
+  assert.match(look.date, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
+  p.drawn.length = 0;
+  const g = p.el("#filmStandIn").getContext("2d"), plan = H.filmPlan("ref");
+  for (const t of [1, 5.3, 8, 12.4, 15, 18]) F.drawRefFilm(g, look, plan.at(t));
+  const said = p.drawn.join("\n");
+  for (const part of ["مطار الملك خالد الدولي · الرياض", "سقفا مبنى الركاب 3 و4", "صورة عالية الدقة", "صورة مرجعية أقدم", look.date, "صورة القمر الأوروبي",
+    "مبنى الركاب 3: بقعة داكنة في موضع أثر تشرين الأول", "مبنى الركاب 4: بقعة ظهرت بين 20/11 و25/11", "مبنى 4 · ظهرت بين 20/11 و25/11",
+    "دقة الصورة 10 أمتار", "Reference imagery: Esri World Imagery (older date)", "Contains modified Copernicus Sentinel data", "مرجعية أقدم",
+    "Esri World Imagery (older)"]) assert.ok(said.includes(part), part);
+  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.includes(bad), bad);
   p.context.BA.leave();
 });
 
