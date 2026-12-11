@@ -1054,7 +1054,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=32"></script>
+<script src="access.js?v=33"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -1254,6 +1254,32 @@ function renderDaily(){
     ${passes.length > 1 ? passes.map(([k, v]) => `<button class="btn" type="button" data-pass="${k}" aria-pressed="${d.pass === k}">${v[1]}</button>`).join("") : ""}`;
 }
 const baseName = () => S.daily ? (NASA_VIEWS[S.view] ? S.view : "daily") : S.sat ? "sat" : "map";
+// Esri's high-detail picture has no closer tiles in some places (Samtah, 11 Dec 2026: nothing past zoom
+// 18), where it sends a grey «Map data not yet available». Asked with blankTile=false it says «not found»
+// there, and the tile is filled from the zoom above, enlarged: the picture the films' reference is cut
+// from. tileFrom: the tile `up` zooms above tile c, and the part of it that c covers (s: its side).
+function tileFrom(c, up){
+  const k = 2 ** up, s = 256 / k;
+  return {z: c.z - up, x: Math.floor(c.x / k), y: Math.floor(c.y / k), sx: (c.x % k) * s, sy: (c.y % k) * s, s};
+}
+let SatLayer = null;
+function satLayer(url, opts){
+  if (!SatLayer) SatLayer = L.GridLayer.extend({
+    createTile(c, done){
+      const tile = document.createElement("canvas"), size = this.getTileSize(), g = tile.getContext("2d");
+      tile.width = size.x; tile.height = size.y;
+      const load = up => {
+        const f = tileFrom(c, up), img = new Image();
+        img.onload = () => { g.imageSmoothingQuality = "high"; g.drawImage(img, f.sx, f.sy, f.s, f.s, 0, 0, size.x, size.y); done(null, tile); };
+        img.onerror = () => up < 4 && f.z > 1 ? load(up + 1) : done(new Error("no picture here"), tile);
+        img.src = this.options.url.replace("{z}", f.z).replace("{y}", f.y).replace("{x}", f.x);
+      };
+      load(0);
+      return tile;
+    }
+  });
+  return new SatLayer({...opts, url});
+}
 function setBase(){
   if (!S.map) return;
   if (S.base) S.map.removeLayer(S.base);
@@ -1265,8 +1291,9 @@ function setBase(){
   } else {
     const [base, labels, attr] = S.sat ? TILES.sat : (isLight() ? TILES.light : TILES.dark);
     const z = S.sat ? 19 : 17;            // the satellite picture goes to about half a metre a point
+    const opts = {maxZoom:z, maxNativeZoom:z, zIndex:1, attribution:attr};
     S.base = L.layerGroup([
-      L.tileLayer(base, {maxZoom:z, maxNativeZoom:z, zIndex:1, attribution:attr}),
+      S.sat ? satLayer(base + "?blankTile=false", opts) : L.tileLayer(base, opts),
       L.tileLayer(labels, {maxZoom:z, maxNativeZoom:S.sat ? 19 : 17, opacity:.9, zIndex:3})
     ]).addTo(S.map);
   }
@@ -3262,7 +3289,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=32", "beforeafter.js?v=32", "thermal.js?v=32"];
+const TOOLS = ["imagery.js?v=33", "beforeafter.js?v=33", "thermal.js?v=33"];
 function loadTools(){
   if ((hasBA() && hasTH()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -3624,7 +3651,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 32;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 33;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
