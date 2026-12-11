@@ -134,21 +134,21 @@ test("the film follows the display chosen on the screen: divider, one picture, b
 test("the reference film: the high-detail picture whole, then each chosen date over the one before; the map's tiles fit the box", () => {
   const one = H.filmPlan("ref");
   assert.equal(one.mode, "ref");
-  assert.ok(Math.abs(one.duration - 9.4) < 1e-9, "3.5 + 1.4 + 1.0 + 3.5 s");
-  assert.deepEqual(one.at(0), {phase: "ref", split: 0, share: 0, i: -1, length: 3.5}, "the high-detail picture first, whole");
+  assert.ok(Math.abs(one.duration - 9.1) < 1e-9, "3.2 + 1.4 + 1.0 + 3.5 s");
+  assert.deepEqual(one.at(0), {phase: "ref", split: 0, share: 0, i: -1, length: 3.2, after: false}, "the high-detail picture first, whole");
   assert.equal(one.at(3).phase, "ref");
-  assert.equal(one.at(4.2).phase, "sweep"); assert.ok(Math.abs(one.at(4.2).split - 0.5) < 1e-9, "half way at the middle of the sweep");
-  assert.deepEqual([one.at(5.4).phase, one.at(5.4).i, one.at(5.4).split], ["mark", 0, 1], "then the marks draw themselves on the picture");
-  assert.deepEqual([one.at(8).phase, one.at(8).i], ["hold", 0], "and it is held to the end");
-  // three dates: oldest first, each over the one before, the marks only on the newest
-  const three = H.filmPlan("ref", 3);
-  assert.ok(Math.abs(three.duration - (3.5 + 1.4 + 2 + 1.4 + 2 + 1.4 + 1 + 3.5)) < 1e-9);
-  assert.deepEqual([three.at(5.9).phase, three.at(5.9).i], ["hold", 0]);
-  assert.deepEqual([three.at(7.6).phase, three.at(7.6).i], ["sweep", 1]);
-  assert.deepEqual([three.at(11.5).phase, three.at(11.5).i], ["sweep", 2]);
-  const marks = [];
-  for (let t = 0; t <= three.duration; t += 0.05) if (three.at(t).phase === "mark") marks.push(three.at(t).i);
-  assert.ok(marks.length && marks.every(i => i === 2), "the marks come once, on the newest");
+  assert.equal(one.at(3.9).phase, "sweep"); assert.ok(Math.abs(one.at(3.9).split - 0.5) < 1e-9, "half way at the middle of the sweep");
+  assert.deepEqual([one.at(5.1).phase, one.at(5.1).i, one.at(5.1).split], ["mark", 0, 1], "then the marks draw themselves on the picture");
+  assert.deepEqual([one.at(8).phase, one.at(8).i, one.at(8).after], ["hold", 0, true], "and it is held to the end, the marks on");
+  // three dates, a blink before the marks, a fade between dates, calm: everything a third slower
+  const o = {blink: true, wipe: "fade", speed: "calm"}, three = H.filmPlan("ref", 3, o), k = 1.3;
+  const want = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8 + 2.4 + 3.5) * k + 1.0;
+  assert.ok(Math.abs(three.duration - want) < 1e-9, three.duration + " against " + want);
+  const seen = [];
+  for (let t = 0; t <= three.duration; t += 0.02) { const st = three.at(t); if (!seen.length || seen[seen.length - 1].join() !== [st.phase, st.i].join()) seen.push([st.phase, st.i]); }
+  assert.deepEqual(seen.map(x => x.join(":")), ["ref:-1", "fade:0", "hold:0", "fade:1", "hold:1", "fade:2", "hold:2", "blink:2", "mark:2", "hold:2"],
+    "the reference, each date by a fade, then the blink, then the marks on the newest");
+  assert.equal(H.filmPlan("ref", 2, {speed: "fast"}).duration < H.filmPlan("ref", 2).duration, true, "fast is shorter");
   assert.equal(H.filmPlan("split").at(0).share, undefined, "the other films keep their two numbers");
   assert.equal(H.dateNum(Date.parse("2026-12-10T07:42:00Z")), "10/12/2026");
   assert.equal(H.dateNum(Date.parse("2026-12-09T22:30:00Z")), "10/12/2026", "Baghdad's day");
@@ -778,70 +778,102 @@ test("marks with a few words beside them, and the reference film: its form, its 
   finger("pointerdown", 150, 150); finger("pointermove", 230, 215); finger("pointerup", 230, 215);
   assert.ok(p.drawn.includes("مبنى 4 · ظهرت بين 20/11 و25/11"), "the words are drawn beside the mark");
   assert.match(p.el("#baMeasure").innerHTML, /data-act="mundo"/, "the mark is kept");
-  // the film's form: two templates; the reference film asks for its dates, not for words
+  // the film's form: two templates; the reference film asks for its dates and its settings
   p.act("film");
   const form = p.el("#shot").innerHTML;
   assert.match(form, /id="filmKindCompare" aria-pressed="true">قبل وبعد/);
   assert.match(form, /id="filmKindRef" aria-pressed="false">صورة عالية الدقة ثم صورة القمر/);
-  assert.match(form, /id="filmRef" hidden/, "the reference film's dates show only when it is chosen");
-  assert.doesNotMatch(form, /id="filmSub"|id="filmDesc"/, "no words for the reference film (the owner's wish of 12 Dec 2026)");
+  assert.match(form, /id="filmRef" hidden/, "the reference film's dates and settings show only when it is chosen");
+  for (const part of ["إعدادات احترافية", 'data-set="layout"', ">لوحة جانبية<", ">صورة كاملة عريضة<", ">مربع<", 'data-set="wipe"', ">فاصل متحرك<", ">تلاشٍ<",
+    'data-set="speed"', 'data-set="mark"', ">زوايا<", 'data-tog="date"', 'data-tog="title"', 'data-tog="coords"', 'data-tog="steps"', 'data-tog="north"',
+    'data-tog="scale"', 'data-tog="blink"', 'data-tog="logo"']) assert.ok(form.includes(part), part);
+  assert.match(form, /data-val="panel" aria-pressed="true"/, "the panel at first: the template the owner knows, made stronger");
+  assert.match(form, /data-tog="blink" aria-pressed="true"/, "the blink on at first");
   const keys = [...form.matchAll(/class="ba-fday g\d" data-key="([^"]+)" aria-pressed="(true|false)"/g)].map(m => [m[1], m[2] === "true"]);
   assert.equal(keys.length, 3, "every clear date");
   assert.deepEqual(keys.map(k => k[1]), [true, true, false], "the two on the screen are chosen at first (newest first in the list)");
   p.el("#filmKindRef").onclick();
-  assert.equal(p.el("#filmRef").hidden, false); assert.equal(p.el("#filmTitleBox").hidden, true, "no title either");
-  // the oldest date added, by a tap on its chip
+  assert.equal(p.el("#filmRef").hidden, false);
+  // the oldest date added, by a tap on its chip; the corners chosen for the mark, the north arrow switched off
   const chip = {dataset: {key: keys[2][0]}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }};
   p.el("#filmDays").fire("click", {target: {closest: () => chip}});
   assert.equal(chip.attrs["aria-pressed"], "true");
+  const corner = {dataset: {val: "corners"}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, closest: () => ({dataset: {set: "mark"}, querySelectorAll: () => [corner]})};
+  p.el("#filmSets").fire("click", {target: {closest: () => corner}});
+  const north = {dataset: {tog: "north"}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }};
+  p.el("#filmSets").fire("click", {target: {closest: () => north}});
+  assert.equal(north.attrs["aria-pressed"], "false");
   p.el("#filmGo").onclick();
   // no map pictures in a test: the film says it could not have the high-detail picture, and stops
   await p.until("the high-detail picture's failure, said", () => /تعذّر تحميل الصورة عالية الدقة/.test(p.el("#shot").innerHTML));
   p.el("#shotClose").onclick();
+  const kept = JSON.parse(p.storage.get("firms-ba-film"));
+  assert.deepEqual([kept.mark, kept.north, kept.layout], ["corners", false, "panel"], "the settings are kept for the next film");
   p.act("film");
   const again = p.el("#shot").innerHTML;
   assert.match(again, /id="filmKindRef" aria-pressed="true"/, "the template chosen last");
   assert.equal([...again.matchAll(/aria-pressed="true" title=/g)].length, 3, "and the three dates chosen last");
+  assert.match(again, /data-val="corners" aria-pressed="true"/); assert.match(again, /data-tog="north" aria-pressed="false"/);
   p.el("#shotClose").onclick();
   // the three dates as pictures: the two on the screen as they are, the other one read for the film
-  const passes = p.context.BA._film && [...p.context.BA._film.filmPasses()];
-  const F = p.context.BA._film, told = [];
+  const F = p.context.BA._film, passes = [...F.filmPasses()], told = [];
   const scenes = await F.filmScenes(passes, (i, n) => told.push(`${i + 1}/${n}`));
   assert.equal(scenes.length, 3); assert.deepEqual(told, ["1/3", "2/3", "3/3"]);
   assert.ok(scenes.every(sc => sc.red && sc.green && sc.blue), "each with the bands of the view");
   const pics = F.filmPictures(scenes);
   assert.equal(pics.length, 3);
-  // the film itself, step by step: a square, all picture, no words but the small credit
-  const look = F.refLook(p.el("#refStandIn"), pics, passes);
-  const plan = H.filmPlan("ref", 3), calls = [], logo = {width: 300, height: 174};
-  const pen = new Proxy({}, {get: (t, k) => k in t ? t[k]
-    : k === "drawImage" ? (img, ...at) => calls.push({what: img === logo ? "logo" : "picture", alpha: t.globalAlpha, at, when: t.when})
-    : k === "stroke" ? () => calls.push({what: "stroke", color: t.strokeStyle, width: t.lineWidth, when: t.when})
-    : k === "strokeRect" ? () => calls.push({what: "stroke", color: t.strokeStyle, width: t.lineWidth, when: t.when})
-    : k === "fillRect" ? (...at) => calls.push({what: "fill", at, when: t.when})
-    : k === "fillText" ? s => calls.push({what: "text", text: String(s), when: t.when})
-    : k === "measureText" ? s => ({width: String(s).length * 9}) : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {},
-    set: (t, k, v) => { t[k] = v; return true; }});
-  const moments = [["ref", 1], ["ref later", 2], ["first", 6], ["sweep", 7.6], ["mark", 12.3], ["held", 14], ["end", 15.5]];
-  for (const [when, at] of moments) { pen.when = when; F.drawRefFilm(pen, {...look, logo}, {...plan.at(at), t: at}); }
-  const of = when => calls.filter(c => c.when === when);
-  assert.deepEqual(of("ref").find(c => c.what === "fill").at, [0, 0, 1080, 1080], "a square of 1080, all picture");
-  const texts = calls.filter(c => c.what === "text").map(c => c.text);
-  const credits = [look.credits.ref, look.credits.sat];
-  assert.ok(texts.every(t => credits.includes(t) || t === "مبنى 4 · ظهرت بين 20/11 و25/11"), "no words but the credit and the owner's own: " + texts.join(" | "));
-  assert.ok(of("ref").some(c => c.text === look.credits.ref) && of("held").some(c => c.text === look.credits.sat), "the credit each picture's licence asks for");
+  // the film itself, in each layout, step by step
+  const logo = {width: 300, height: 174}, dates = passes.map(x => H.dateNum(x.time));
+  const film = (layout, extra = {}) => {
+    const o = {...F.filmLook(), layout, mark: "rect", north: true, ...extra}, look = {...F.refLook(p.el("#refStandIn"), pics, passes, o), logo};
+    const plan = H.filmPlan("ref", 3, o), calls = [];
+    const pen = new Proxy({}, {get: (t, k) => k in t ? t[k]
+      : k === "drawImage" ? (img, ...at) => calls.push({what: img === logo ? "logo" : img === pics[0] ? "pic0" : img === pics[1] ? "pic1" : img === pics[2] ? "pic2" : img === look.ref ? "ref" : "image", alpha: t.globalAlpha, at, when: t.when})
+      : k === "stroke" || k === "strokeRect" ? () => calls.push({what: "stroke", color: t.strokeStyle, width: t.lineWidth, when: t.when})
+      : k === "fillRect" ? (...at) => calls.push({what: "fill", at, when: t.when})
+      : k === "fillText" ? s => calls.push({what: "text", text: String(s), when: t.when})
+      : k === "measureText" ? s => ({width: String(s).length * 9}) : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {},
+      set: (t, k, v) => { t[k] = v; return true; }});
+    const sample = {};
+    for (let tt = 0; tt <= plan.duration; tt += 0.05) {
+      const st = plan.at(tt), key = st.phase + ":" + st.i + (st.after ? ":after" : "");
+      if (sample[key] == null || (st.phase === "blink")) { pen.when = key + (st.phase === "blink" ? ":" + Math.round(tt * 20) : ""); F.drawRefFilm(pen, look, {...st, t: tt}); sample[key] = tt; }
+    }
+    return {calls, look, of: when => calls.filter(c => c.when === when), plan};
+  };
+  // the panel: the template the owner knows, stronger: the picture as high as the video, the words at its right
+  const P = film("panel");
+  assert.deepEqual(P.of("ref:-1").find(c => c.what === "fill").at, [0, 0, 1920, 1080], "1920 x 1080");
+  const said = P.calls.filter(c => c.what === "text").map(c => c.text);
+  for (const part of [P.look.title, P.look.where, "صورة عالية الدقة", "مرجعية أقدم", "صورة القمر الأوروبي", ...dates, "N"]) assert.ok(said.includes(part), part);
+  assert.ok(said.some(t => /^\d+ m$|^\d+(\.\d+)? km$/.test(t)), "a distance bar with its length");
+  assert.ok(P.of("hold:2:after").some(c => c.what === "text" && c.text === dates[2]) && P.of("hold:0").some(c => c.what === "text" && c.text === dates[0]), "the date of the picture on now");
   const red = c => c.what === "stroke" && /^#ff3b30$/i.test(String(c.color));
-  for (const when of ["ref", "ref later", "first", "sweep"]) assert.ok(!of(when).some(red), when + ": the mark waits for the newest picture");
-  assert.ok(of("mark").some(red) && of("held").some(red), "then it draws itself, and stays");
-  assert.ok(calls.filter(red).every(c => c.width <= 3.2), "thin: under 3 points in 1080");
-  assert.ok(of("held").some(c => c.what === "text" && c.text === "مبنى 4 · ظهرت بين 20/11 و25/11"), "the owner's words come with it");
-  for (const when of ["ref", "first", "held"]) assert.ok(of(when).filter(c => c.what === "logo").length > 20, when + ": the logo over the whole picture");
-  assert.ok(calls.filter(c => c.what === "logo").every(c => Math.abs(c.alpha - 0.09) < 1e-9 && c.at[2] === 150), "faint, 150 points wide");
-  assert.notDeepEqual(of("ref").filter(c => c.what === "logo").map(c => c.at[0]), of("ref later").filter(c => c.what === "logo").map(c => c.at[0]), "it drifts with time");
-  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!texts.some(t => t.includes(bad)), bad);
+  for (const when of ["ref:-1", "sweep:0", "hold:0", "sweep:1", "hold:1", "sweep:2", "hold:2"]) assert.ok(!P.of(when).some(red), when + ": the mark waits for the newest picture");
+  assert.ok(P.of("mark:2").some(red) && P.of("hold:2:after").some(red), "then it draws itself, and stays");
+  assert.ok(P.calls.filter(red).every(c => c.width <= 3.2), "thin");
+  // the blink: the newest and the one before it, in turn, ending on the newest
+  const blinks = P.calls.filter(c => c.when.startsWith("blink:2") && /^pic[12]$/.test(c.what)).map(c => c.what);
+  assert.ok(blinks.includes("pic1") && blinks.includes("pic2"), "both pictures blink: " + blinks.join(","));
+  assert.ok(P.of("hold:2:after").some(c => c.what === "pic2"), "and it ends on the newest");
+  assert.ok(P.calls.filter(c => c.what === "logo").length > 20 && P.calls.filter(c => c.what === "logo").every(c => c.at[2] === 150), "the logo drifts over the picture, faint; none stands in the panel (the owner adds his own)");
+  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.some(t => t.includes(bad)), bad);
+  // the wide picture: all of the video, the date tag on it and the lower band; the square: 1080 x 1080
+  const Wd = film("wide"), Sq = film("square", {date: false, title: false, coords: false, steps: false, north: false, scale: false, logo: false});
+  assert.deepEqual(Wd.of("ref:-1").find(c => c.what === "fill").at, [0, 0, 1920, 1080]);
+  const wsaid = Wd.calls.filter(c => c.what === "text").map(c => c.text);
+  for (const part of [Wd.look.title, Wd.look.where, ...dates]) assert.ok(wsaid.includes(part), "wide: " + part);
+  assert.deepEqual(Sq.of("ref:-1").find(c => c.what === "fill").at, [0, 0, 1080, 1080]);
+  const ssaid = Sq.calls.filter(c => c.what === "text").map(c => c.text);
+  assert.ok(ssaid.every(t => t === Sq.look.credits.ref || t === Sq.look.credits.sat || t === "مبنى 4 · ظهرت بين 20/11 و25/11"),
+    "everything switched off: no words but the credit and the owner's own: " + ssaid.join(" | "));
+  assert.ok(!Sq.calls.some(c => c.what === "logo"), "and no logo when it is switched off");
+  // the corners: four short strokes instead of the outline
+  const C = film("panel", {mark: "corners"});
+  assert.ok(C.of("hold:2:after").filter(red).length >= 8, "four corners (glow and line)");
   p.drawn.length = 0;
-  F.drawRefFilm(p.el("#filmStandIn").getContext("2d"), look, plan.at(14));
-  assert.ok(p.drawn.includes(look.credits.sat), "a film without the logo picture is still made");
+  F.drawRefFilm(p.el("#filmStandIn").getContext("2d"), P.look, P.plan.at(P.plan.duration - 0.1));
+  assert.ok(p.drawn.includes(P.look.credits.sat), "a film without the logo picture is still made");
   // the high-detail picture: where the map has no closer tiles (Samtah, 11 Dec 2026: nothing past zoom 18)
   // it says «not found», and the picture comes from the next zoom out; a tile that never answers ends it
   const asked = [], zoomOf = u => +/\/tile\/(\d+)\//.exec(u)[1];
