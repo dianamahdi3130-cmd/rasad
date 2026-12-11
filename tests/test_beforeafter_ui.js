@@ -152,6 +152,15 @@ test("the reference film: the high-detail picture, the satellite's over it, then
   assert.ok(t.gx0 >= t.tx0 * 256 && t.gx1 <= (t.tx1 + 1) * 256 && t.gy0 >= t.ty0 * 256 && t.gy1 <= (t.ty1 + 1) * 256, "the tiles cover the box");
   assert.ok(Math.abs((t.gx1 - t.gx0) - (t.gy1 - t.gy0)) < 1, "a square box stays square");
   assert.equal(H.refTiles(I.makeGrid(24.9573, 46.7051, 0.25)).z, 19, "a small box gets the finest picture");
+  // a view zoomed in on one building: only that part, from the map's closer picture
+  const grid = I.makeGrid(24.9573, 46.7051, 1.0), win = H.viewWindow({zoom: 3, cx: 0.4, cy: 0.6});
+  assert.ok(Math.abs(win[0] - (0.4 - 1 / 6)) < 1e-9 && Math.abs(win[3] - (0.6 + 1 / 6)) < 1e-9);
+  const part = H.refTiles(grid, 9, 19, win);
+  assert.equal(part.z, 18, "a third of a 2 km box: zoom 18 (zoom 17 for the whole)");
+  const whole = H.refTiles(grid), m = (part.gx1 - part.gx0) / (whole.gx1 - whole.gx0) / 2;
+  assert.ok(Math.abs(m - 1 / 3) < 1e-6, "the part is a third of the box, at twice the scale");
+  assert.deepEqual(H.viewWindow({zoom: 1, cx: 0.5, cy: 0.5}), [0, 0, 1, 1], "the whole area when not zoomed");
+  assert.deepEqual(H.viewWindow({zoom: 2, cx: 0.1, cy: 0.5}), [0, 0.25, 0.35, 0.75], "never past the area's edge");
   // words cut into lines on a canvas; a typed line break starts a new paragraph
   const g = {measureText: s => ({width: s.length * 10})};
   assert.deepEqual(H.wrapWords(g, "أ ب ج د\nه", 30).map(l => [l.text, l.para]), [["أ ب", 0], ["ج د", 0], ["ه", 1]]);
@@ -792,11 +801,40 @@ test("marks with a few words beside them, and the reference film: its form, its 
   const g = p.el("#filmStandIn").getContext("2d"), plan = H.filmPlan("ref");
   for (const t of [1, 5.3, 8, 12.4, 15, 18]) F.drawRefFilm(g, look, plan.at(t));
   const said = p.drawn.join("\n");
-  for (const part of ["مطار الملك خالد الدولي · الرياض", "سقفا مبنى الركاب 3 و4", "صورة عالية الدقة", "صورة مرجعية أقدم", look.date, "صورة القمر الأوروبي",
+  for (const part of ["مطار الملك خالد الدولي · الرياض", "سقفا مبنى الركاب 3 و4", "صورة عالية الدقة", look.date, "صورة القمر الأوروبي",
     "مبنى الركاب 3: بقعة داكنة في موضع أثر تشرين الأول", "مبنى الركاب 4: بقعة ظهرت بين 20/11 و25/11", "مبنى 4 · ظهرت بين 20/11 و25/11",
-    "دقة الصورة 10 أمتار", "Reference imagery: Esri World Imagery (older date)", "Contains modified Copernicus Sentinel data", "مرجعية أقدم",
-    "Esri World Imagery (older)"]) assert.ok(said.includes(part), part);
-  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.includes(bad), bad);
+    "Reference imagery: Esri World Imagery (older date)", "Contains modified Copernicus Sentinel data", "مرجعية أقدم",
+    "Esri World Imagery (older)", look.where]) assert.ok(said.includes(part), part);
+  // the place of the first mark, in figures
+  assert.match(look.where, /^\d+\.\d{4}° N {3}\d+\.\d{4}° E$/);
+  // no sentence explains the pictures (the owner's wish of 11 Dec 2026): only his own words do
+  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة", "تبيّن المكان", "دقة الصورة", "تُظهر مكان التغيّر"]) assert.ok(!said.includes(bad), bad);
+  // the channel's logo drifts over the pictures as in the fire videos: faint, slanted, moving with the film's clock
+  const logo = {width: 300, height: 174}, stamps = [];
+  const pen = new Proxy({}, {get: (t, k) => k in t ? t[k] : k === "drawImage" ? (img, ...at) => { if (img === logo) stamps.push({alpha: t.globalAlpha, at, when: t.when}); }
+    : k === "measureText" ? s => ({width: String(s).length * 9}) : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {}, set: (t, k, v) => { t[k] = v; return true; }});
+  const withLogo = {...look, logo};
+  for (const [when, at] of [["ref", 1], ["ref later", 2], ["after", 8], ["side", 15]]) { pen.when = when; F.drawRefFilm(pen, withLogo, {...plan.at(at), t: at}); }
+  const by = when => stamps.filter(st => st.when === when);
+  for (const when of ["ref", "after", "side"]) assert.ok(by(when).length > 20, when + ": the pattern covers the picture");
+  assert.ok(stamps.every(st => Math.abs(st.alpha - 0.09) < 1e-9), "faint: 9% (5% does not show on a bright day picture)");
+  assert.ok(by("ref").every(st => st.at[2] === 150), "150 points wide, as in the fire videos");
+  assert.notDeepEqual(by("ref").map(st => st.at[0]), by("ref later").map(st => st.at[0]), "it drifts with time");
+  assert.ok(by("side").length > by("after").length * 1.5, "side by side: over both pictures");
+  p.drawn.length = 0;
+  F.drawRefFilm(g, look, plan.at(8));
+  assert.ok(p.drawn.includes(look.date), "a film without the logo picture is still made");
+  // the high-detail picture: where the map has no closer tiles (Samtah, 11 Dec 2026: nothing past zoom 18)
+  // it says «not found», and the picture comes from the next zoom out; a tile that never answers ends it
+  const asked = [], zoomOf = u => +/\/tile\/(\d+)\//.exec(u)[1];
+  let first = null;
+  p.context.Image = class { set src(u) { asked.push(u); first = first || zoomOf(u); setTimeout(() => zoomOf(u) === first ? this.onerror() : this.onload(), 1); } get width() { return 256; } get height() { return 256; } };
+  const pic = await F.refNow(3000);
+  assert.ok(pic, "a picture from the zoom that has one");
+  assert.ok(asked.every(u => u.endsWith("?blankTile=false")), "the map is asked to say when it has no picture");
+  assert.ok(asked.some(u => zoomOf(u) === first - 1), "the next zoom out");
+  p.context.Image = class { set src(u) {} };
+  assert.equal(await F.refNow(30), null, "no answer in time: no picture, and the film says so");
   p.context.BA.leave();
 });
 

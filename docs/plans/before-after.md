@@ -245,3 +245,26 @@ in Kuwait City (now «before» is taken from the track of «after» when a clear
   side that has room, or past an arrow's tail, on the screen, the photo and both films.
 - **Checked** in a real browser on the Riyadh airport (2 km box, 6 Oct and 10 Dec 2026): the film
   recorded as MP4, 1920 × 1080, 18.8 s.
+
+### The same evening (11 Dec 2026): the owner's look, and the map's missing close-ups
+- **No sentence explains the pictures** (the owner: «لا اريد نصوص توضيحية»). The right side says the
+  title, each picture's name («صورة عالية الدقة» · «مرجعية أقدم», the date and «صورة القمر الأوروبي»),
+  and the coordinates of the first mark (`whereText`; the area's middle without a mark). The owner's own
+  line and words still show when he types them (now marked optional in the form).
+- **The channel's logo**, faint and slanted, drifts along its rows over the pictures as in the fire
+  videos (`rasad/twopanel.py`): 150 points wide, gaps 130 × 120, 22°, 48 points a second
+  (`LOGO`, `logoPattern`, the film's own clock). 9% where the fire videos have 5%: 5% does not show
+  on a bright day picture. The picture is `web/logo-tile.png` (300 points wide, from `assets/logo.png`),
+  a file of the app served to signed-in subscribers like the tools; a film is still made without it.
+- **The high-detail picture of the part in view.** The film frames the pictures as the screen does,
+  so the reference is taken for that part only (`viewWindow`) at the finest zoom with at most 9 tiles
+  a side: zoomed three times into a 2 km box it is zoom 18 (about 0.6 m) where it was 17.
+- **Where the map has no closer picture.** Esri's World Imagery stops at zoom 18 over Samtah (Jizan)
+  and answers a grey «Map data not yet available» tile at 19. Asked with `?blankTile=false` it answers
+  «not found» instead: the film then takes the next zoom out (a tile that does not answer in time ends
+  the try: a slow network is not a missing picture), and the app's detailed map fills such a tile
+  from the zoom above, enlarged (`satLayer`, `tileFrom` in `index.html`; four zooms at most). The
+  names layer over it answers clear tiles there.
+- **Checked** in a real browser over Samtah (2 km box zoomed three times, 30 Nov and 10 Dec 2026):
+  25 tiles at zoom 18, the film recorded as MP4, 1920 × 1080, 18.8 s; the map at zoom 19 shows the
+  camp where it showed grey tiles.

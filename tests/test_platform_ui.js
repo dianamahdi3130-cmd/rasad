@@ -17,7 +17,7 @@ const NOW = Date.parse("2026-11-15T13:45:00Z");
 const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "passes", "shown", "render", "normAr", "kmBetween", "categoryOf", "confOf", "markerStyle",
   "sourceTags", "timelineView", "tlRange", "dashStats", "archiveFilter", "archiveMonths", "csvOf", "nearPlace", "watchNews", "sourceState", "statusInfo", "looksLikeKey", "gateText",
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
-  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML"];
+  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom"];
 
 function page(extra = {}) {
   const elements = new Map(), body = new Set(), storage = new Map(Object.entries(extra.storage || {}));
@@ -522,6 +522,17 @@ test("one fire at sea is one marker with its path; an unsettled tie is dashed an
   assert.match(app.cardHTML(Object.assign(incident("c"), dusk.it)), /class="chain"/);
 });
 
+test("the detailed map: where Esri has no closer picture, a tile is filled from the zoom above, enlarged", () => {
+  const {app} = page();
+  assert.deepEqual(plain(app.tileFrom({z: 19, x: 324643, y: 237551}, 0)), {z: 19, x: 324643, y: 237551, sx: 0, sy: 0, s: 256}, "the tile itself first");
+  assert.deepEqual(plain(app.tileFrom({z: 19, x: 324643, y: 237551}, 1)), {z: 18, x: 162321, y: 118775, sx: 128, sy: 128, s: 128}, "its quarter of the one above");
+  assert.deepEqual(plain(app.tileFrom({z: 19, x: 324642, y: 237550}, 2)), {z: 17, x: 81160, y: 59387, sx: 128, sy: 128, s: 64});
+  // Samtah, 11 Dec 2026: Esri's picture stops at zoom 18 there; asked with blankTile=false it says so
+  assert.match(html, /satLayer\(base \+ "\?blankTile=false", opts\)/, "the detailed map asks to be told when a tile is missing");
+  assert.match(html, /up < 4 && f\.z > 1 \? load\(up \+ 1\)/, "and then takes the zoom above, four at most");
+  assert.match(html, /sat: {2}\[ESRI \+ "World_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}"/, "the same picture the films' reference is cut from");
+});
+
 test("the page keeps what the before/after screen and the phone need", () => {
   for (const id of ["baSheet", "pickBar", "pickCancel", "baBtn", "finder", "finderQ", "shot", "toast", "map", "sheet", "detail", "list", "summary", "status", "learning", "gate", "adminSheet", "report"])
     assert.ok(html.includes(`id="${id}"`), id);
@@ -531,7 +542,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v32"/); assert.match(html, /const APP_V = 32;/);
+  assert.match(sw, /const CACHE = "firms-v33"/); assert.match(html, /const APP_V = 33;/);
   // the three sizes of the phone's sheet are states of the page, not page reloads
   for (const state of ["sheet-peek", "sheet-half", "sheet-full"]) assert.ok(html.includes(state), state);
 });

@@ -98,17 +98,26 @@ const dateEn = t => new Date(t).toLocaleDateString("en-GB", {timeZone: "Asia/Bag
 // a day as the owner writes it in a film: digits, Baghdad's day (10/12/2026)
 const dateNum = t => { const d = new Date(Date.parse(new Date(t).toISOString()) + 3 * 3600e3); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}/${d.getUTCFullYear()}`; };
 // The tiles of the map's high-detail picture (Esri World Imagery, the app's «تفاصيل عالية الدقة») that
-// cover a picture grid: the finest zoom with at most `most` tiles a side, never past 19. The grid lies
-// in the web map's own projection, so the tiles fit it exactly. gx/gy: the grid's edges in tile pixels.
-function refTiles(grid, most = 9, zMax = 19) {
+// cover a picture grid, or the part `win` of it (fractions of the grid: left, top, right, bottom): the
+// finest zoom with at most `most` tiles a side, never past 19. The grid lies in the web map's own
+// projection, so the tiles fit it exactly. gx/gy: the part's edges in tile pixels.
+function refTiles(grid, most = 9, zMax = 19, win = [0, 0, 1, 1]) {
   const W = 2 * Math.PI * 6378137, n = grid.size;
-  const x0 = grid.mx0, x1 = grid.mx0 + n * grid.step, y1 = grid.my0, y0 = grid.my0 - n * grid.step;
+  const x0 = grid.mx0 + win[0] * n * grid.step, x1 = grid.mx0 + win[2] * n * grid.step;
+  const y1 = grid.my0 - win[1] * n * grid.step, y0 = grid.my0 - win[3] * n * grid.step;
   for (let z = zMax; z >= 3; z--) {
     const k = 256 * 2 ** z / W, gx0 = (x0 + W / 2) * k, gx1 = (x1 + W / 2) * k, gy0 = (W / 2 - y1) * k, gy1 = (W / 2 - y0) * k;
     const tx0 = Math.floor(gx0 / 256), tx1 = Math.floor((gx1 - 1e-6) / 256), ty0 = Math.floor(gy0 / 256), ty1 = Math.floor((gy1 - 1e-6) / 256);
-    if (tx1 - tx0 < most && ty1 - ty0 < most) return {z, tx0, tx1, ty0, ty1, gx0, gx1, gy0, gy1};
+    if (tx1 - tx0 < most && ty1 - ty0 < most) return {z, tx0, tx1, ty0, ty1, gx0, gx1, gy0, gy1, win};
   }
   return null;
+}
+// the part of the area the screen shows, as fractions of the grid (the films frame the pictures as the
+// screen does, so a view zoomed in on one building gets the map's closer picture of that part only)
+function viewWindow(v) {
+  const half = 0.5 / Math.max(1, v.zoom || 1), cx = v.cx == null ? 0.5 : v.cx, cy = v.cy == null ? 0.5 : v.cy;
+  const w = [Math.max(0, cx - half), Math.max(0, cy - half), Math.min(1, cx + half), Math.min(1, cy + half)];
+  return w[2] > w[0] && w[3] > w[1] ? w : [0, 0, 1, 1];
 }
 // words cut into lines no wider than `width` on a canvas; a typed line break starts a new paragraph
 function wrapWords(g, text, width) {
@@ -511,7 +520,7 @@ function reportText(m) {
   return out.filter(Boolean);
 }
 BA._ = {parsePlace, parseRoute, routeOf, skyText, areaText, settle, choose, checkOrder, splitHot, scaleBar, failText, dateAr, SIZES, sensorText,
-  windowsFor, joinWindows, eventOfDay, distanceText, filmPlan, filmType, dateNum, refTiles, wrapWords,
+  windowsFor, joinWindows, eventOfDay, distanceText, filmPlan, filmType, dateNum, refTiles, viewWindow, wrapWords,
   SHOWS, COMBOS, LAYERS, timeAr, timeUTC, dayParts, clearPct, gradeOf, satName, satShort, pointsOf, pixelOf, metresText, boxOfRect, boxOfView, squareOf,
   boxText, showFor, stripOf, latestClear, partnerOf, SHOW_AR, COMBO_AR, LAYER_AR, BURN_AR, BAND_AR, classText, bandsText, comboNote, stagesFor,
   panesOf, sharesOf, polygonArea, pathLength, quietChange, quietBurn, caveatsOf, reportModel, reportText};
@@ -1756,7 +1765,9 @@ function drawPanes(g, panes, f, dpr, {a, b, W, H, ox0 = 0, oy0 = 0, layerAlpha =
     };
     if (b && X < pw) {
       g.save(); g.beginPath(); g.rect(px + X, py, pw - X, ph); g.clip();
-      g.drawImage(b, ox, oy, n * s, n * s); if (!refB) flames("before"); g.restore();      // no rings on the high-detail reference
+      const w = b.win || [0, 0, 1, 1];                                  // the high-detail reference may cover only the part in view
+      g.drawImage(b, ox + w[0] * n * s, oy + w[1] * n * s, (w[2] - w[0]) * n * s, (w[3] - w[1]) * n * s);
+      if (!refB) flames("before"); g.restore();      // no rings on the high-detail reference
     }
     if (a && X > 0) {
       g.save(); g.beginPath(); g.rect(px, py, X, ph); g.clip();
@@ -1874,7 +1885,7 @@ function noteLabel(g, note, p, q, k, box) {
   g.textBaseline = "alphabetic";
 }
 BA.resize = () => { if (V) paint(); };
-BA._film = {drawRefFilm, refLook, refImage};     // for the tests: the reference film drawn on a stand-in canvas
+BA._film = {drawRefFilm, refLook, refNow: budget => refImage(V, budget), logoPattern};     // for the tests: the reference film drawn on a stand-in canvas
 
 /* ---------- touch: drag the divider, pinch and pan, tap for the tool in hand ---------- */
 // The view may run a little past the pictures' edge (the map goes on there): let go past it and the
@@ -2506,27 +2517,77 @@ const REF_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Im
 // The map's high-detail picture of the area, cut to the picture grid (the same box, the same corners).
 // Its date is not known and it is older than the satellite's: the film says so. null when it cannot be
 // had (offline, slow, or a picture the film may not use).
+// The map has no closer picture in some places (Samtah, 11 Dec 2026: nothing past zoom 18), where it
+// sends a grey «Map data not yet available». Asked with blankTile=false it says «not found» there, and
+// the film takes the next zoom out, until one covers the whole box. A tile that does not answer in time
+// ends the try: a slow network is not a missing picture.
 async function refImage(v, budgetMs = 25000) {
-  const t = v && v.grid ? refTiles(v.grid) : null;
+  const win = v && v.grid ? viewWindow(v) : null;
+  let t = win ? refTiles(v.grid, 9, 19, win) : null;
   if (!t || typeof Image !== "function") return null;
-  const size = Math.min(4096, Math.max(256, Math.round(Math.max(t.gx1 - t.gx0, t.gy1 - t.gy0))));
-  const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d"), sx = size / (t.gx1 - t.gx0), sy = size / (t.gy1 - t.gy0);
-  const one = (x, y) => new Promise(res => {
-    const img = new Image(), timer = setTimeout(() => res(null), budgetMs);
+  const until = Date.now() + budgetMs;
+  const one = (z, x, y) => new Promise(res => {
+    const img = new Image(), timer = setTimeout(() => res({late: true}), Math.max(0, until - Date.now()));
     img.crossOrigin = "anonymous";
+    img.onload = () => { clearTimeout(timer); res({img}); };
+    img.onerror = () => { clearTimeout(timer); res({missing: true}); };
+    img.src = `${REF_TILES}${z}/${y}/${x}?blankTile=false`;
+  });
+  for (let tries = 0; t && tries < 6; tries++) {
+    const jobs = [];
+    for (let y = t.ty0; y <= t.ty1; y++) for (let x = t.tx0; x <= t.tx1; x++) jobs.push(one(t.z, x, y).then(r => ({...r, x, y})));
+    const got = await Promise.all(jobs);
+    if (V !== v || got.some(j => j.late)) return null;
+    if (got.some(j => j.missing)) { t = refTiles(v.grid, 9, t.z - 1, win); continue; }
+    const k = Math.min(1, 4096 / Math.max(t.gx1 - t.gx0, t.gy1 - t.gy0));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(64, Math.round((t.gx1 - t.gx0) * k)); canvas.height = Math.max(64, Math.round((t.gy1 - t.gy0) * k));
+    const g = canvas.getContext("2d"), sx = canvas.width / (t.gx1 - t.gx0), sy = canvas.height / (t.gy1 - t.gy0);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    for (const {img, x, y} of got) g.drawImage(img, (x * 256 - t.gx0) * sx, (y * 256 - t.gy0) * sy, 256 * sx, 256 * sy);
+    try { g.getImageData(0, 0, 1, 1); } catch (e) { return null; }      // a picture the recorder may not take
+    canvas.win = win;                                                   // the part of the area it covers
+    return canvas;
+  }
+  return null;
+}
+// The channel's logo, faint and slanted, drifting slowly along its rows over the pictures, as in the
+// fire videos (rasad/twopanel.py: 150 points wide, gaps of 130 and 120, 22 degrees, 48 points a
+// second). 9% where the fire videos have 5%: on a bright day picture 5% does not show.
+const LOGO = {src: "logo-tile.png", width: 150, gapX: 130, gapY: 120, angle: 22, speed: 48, alpha: 0.09};
+let logoWait = null;
+function logoImage(budgetMs = 8000) {
+  if (typeof Image !== "function") return Promise.resolve(null);
+  if (!logoWait) logoWait = new Promise(res => {
+    const img = new Image(), timer = setTimeout(() => res(null), budgetMs);
     img.onload = () => { clearTimeout(timer); res(img); };
     img.onerror = () => { clearTimeout(timer); res(null); };
-    img.src = `${REF_TILES}${t.z}/${y}/${x}`;
-  });
-  const jobs = [];
-  for (let y = t.ty0; y <= t.ty1; y++) for (let x = t.tx0; x <= t.tx1; x++) jobs.push(one(x, y).then(img => ({img, x, y})));
-  const got = await Promise.all(jobs);
-  if (V !== v || got.some(j => !j.img)) return null;
-  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-  for (const {img, x, y} of got) g.drawImage(img, (x * 256 - t.gx0) * sx, (y * 256 - t.gy0) * sy, 256 * sx, 256 * sy);
-  try { g.getImageData(0, 0, 1, 1); } catch (e) { return null; }      // a picture the recorder may not take
-  return canvas;
+    img.src = LOGO.src;
+  }).then(img => { if (!img) logoWait = null; return img; });         // asked again next time
+  return logoWait;
+}
+// the pattern over one picture (x, y, w, h) at second t of the film; `share` fades it with its picture
+function logoPattern(g, logo, x, y, w, h, t = 0, share = 1) {
+  if (!logo || !logo.width || share <= 0) return;
+  const lw = LOGO.width, lh = lw * logo.height / logo.width, sx = lw + LOGO.gapX, sy = lh + LOGO.gapY;
+  const reach = Math.hypot(w, h) / 2 + sx + sy, drift = (t * LOGO.speed) % sx;
+  const rows = Math.ceil(reach / sy), cols = Math.ceil(reach / sx) + 1;
+  g.save();
+  g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.translate(x + w / 2, y + h / 2); g.rotate(LOGO.angle * Math.PI / 180);
+  g.globalAlpha = LOGO.alpha * share;
+  for (let j = -rows; j <= rows; j++) {
+    const off = (Math.abs(j) % 2) * sx / 2 - drift;                 // staggered rows, all moving along themselves
+    for (let i = -cols; i <= cols; i++) g.drawImage(logo, i * sx + off - lw / 2, j * sy - lh / 2, lw, lh);
+  }
+  g.restore();
+}
+// where the film is: the first mark's place (an arrow's head), else the middle of the area
+function whereText(v) {
+  const n = v.notes && v.notes[0];
+  const lat = n ? (n.kind === "rect" ? (n.a.lat + n.b.lat) / 2 : n.b.lat) : v.grid.lat;
+  const lon = n ? (n.kind === "rect" ? (n.a.lon + n.b.lon) / 2 : n.b.lon) : v.grid.lon;
+  return `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}   ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`;
 }
 // The words and pictures of the reference film. `Q` is the stage side the film's square stands for: the
 // marks and their words come out as large as in the saved picture.
@@ -2535,11 +2596,14 @@ function refLook(ref) {
   const landsat = pass.sensor === "landsat";
   return {ui, display, ref, a: sharpened(picture(side, v.combo)), Q: 520,
     title: v.filmTitle || titleOf(), sub: v.filmSub || "", desc: v.filmDesc || "",
-    date: dateNum(pass.time), today: dateNum(pass.time) === dateNum(Date.now()), res: Math.round(v.grid.res),
+    date: dateNum(pass.time), today: dateNum(pass.time) === dateNum(Date.now()), res: Math.round(v.grid.res), where: whereText(v),
     credit: (landsat ? "Landsat (USGS/NASA) · " : "Contains modified Copernicus Sentinel data ") + new Date().getUTCFullYear()};
 }
 // One picture of the reference film, 1920 x 1080: the picture square on the left as the screen frames
 // it (zoom, pan, marks and their words), the words on the right; then the two pictures side by side.
+// No sentence explains the pictures (the owner's wish of 11 Dec 2026): the place, each picture's name
+// and date, the coordinates, and the owner's own words when he writes some. The channel's logo drifts
+// over the pictures (`look.logo`, state.t: the film's second).
 function drawRefFilm(g, look, state) {
   const FW = 1920, FH = 1080, SQ = 1000, PX = 60, PY = 40, R = 1860, COL = 720;
   const white = "#f0f4fa", dim = "#808ea0", cyan = "#40d6ec";
@@ -2585,11 +2649,13 @@ function drawRefFilm(g, look, state) {
       if (y0 + (all.length - 1) * Math.round(size * 1.6) + paras * 14 <= bottom || size === 21) return {font: g.font, step: Math.round(size * 1.6)};
     }
   };
+  const where = y => { if (look.where) text(look.where, R, y, `600 30px ${look.display}`, dim, "right", "ltr"); };
   const refWords = alpha => {
     if (alpha <= 0) return;
     g.globalAlpha = alpha;
     text("صورة عالية الدقة", R, 300, `800 60px ${look.display}`, white);
-    lines("صورة مرجعية أقدم تبيّن المكان، تليها صورة القمر الأوروبي.", `600 34px ${look.display}`, 380, 58, white);
+    text("مرجعية أقدم", R, 364, `600 34px ${look.display}`, dim);
+    where(432);
     credit("Reference imagery: Esri World Imagery (older date)");
     g.globalAlpha = 1;
   };
@@ -2598,9 +2664,8 @@ function drawRefFilm(g, look, state) {
     g.globalAlpha = alpha;
     text(look.date, R, 318, `700 88px ${look.display}`, white, "right", "ltr");
     text(look.today ? "صورة اليوم" : "صورة القمر الأوروبي", R, 398, `800 44px ${look.display}`, cyan);
-    const d = described(look.desc, 478, 900);
-    lines(look.desc, d.font, 478, d.step, white, 14, 40, 900);
-    lines(`دقة الصورة ${look.res} ${look.res >= 3 && look.res <= 10 ? "أمتار" : "متراً"}: تُظهر مكان التغيّر وحجمه التقريبي، ولا تُظهر تفاصيله.`, `400 24px ${look.display}`, 960, 38, dim, 0, 2);
+    where(458);
+    if (look.desc) { const d = described(look.desc, 540, 960); lines(look.desc, d.font, 540, d.step, white, 14, 40, 960); }
     credit(look.credit);
     g.globalAlpha = 1;
   };
@@ -2618,29 +2683,33 @@ function drawRefFilm(g, look, state) {
     }
     credit("Esri World Imagery (older) · " + look.credit);
   };
-  const {phase, split, share} = state;
+  const {phase, split, share} = state, t = state.t || 0;
   if (phase === "still") { both(); return; }
   if ((phase === "side" || phase === "fade") && !look.side) {
     const off = document.createElement("canvas"); off.width = FW; off.height = FH;
     drawRefFilm(off.getContext("2d"), look, {phase: "still", split: 1, share: 1});
     look.side = off;
   }
-  if (phase === "side") { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(look.side, 0, 0); return; }
+  // the logo over the two pictures side by side, under their name bars
+  const twoPatterns = alpha => { for (const x of [FW / 2 + 30, FW / 2 - 870]) logoPattern(g, look.logo, x, 214, 840, 776, t, alpha); };
+  if (phase === "side") { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(look.side, 0, 0); twoPatterns(1); return; }
   head();
   square(PX, PY, SQ, phase === "ref" ? 0 : split);
+  logoPattern(g, look.logo, PX, PY, SQ, SQ, t);
   if (phase === "sweep" && split > 0 && split < 1) {   // the divider as it moves
     g.fillStyle = "#fff"; g.fillRect(PX + Math.round(split * SQ) - 2, PY, 4, SQ);
   }
   if (phase === "ref") refWords(1);
   else if (phase === "sweep") { refWords(1 - 2 * share); afterWords(2 * share - 1); }   // one set of words fades out before the other comes
   else afterWords(1);
-  if (phase === "fade" && share > 0) { g.globalAlpha = share; g.drawImage(look.side, 0, 0); g.globalAlpha = 1; }
+  if (phase === "fade" && share > 0) { g.globalAlpha = share; g.drawImage(look.side, 0, 0); g.globalAlpha = 1; twoPatterns(share); }
 }
 async function recordRefFilm(canvas, type, ref, onProgress, cancelled) {
   const g = canvas.getContext("2d");
   await fontsReady();
-  const look = refLook(ref);
-  return recordPlan(canvas, type, filmPlan("ref"), state => drawRefFilm(g, look, state), onProgress, cancelled, 12000000);
+  const look = {...refLook(ref), logo: await logoImage()}, plan = filmPlan("ref");
+  const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
+  return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, 12000000);
 }
 async function takeFilm() {
   const v = V, box = el("#shot"), type = filmType();
@@ -2664,9 +2733,9 @@ async function takeFilm() {
       <div class="ba-filmref" id="filmRef"${kind === "ref" ? "" : " hidden"}>
         <label for="filmSub">سطر تحت الاسم (اختياري)</label>
         <input id="filmSub" type="text" maxlength="80" autocomplete="off" value="${esc(v.filmSub || "")}">
-        <label for="filmDesc">ما تُظهره الصورة، يُكتب بجانبها</label>
+        <label for="filmDesc">نص بجانب الصورة (اختياري)</label>
         <textarea id="filmDesc" rows="4" maxlength="400">${esc(v.filmDesc || "")}</textarea>
-        <p class="ba-ro-note">يبدأ بصورة عالية الدقة أقدم للمكان، ثم تظهر فوقها صورة القمر بتاريخها، ثم الصورتان جنباً إلى جنب. العلامات ونصوصها تظهر على الصورتين.</p>
+        <p class="ba-ro-note">يبدأ بصورة عالية الدقة أقدم للمكان، ثم تظهر فوقها صورة القمر بتاريخها، ثم الصورتان جنباً إلى جنب، وشعار القناة يتحرك فوق الصور. العلامات ونصوصها تظهر على الصورتين.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;
