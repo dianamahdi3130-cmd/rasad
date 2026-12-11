@@ -17,7 +17,7 @@ const NOW = Date.parse("2026-11-15T13:45:00Z");
 const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "passes", "shown", "render", "normAr", "kmBetween", "categoryOf", "confOf", "markerStyle",
   "sourceTags", "timelineView", "tlRange", "dashStats", "archiveFilter", "archiveMonths", "csvOf", "nearPlace", "watchNews", "sourceState", "statusInfo", "looksLikeKey", "gateText",
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
-  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom"];
+  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase"];
 
 function page(extra = {}) {
   const elements = new Map(), body = new Set(), storage = new Map(Object.entries(extra.storage || {}));
@@ -533,6 +533,21 @@ test("the detailed map: where Esri has no closer picture, a tile is filled from 
   assert.match(html, /sat: {2}\[ESRI \+ "World_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}"/, "the same picture the films' reference is cut from");
 });
 
+test("«صور الأقمار» opens on the high-detail satellite map, and the fires get their dark map back", () => {
+  const {app} = page();
+  app.setSection("fires");
+  assert.equal(app.baseName(), "map");
+  app.setSection("imagery");
+  assert.equal(app.baseName(), "sat", "the picture the reference films are cut from (the owner's wish of 12 Dec 2026)");
+  app.setSection("fires");
+  assert.equal(app.baseName(), "map", "the fires' dots read best on the dark map");
+  app.setSection("imagery"); app.pickBase("daily");
+  app.setSection("thermal");
+  assert.equal(app.baseName(), "daily", "a background chosen meanwhile is kept");
+  app.pickBase("night"); app.setSection("imagery");
+  assert.equal(app.baseName(), "night", "nor is a NASA picture chosen before replaced");
+});
+
 test("the page keeps what the before/after screen and the phone need", () => {
   for (const id of ["baSheet", "pickBar", "pickCancel", "baBtn", "finder", "finderQ", "shot", "toast", "map", "sheet", "detail", "list", "summary", "status", "learning", "gate", "adminSheet", "report"])
     assert.ok(html.includes(`id="${id}"`), id);
@@ -542,7 +557,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v33"/); assert.match(html, /const APP_V = 33;/);
+  assert.match(sw, /const CACHE = "firms-v34"/); assert.match(html, /const APP_V = 34;/);
   // the three sizes of the phone's sheet are states of the page, not page reloads
   for (const state of ["sheet-peek", "sheet-half", "sheet-full"]) assert.ok(html.includes(state), state);
 });
