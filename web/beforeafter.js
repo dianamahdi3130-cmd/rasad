@@ -27,7 +27,7 @@ const SHOWS = ["single", "split", "blink", "side"];
 const COMBOS = ["color", "swir", "veg", "fire", "nbr", "ndvi"];
 const LAYERS = ["change", "burn"];
 const KEYS = {places: "firms-places", recent: "firms-places-recent", lite: "firms-ba-lite", enhance: "firms-ba-enhance",
-  ticks: "firms-ba-ticks", mark: "firms-ba-mark"};
+  ticks: "firms-ba-ticks", mark: "firms-ba-mark", film: "firms-ba-film"};
 // the colours a mark can take (a thin rectangle or an arrow drawn on the pictures)
 const MARK_COLORS = ["#ff3b30", "#ffd60a", "#40d6ec", "#3ddc97", "#ff7a1a", "#ffffff"];
 const store = {
@@ -416,28 +416,36 @@ const FILM_STEPS = {
   side: [["side", 6.0]],
 };
 // The reference template (the owner's of 10 and 12 Dec 2026): the older high-detail picture of the
-// place whole, then each chosen date drawn over the one before by the divider, oldest first; on the
-// newest the marks draw themselves in, and it is held. `i` says which date is on (-1: the reference).
-function refSteps(n) {
-  const steps = [["ref", 3.5, -1]];
+// place whole, then each chosen date over the one before (a moving divider, or a fade), oldest first;
+// on the newest, if asked, a blink between it and the picture before it, then the marks draw
+// themselves in and it is held. `i` says which date is on (-1: the reference). Speeds: calm, normal, fast.
+const FILM_SPEED = {calm: 1.3, normal: 1, fast: 0.75};
+const BLINK_STEP = 0.4;                                   // seconds a picture stays on in the blink
+function refSteps(n, o = {}) {
+  const k = FILM_SPEED[o.speed] || 1, move = o.wipe === "fade" ? "fade" : "sweep";
+  const steps = [["ref", 3.2 * k, -1]];
   for (let i = 0; i < n; i++) {
-    steps.push(["sweep", 1.4, i]);
-    if (i < n - 1) steps.push(["hold", 2.0, i]);
-    else steps.push(["mark", 1.0, i], ["hold", 3.5, i]);
+    steps.push([move, 1.4 * k, i]);
+    if (i < n - 1) steps.push(["hold", 1.8 * k, i]);
+    else {
+      if (o.blink) steps.push(["hold", 0.8 * k, i], ["blink", 6 * BLINK_STEP * k, i]);
+      steps.push(["mark", 1.0, i], ["hold", 3.5 * k, i]);
+    }
   }
   return steps;
 }
-function filmPlan(mode, dates = 1) {
+function filmPlan(mode, dates = 1, o = {}) {
   const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
-  const ref = mode === "ref", steps = ref ? refSteps(Math.max(1, dates)) : FILM_STEPS[mode] || FILM_STEPS.split;
+  const ref = mode === "ref", steps = ref ? refSteps(Math.max(1, dates), o) : FILM_STEPS[mode] || FILM_STEPS.split;
   const duration = steps.reduce((sum, st) => sum + st[1], 0);
   function at(t) {
-    let left = Math.min(Math.max(t, 0), duration), phase = "end", share = 1, i = -1, length = 0;
+    let left = Math.min(Math.max(t, 0), duration), phase = "end", share = 1, i = -1, length = 0, after = false;
     for (const st of steps) {
       if (left <= st[1]) { phase = st[0]; length = st[1]; share = st[1] ? left / st[1] : 1; i = st[2]; break; }
       left -= st[1];
+      if (st[0] === "mark") after = true;                       // the hold after the marks keeps them
     }
-    if (ref) return {phase, split: phase === "sweep" ? ease(share) : phase === "ref" ? 0 : 1, share, i, length};
+    if (ref) return {phase, split: phase === "sweep" || phase === "fade" ? ease(share) : phase === "ref" ? 0 : 1, share, i, length, after};
     const split = phase === "after" || phase === "side" || phase === "fade" ? 1 : phase === "sweep" ? ease(share) : phase === "back" ? 1 - ease(share) : 0;
     return {phase, split};
   }
@@ -1896,7 +1904,7 @@ function noteLabel(g, note, p, q, k, box) {
 }
 BA.resize = () => { if (V) paint(); };
 BA._film = {drawRefFilm, refLook, refNow: budget => refImage(V, budget), logoPattern, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
-  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time)};     // for the tests: the reference film drawn on a stand-in canvas
+  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook};     // for the tests: the reference film drawn on a stand-in canvas
 
 /* ---------- touch: drag the divider, pinch and pan, tap for the tool in hand ---------- */
 // The view may run a little past the pictures' edge (the map goes on there): let go past it and the
@@ -2617,94 +2625,248 @@ function filmPictures(v, scenes) {
     return sharpened(toCanvas(rgba, n));
   });
 }
-// The pictures of the reference film. `Q` is the stage side the film stands for: the marks come out
-// as large as in the saved picture.
-function refLook(ref, pics, passes = []) {
-  const {ui, display} = looks(), year = new Date().getUTCFullYear();
-  return {ui, display, ref, pics, Q: 520, size: 1080,
+// The reference film's settings (the owner's «إعدادات احترافية», 12 Dec 2026), kept for the next film:
+// the layout, the move from one picture to the next, the speed, the marks' look, and what is written.
+const FILM_LOOK = {layout: "panel", wipe: "wipe", speed: "normal", mark: "rect",
+  date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true};
+function filmLook() { return Object.assign({}, FILM_LOOK, store.get(KEYS.film, {})); }
+// Where the picture and the words sit. «لوحة جانبية»: the picture whole on the left, as high as the
+// video, the words on a panel at its right. «صورة كاملة»: the picture fills a wide video (its top and
+// bottom cut, the marks kept in). «مربع»: 1080 x 1080, the picture whole. S: the side of the picture's
+// square, (sx, sy) its corner; pic: the part of the video that shows it.
+function filmFrame(layout, markY = null) {
+  if (layout === "square") return {W: 1080, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}};
+  if (layout === "wide") {
+    const sy = markY == null ? -420 : Math.min(0, Math.max(-840, Math.round(540 - markY * 1920)));
+    return {W: 1920, H: 1080, S: 1920, sx: 0, sy, pic: {x: 0, y: 0, w: 1920, h: 1080}};
+  }
+  return {W: 1920, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}, panel: {x: 1080, y: 0, w: 840, h: 1080}};
+}
+// where on the picture's square (0..1, top to bottom) the marks sit: the wide video keeps them in
+function marksY(v) {
+  if (!v.notes || !v.notes.length) return null;
+  const n = v.grid.size, ys = v.notes.flatMap(note => notePoints(note).map(pt => 0.5 + (pt.y / n - v.cy) * v.zoom));
+  return (Math.min(...ys) + Math.max(...ys)) / 2;
+}
+// a picture of the film as told on it: its name, its date (big), and where it comes from
+function dayOf(pass, res) {
+  if (!pass) return {label: "صورة عالية الدقة", big: "مرجعية أقدم", src: "Esri World Imagery · تاريخها غير محدد", ref: true};
+  const landsat = pass.sensor === "landsat";
+  return {label: landsat ? "صورة القمر الأمريكي" : "صورة القمر الأوروبي", big: dateNum(pass.time), src: `${satName(pass)} · ${landsat ? 30 : Math.max(10, Math.round(res))} m`};
+}
+// The pictures and the words of the reference film. `Q` is the stage side the film stands for.
+function refLook(ref, pics, passes = [], o = filmLook()) {
+  const v = V, {ui, display} = looks(), year = new Date().getUTCFullYear();
+  const lat = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lat + v.notes[0].b.lat) / 2 : v.notes[0].b.lat) : v.grid.lat;
+  const lon = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lon + v.notes[0].b.lon) / 2 : v.notes[0].b.lon) : v.grid.lon;
+  return {ui, display, ref, pics, Q: 520, o, frame: filmFrame(o.layout, o.layout === "wide" ? marksY(v) : null),
+    title: v.filmTitle || titleOf(), where: `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}  ·  ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`,
+    days: [dayOf(null), ...passes.map(p => dayOf(p, v.grid.res))],
+    span: v.grid.size * v.grid.res / Math.max(1, v.zoom || 1),          // ground metres across the picture's square
     credits: {ref: "Imagery © Esri, Maxar, Earthstar Geographics",
       sat: (passes.some(p => p && p.sensor === "landsat") ? "Landsat (USGS/NASA) · " : "") + "Contains modified Copernicus Sentinel data " + year}};
 }
-// The owner's marks on the newest picture of the reference film: thin, drawn in along their outline
-// (`grow` 0..1), with a soft glow, then one quiet pulse (`pulse` 0..1); their words, if he wrote some,
-// come once the outline is closed.
-function filmMarks(g, F, Q, grow, pulse) {
-  const v = V, n = v.grid.size, s = F / n * v.zoom, ox = F / 2 - v.cx * n * s, oy = F / 2 - v.cy * n * s, k = F / Q;
+// The owner's marks on the newest picture: thin, drawn in along their outline (`grow` 0..1) with a soft
+// glow, then one quiet pulse (`pulse` 0..1); a rectangle whole or its four corners («زوايا»); their
+// words, if he wrote some, once the outline is closed. (S, sx, sy): the picture's square; k: line scale.
+function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520) {
+  const v = V, n = v.grid.size, s = S / n * v.zoom, ox = sx + S / 2 - v.cx * n * s, oy = sy + S / 2 - v.cy * n * s;
   const at = p => [ox + p.x * s, oy + p.y * s];
-  const box = {x: 0, y: 0, w: F, h: F};
+  const box = {x: sx, y: Math.max(0, sy), w: S, h: Math.min(S, 1080)};
   for (const note of v.notes) {
     const [p, q] = notePoints(note).map(at);
-    let path;                                                   // the outline as points, and its length
+    let paths;                                                  // the outline as runs of points
     if (note.kind === "rect") {
       const x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
-      path = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
-    } else path = [p, q];
-    const lens = path.slice(1).map((pt, j) => Math.hypot(pt[0] - path[j][0], pt[1] - path[j][1])), total = lens.reduce((a, b) => a + b, 0) || 1;
+      if (style === "corners") {
+        const c = Math.max(6 * k, Math.min(x1 - x0, y1 - y0) * 0.28);
+        paths = [[[x0, y0 + c], [x0, y0], [x0 + c, y0]], [[x1 - c, y0], [x1, y0], [x1, y0 + c]],
+          [[x1, y1 - c], [x1, y1], [x1 - c, y1]], [[x0 + c, y1], [x0, y1], [x0, y1 - c]]];
+      } else paths = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]];
+    } else paths = [[p, q]];
     const trace = (width, color, blur, shadow) => {
       g.save(); g.lineJoin = "miter"; g.lineCap = "square"; g.lineWidth = width; g.strokeStyle = color;
       g.shadowColor = shadow; g.shadowBlur = blur;
-      g.beginPath(); g.moveTo(path[0][0], path[0][1]);
-      let left = grow * total;
-      for (let j = 1; j < path.length && left > 0; j++) {
-        const part = Math.min(1, left / lens[j - 1]);
-        g.lineTo(path[j - 1][0] + (path[j][0] - path[j - 1][0]) * part, path[j - 1][1] + (path[j][1] - path[j - 1][1]) * part);
-        left -= lens[j - 1];
+      for (const path of paths) {
+        const lens = path.slice(1).map((pt, j) => Math.hypot(pt[0] - path[j][0], pt[1] - path[j][1])), total = lens.reduce((a, b) => a + b, 0) || 1;
+        g.beginPath(); g.moveTo(path[0][0], path[0][1]);
+        let left = grow * total;
+        for (let j = 1; j < path.length && left > 0; j++) {
+          const part = Math.min(1, left / lens[j - 1]);
+          g.lineTo(path[j - 1][0] + (path[j][0] - path[j - 1][0]) * part, path[j - 1][1] + (path[j][1] - path[j - 1][1]) * part);
+          left -= lens[j - 1];
+        }
+        g.stroke();
       }
-      g.stroke(); g.restore();
+      g.restore();
     };
+    const wide = style === "corners" ? 2.2 * k : 1.4 * k;
     if (grow > 0) {
-      trace(1.4 * k, note.color, 9 * k, note.color);           // the glow
-      trace(1.4 * k, note.color, 3 * k, "rgba(0,0,0,.75)");     // the line itself, lifted off the ground
+      trace(wide, note.color, 9 * k, note.color);               // the glow
+      trace(wide, note.color, 3 * k, "rgba(0,0,0,.75)");        // the line itself, lifted off the ground
     }
     if (note.kind !== "rect" && grow > 0.8) {                   // an arrow's head comes at the end of its line
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
-      const head = Math.min(len * 0.45, 14 * k), wide = head * 0.6, bx = q[0] - ux * head, by = q[1] - uy * head;
+      const head = Math.min(len * 0.45, 14 * k), w2 = head * 0.6, bx = q[0] - ux * head, by = q[1] - uy * head;
       g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2); g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k;
-      g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(bx - uy * wide, by + ux * wide); g.lineTo(bx + uy * wide, by - ux * wide); g.closePath(); g.fill(); g.restore();
+      g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(bx - uy * w2, by + ux * w2); g.lineTo(bx + uy * w2, by - ux * w2); g.closePath(); g.fill(); g.restore();
     }
     if (note.kind === "rect" && pulse > 0 && pulse < 1) {       // one quiet pulse once the outline is closed
-      const d = pulse * 16 * k, [x0, y0] = path[0], x1 = path[1][0], y1 = path[2][1];
+      const d = pulse * 16 * k, x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
       g.save(); g.globalAlpha = 0.65 * (1 - pulse); g.strokeStyle = note.color; g.lineWidth = 1.1 * k;
       g.strokeRect(x0 - d, y0 - d, x1 - x0 + 2 * d, y1 - y0 + 2 * d); g.restore();
     }
     if (note.label && grow >= 1) noteLabel(g, note, p, q, k, box);
   }
 }
-// One picture of the reference film: a square, 1080 x 1080, all picture (the owner's wish of 12 Dec
-// 2026: no words on it and no dark frame around it). The view on screen as it is framed (zoom, pan);
-// the high-detail picture whole first, then each date over the one before by a thin divider; the marks
-// only on the newest; the channel's logo drifting over everything (`look.logo`, state.t: the film's
-// second); and, small in a corner, the credit the pictures' licences ask for.
+// a distance on the ground that reads well on a bar: 10 m ... 20 km
+const niceMetres = most => [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000].filter(m => m <= most).pop() || 10;
+// One picture of the reference film (the owner's «احترافي أكثر», 12 Dec 2026). The view on screen as it
+// is framed (zoom, pan): the high-detail picture whole first, then each chosen date over the one before;
+// on the newest a blink with the picture before it, and the marks; the channel's logo drifting over the
+// picture. What is written, each by its setting: the panel or the lower band (title, coordinates, the
+// picture's name and date, the steps of the film with the one on now lit), a date tag on the picture,
+// a north arrow and a distance bar; the credit the pictures' licences ask for always, small.
 function drawRefFilm(g, look, state) {
-  const F = look.size || 1080, {phase, split = 0, share = 0} = state, i = state.i == null ? -1 : state.i, t = state.t || 0;
-  const pics = look.pics || [], last = pics.length - 1;
+  const o = look.o || FILM_LOOK, fr = look.frame || filmFrame(o.layout), {W, H, S, sx, sy, pic} = fr;
+  const {phase, split = 0, share = 0} = state, i = state.i == null ? -1 : state.i, t = state.t || 0, length = state.length || 1;
+  const pics = look.pics || [], last = pics.length - 1, k = 1080 / 520;
+  const white = "#f0f4fa", dim = "#8a97aa", cyan = "#40d6ec";
+  const text = (str, x, y, font, color, align = "right", dir = "rtl") => { g.direction = dir; g.textAlign = align; g.font = font; g.fillStyle = color; g.fillText(str, x, y); };
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-  g.fillStyle = "#05080d"; g.fillRect(0, 0, F, F);
-  const now = i >= 0 ? pics[i] : null, before = i > 0 ? pics[i - 1] : look.ref;
-  const f = phase === "sweep" ? split : i >= 0 ? 1 : 0;
-  drawPanes(g, [{x: 0, y: 0, w: look.Q, h: look.Q, side: ""}], f, F / look.Q,
-    {a: now, b: phase === "sweep" || i < 0 ? before : null, W: F, H: F, smooth: true, refB: true, plain: true});
+  g.fillStyle = "#05080d"; g.fillRect(0, 0, W, H);
+  // the pictures: which one is on, and which one is under it while it comes
+  const prevOf = j => j > 0 ? pics[j - 1] : look.ref;
+  let on = i >= 0 ? pics[i] : look.ref, under = null, f = 1, shown = i;
+  if (phase === "ref" || i < 0) { on = look.ref; shown = -1; }
+  else if (phase === "sweep") { under = prevOf(i); f = split; shown = split < 0.5 ? i - 1 : i; }
+  else if (phase === "fade") { under = prevOf(i); shown = split < 0.5 ? i - 1 : i; }
+  else if (phase === "blink") {
+    const before = Math.floor(share * length / (BLINK_STEP * (FILM_SPEED[o.speed] || 1)) + 1e-9) % 2 === 0;
+    if (before) { on = prevOf(i); shown = i - 1; }
+  }
+  const draw = (a, b, split2, alpha = 1) => {
+    g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip(); g.globalAlpha = alpha;
+    drawPanes(g, [{x: 0, y: 0, w: look.Q, h: look.Q, side: ""}], split2, S / look.Q,
+      {a, b, W: S, H: S, ox0: sx, oy0: sy, smooth: true, refB: true, plain: true});
+    g.restore();
+  };
+  if (phase === "sweep") draw(on, under, f);
+  else if (phase === "fade") { draw(null, under, 0); if (split > 0) draw(on, null, 1, split); }
+  else if (on === look.ref) draw(null, look.ref, 0);
+  else draw(on, null, 1);
   if (phase === "sweep" && f > 0 && f < 1) {                    // the divider: thin, lifted by a soft shadow
-    const x = Math.round(f * F);
-    g.save(); g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; g.fillStyle = "rgba(255,255,255,.92)";
-    g.fillRect(x - 1, 0, 2, F); g.restore();
+    const x = Math.round(sx + f * S);
+    g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
+    g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(x - 1, pic.y, 2, pic.h); g.restore();
   }
-  if (i === last && i >= 0 && (phase === "mark" || phase === "hold")) {
+  if (i === last && i >= 0 && (phase === "mark" || (phase === "hold" && state.after))) {
     const ease = x => 1 - (1 - x) ** 3;
-    filmMarks(g, F, look.Q, phase === "mark" ? ease(share) : 1, phase === "hold" ? Math.min(1, share * (state.length || 3.5) / 0.9) : 0);
+    g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
+    filmMarks(g, S, sx, sy, look.Q, phase === "mark" ? ease(share) : 1, phase === "hold" ? Math.min(1, share * length / 0.9) : 0, o.mark, k);
+    g.restore();
   }
-  logoPattern(g, look.logo, 0, 0, F, F, t);
-  const credit = look.credits && (i < 0 || (phase === "sweep" && i === 0 && f < 0.5) ? look.credits.ref : look.credits.sat);
+  if (o.logo) logoPattern(g, look.logo, pic.x, pic.y, pic.w, pic.h, t);
+  // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
+  const day = look.days ? look.days[shown + 1] : null;
+  g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 6;
+  if (o.north) {
+    const cx = pic.x + 52, cy = pic.y + 56;
+    g.fillStyle = "rgba(6,9,14,.62)"; g.beginPath(); g.arc(cx, cy, 30, 0, 6.2832); g.fill();
+    g.fillStyle = white; g.beginPath(); g.moveTo(cx, cy - 20); g.lineTo(cx + 9, cy + 4); g.lineTo(cx, cy - 1); g.lineTo(cx - 9, cy + 4); g.closePath(); g.fill();
+    text("N", cx, cy + 22, `800 15px ${look.ui}`, white, "center", "ltr");
+  }
+  const bandH = fr.panel ? 0 : (o.title && look.title) || o.coords || o.steps ? 170 : 0;
+  if (o.scale && look.span) {
+    const mpp = look.span / S, metres = niceMetres(0.2 * pic.w * mpp), bar = metres / mpp;
+    const x0 = pic.x + 40, y0 = pic.y + pic.h - bandH - 44;
+    g.fillStyle = "rgba(6,9,14,.55)"; g.fillRect(x0 - 12, y0 - 34, bar + 24, 52);
+    g.fillStyle = white; g.fillRect(x0, y0, bar, 4); g.fillRect(x0, y0 - 8, 3, 12); g.fillRect(x0 + bar - 3, y0 - 8, 3, 12);
+    text(metres >= 1000 ? `${metres / 1000} km` : `${metres} m`, x0 + bar / 2, y0 - 12, `700 20px ${look.display}`, white, "center", "ltr");
+  }
+  if (!fr.panel && o.date && day) {                             // the date tag, top right (where Arabic starts)
+    g.font = `700 34px ${look.display}`; const w1 = g.measureText(day.big).width;
+    g.font = `600 18px ${look.display}`; const w2 = g.measureText(day.label).width;
+    const w = Math.max(w1, w2) + 44, x1 = pic.x + pic.w - 28;
+    g.fillStyle = "rgba(6,9,14,.66)";
+    g.beginPath(); if (g.roundRect) g.roundRect(x1 - w, pic.y + 26, w, 92, 12); else g.rect(x1 - w, pic.y + 26, w, 92); g.fill();
+    g.fillStyle = cyan; g.fillRect(x1 - 4, pic.y + 38, 4, 68);
+    text(day.big, x1 - 22, pic.y + 70, `700 34px ${look.display}`, white, "right", day.ref ? "rtl" : "ltr");
+    text(day.label, x1 - 22, pic.y + 102, `600 18px ${look.display}`, cyan);
+  }
+  g.restore();
+  if (bandH) {                                                   // the lower band: title, coordinates, the film's steps
+    const top = pic.y + pic.h - bandH, grad = g.createLinearGradient(0, top, 0, pic.y + pic.h);
+    grad.addColorStop(0, "rgba(5,8,13,0)"); grad.addColorStop(0.45, "rgba(5,8,13,.72)"); grad.addColorStop(1, "rgba(5,8,13,.9)");
+    g.fillStyle = grad; g.fillRect(pic.x, top, pic.w, bandH);
+    const R = pic.x + pic.w - 36;
+    if (o.title && look.title) text(look.title, R, top + 98, `800 ${fr.W > 1080 ? 40 : 34}px ${look.display}`, white);
+    if (o.coords) text(look.where, R, top + 138, `600 20px ${look.display}`, dim, "right", "ltr");
+    if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 120, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
+  }
+  if (fr.panel) panel(g, look, fr.panel, shown, day);
+  // the credit the pictures' licences ask for, small
+  const credit = look.credits && (shown < 0 ? look.credits.ref : look.credits.sat);
   if (credit) {
-    g.save(); g.font = `500 14px ${look.ui}`; g.direction = "ltr"; g.textAlign = "left"; g.textBaseline = "alphabetic";
-    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4; g.fillStyle = "rgba(255,255,255,.62)";
-    g.fillText(credit, 14, F - 12); g.restore();
+    g.save(); g.font = `500 14px ${look.ui}`; g.direction = "ltr"; g.textAlign = fr.panel ? "left" : "right";
+    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4; g.fillStyle = "rgba(255,255,255,.6)";
+    if (fr.panel) g.fillText(credit, fr.panel.x + 64, H - 30); else g.fillText(credit, pic.x + pic.w - 14, pic.y + pic.h - 10);
+    g.restore();
+  }
+  // the panel at the right of the picture: the title, the coordinates, the picture on now
+  // (its name, its date big, its source) and the film's steps
+  function panel(g2, lk, P, j, d) {
+    const grad = g2.createLinearGradient(P.x, 0, P.x + P.w, 0);
+    grad.addColorStop(0, "#070b12"); grad.addColorStop(1, "#0c1322");
+    g2.fillStyle = grad; g2.fillRect(P.x, P.y, P.w, P.h);
+    g2.fillStyle = "rgba(64,214,236,.7)"; g2.fillRect(P.x, 0, 3, P.h);
+    const R = P.x + P.w - 64, L = P.x + 64, room = P.w - 128;
+    let y = 96;                                                  // no logo here: the owner adds his own (12 Dec 2026)
+    if (o.title && lk.title) {
+      g2.font = `800 44px ${lk.display}`; g2.direction = "rtl";
+      for (const ln of wrapWords(g2, lk.title, room).slice(0, 2)) { y += 54; text(ln.text, R, y, `800 44px ${lk.display}`, white); }
+      y += 14;
+    }
+    if (o.coords) { y += 42; text(lk.where, R, y, `600 24px ${lk.display}`, dim, "right", "ltr"); }
+    y += 40; g2.fillStyle = "rgba(255,255,255,.09)"; g2.fillRect(L, y, room, 1);
+    if (d) {
+      y += 70; text(d.label, R, y, `800 36px ${lk.display}`, cyan);
+      if (o.date) { y += 100; text(d.big, R, y, d.ref ? `800 58px ${lk.display}` : `700 92px ${lk.display}`, white, "right", d.ref ? "rtl" : "ltr"); }
+      y += 46; text(d.src, R, y, `500 22px ${lk.display}`, dim, "right", "ltr");
+    }
+    if (o.steps && lk.days) steps(g2, lk, j, R, Math.max(y + 70, 700), H - 110 - Math.max(y + 70, 700), "column");
+  }
+  // the film's steps: the high-detail picture and each date, the one on now lit, those before it white
+  function steps(g2, lk, j, x, y, room, way) {
+    const days = lk.days, n = days.length;
+    if (way === "column") {
+      const gap = Math.min(54, room / Math.max(1, n - 1 || 1));
+      g2.fillStyle = "rgba(255,255,255,.14)"; g2.fillRect(x - 9, y, 2, gap * (n - 1));
+      days.forEach((d, m) => {
+        const yy = y + m * gap, now = m === j + 1, done = m < j + 1;
+        g2.fillStyle = now ? cyan : done ? "rgba(240,244,250,.7)" : "rgba(138,151,170,.45)";
+        g2.beginPath(); g2.arc(x - 8, yy, now ? 9 : 6, 0, 6.2832); g2.fill();
+        const label = d.ref ? "صورة عالية الدقة" : d.big;
+        text(label, x - 30, yy + 9, `${now ? 800 : 600} ${now ? 28 : 24}px ${lk.display}`, now ? white : done ? "rgba(240,244,250,.75)" : "rgba(138,151,170,.6)",
+          "right", d.ref ? "rtl" : "ltr");
+      });
+    } else {
+      const gap = n > 1 ? room / (n - 1) : 0;
+      g2.fillStyle = "rgba(255,255,255,.18)"; g2.fillRect(x, y - 1, gap * (n - 1), 2);
+      days.forEach((d, m) => {
+        const xx = x + m * gap, now = m === j + 1, done = m < j + 1;
+        g2.fillStyle = now ? cyan : done ? "rgba(240,244,250,.8)" : "rgba(138,151,170,.5)";
+        g2.beginPath(); g2.arc(xx, y, now ? 8 : 5, 0, 6.2832); g2.fill();
+        if (now) text(d.ref ? "مرجعية" : d.big, xx, y - 18, `700 18px ${lk.display}`, white, "center", d.ref ? "rtl" : "ltr");
+      });
+    }
   }
 }
 async function recordRefFilm(canvas, type, film, onProgress, cancelled) {
   const g = canvas.getContext("2d");
   await fontsReady();
-  const look = {...refLook(film.ref, film.pics, film.passes), logo: await logoImage()}, plan = filmPlan("ref", film.pics.length);
+  const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o), logo: await logoImage()};
+  const plan = filmPlan("ref", film.pics.length, o);
   const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
   return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, 12000000);
 }
@@ -2727,16 +2889,29 @@ async function takeFilm() {
   const chosen = new Set((v.filmKeys || [v.before, v.after].filter(Boolean).map(p => p.key)).filter(key => chips.some(c => c.key === key)));
   if (!chosen.size) for (const p of [v.after, v.before]) if (p) { chosen.add(p.key); break; }
   const dayChip = c => `<button type="button" class="ba-fday g${c.grade}" data-key="${esc(c.key)}" aria-pressed="${chosen.has(c.key)}" title="${esc(c.title)}"><i class="dot"></i><b>${c.day}</b><span>${c.month}</span><small dir="ltr">${c.sat}</small></button>`;
+  // the reference film's settings (the owner's «إعدادات احترافية»), kept for the next film
+  const o = filmLook();
+  const seg = (name, opts) => `<span class="ba-seg ba-fset" data-set="${name}">${opts.map(([val, txt]) => `<button type="button" data-val="${val}" aria-pressed="${o[name] === val}">${txt}</button>`).join("")}</span>`;
+  const tog = (name, txt) => `<button type="button" class="ba-ftog" data-tog="${name}" aria-pressed="${!!o[name]}">${txt}</button>`;
   const named = await new Promise(res => {             // the name at the top of the film, as the owner writes it
     box.innerHTML = `<form class="ba-filmname" id="filmName">
       <label>قالب الفيديو</label>
       <span class="ba-seg ba-filmkind"><button type="button" id="filmKindCompare" aria-pressed="${kind === "compare"}"${both ? "" : " disabled"}>قبل وبعد</button><button type="button" id="filmKindRef" aria-pressed="${kind === "ref"}">صورة عالية الدقة ثم صورة القمر</button></span>
-      <div id="filmTitleBox"${kind === "ref" ? " hidden" : ""}><label for="filmTitle">اسم الموقع أعلى الفيديو</label>
+      <div id="filmTitleBox"><label for="filmTitle">اسم الموقع في الفيديو</label>
       <input id="filmTitle" type="text" maxlength="80" autocomplete="off" value="${esc(v.filmTitle || titleOf())}"></div>
       <div class="ba-filmref" id="filmRef"${kind === "ref" ? "" : " hidden"}>
         <label>الصور بعد الصورة عالية الدقة</label>
         <div class="ba-fdays" id="filmDays" role="group" aria-label="تواريخ الصور في الفيديو">${chips.map(dayChip).join("")}</div>
-        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، ثم الصور التي تختارها من الأقدم إلى الأحدث. المستطيل يُرسم على الصورة الأحدث فقط. الفيديو مربع بلا نصوص، وشعار القناة يتحرك فوقه.</p>
+        <div class="ba-fsets" id="filmSets">
+          <b>إعدادات احترافية</b>
+          <label>الشكل</label>${seg("layout", [["panel", "لوحة جانبية"], ["wide", "صورة كاملة عريضة"], ["square", "مربع"]])}
+          <label>الانتقال بين الصور</label>${seg("wipe", [["wipe", "فاصل متحرك"], ["fade", "تلاشٍ"]])}
+          <label>السرعة</label>${seg("speed", [["calm", "هادئة"], ["normal", "عادية"], ["fast", "سريعة"]])}
+          <label>العلامة</label>${seg("mark", [["rect", "مستطيل رفيع"], ["corners", "زوايا"]])}
+          <label>ما يظهر في الفيديو</label>
+          <div class="ba-ftogs">${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}</div>
+        </div>
+        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، ثم الصور التي تختارها من الأقدم إلى الأحدث، ثم وميض بين آخر صورتين إن اخترته. العلامة تُرسم على الصورة الأحدث فقط.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;
@@ -2745,8 +2920,16 @@ async function takeFilm() {
       el("#filmKindCompare").setAttribute("aria-pressed", String(k === "compare"));
       el("#filmKindRef").setAttribute("aria-pressed", String(k === "ref"));
       el("#filmRef").hidden = k !== "ref";
-      el("#filmTitleBox").hidden = k === "ref";
     };
+    el("#filmSets").addEventListener("click", e => {             // a choice of a setting, or a switch
+      const b = e.target && e.target.closest ? e.target.closest("[data-val],[data-tog]") : null;
+      if (!b) return;
+      if (b.dataset.tog) { o[b.dataset.tog] = !o[b.dataset.tog]; b.setAttribute("aria-pressed", String(o[b.dataset.tog])); return; }
+      const group = b.closest ? b.closest("[data-set]") : null;
+      if (!group) return;
+      o[group.dataset.set] = b.dataset.val;
+      for (const x of group.querySelectorAll ? group.querySelectorAll("[data-val]") : []) x.setAttribute("aria-pressed", String(x === b));
+    });
     el("#filmKindCompare").onclick = () => { if (both) pick("compare"); };
     el("#filmKindRef").onclick = () => pick("ref");
     el("#filmDays").addEventListener("click", e => {
@@ -2759,7 +2942,7 @@ async function takeFilm() {
       b.setAttribute("aria-pressed", String(chosen.has(key)));
     });
     const input = el("#filmTitle");
-    if (kind !== "ref" && input && input.focus) { input.focus(); if (input.select) input.select(); }
+    if (input && input.focus) { input.focus(); if (input.select) input.select(); }
     const go = () => { if (kind === "ref" && !chosen.size) { toast("اختر صورة واحدة على الأقل"); return; } res(true); };
     el("#filmGo").onclick = go;
     el("#filmName").addEventListener("submit", e => { e.preventDefault(); go(); });
@@ -2772,6 +2955,7 @@ async function takeFilm() {
   let film = null;
   if (kind === "ref") {
     v.filmKeys = [...chosen];
+    store.set(KEYS.film, o);
     const passes = v.passes.filter(p => chosen.has(p.key)).sort((a, b) => a.time - b.time);
     box.innerHTML = `<p id="filmStatus" role="status">جارٍ تحميل الصورة عالية الدقة…</p><div class="actions">${btn("shotClose", "إلغاء")}</div>`;
     let stop = false;
@@ -2787,9 +2971,9 @@ async function takeFilm() {
     } catch (e) { scenes = null; }
     if (stop || box.hidden || V !== v) return;
     if (!scenes) { failed("تعذّر تحميل صور القمر المختارة. تأكد من الاتصال وحاول مرة أخرى."); return; }
-    film = {ref, pics: filmPictures(v, scenes), passes};
+    film = {ref, pics: filmPictures(v, scenes), passes, o};
   }
-  const fz = kind === "ref" ? {FW: 1080, FH: 1080} : filmSize();
+  const fz = kind === "ref" ? (f => ({FW: f.W, FH: f.H}))(filmFrame(o.layout)) : filmSize();
   box.innerHTML = `<canvas id="filmCanvas" width="${fz.FW}" height="${fz.FH}" aria-label="الفيديو أثناء التسجيل"></canvas>
     <p id="filmStatus" role="status">جارٍ تسجيل الفيديو…</p><div class="actions">${btn("shotClose", "إلغاء")}</div>`;
   box.hidden = false;
@@ -3010,6 +3194,14 @@ const STYLE = `
 .ba-fday.g0 .dot{background:var(--g0)}
 .ba-fday.g1 .dot{background:var(--g1)}
 .ba-fday[aria-pressed="true"]{border-color:var(--a);box-shadow:0 0 0 1px var(--a) inset;background:color-mix(in srgb,var(--a) 14%,var(--s))}
+.ba-fsets{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--l);border-radius:14px;background:color-mix(in srgb,var(--s) 70%,transparent)}
+.ba-fsets>b{font:800 15px/1.4 var(--dp)}
+.ba-fsets>label{font:700 13px/1.4 var(--ui);color:var(--m)}
+.ba-fset{display:flex;flex-wrap:wrap}
+.ba-fset button{font:600 13px/1.4 var(--ui)}
+.ba-ftogs{display:flex;flex-wrap:wrap;gap:6px}
+.ba-ftog{font:600 13px/1.4 var(--ui);padding:6px 11px;border-radius:999px;border:1px solid var(--l);background:var(--s);color:var(--m);cursor:pointer}
+.ba-ftog[aria-pressed="true"]{color:var(--f);border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--s))}
 .ba-filmkind button{font:600 14px/1.4 var(--font-ui,system-ui)}
 .ba-filmkind button:disabled{opacity:.45}
 .ba-marktext{flex:1 1 220px;min-width:0;font:15px var(--font-ui,system-ui);padding:7px 10px;border-radius:9px;border:1px solid var(--line,#24314c);background:var(--surface,#111a2b);color:var(--fg,#e8edf6)}

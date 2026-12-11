@@ -297,3 +297,26 @@ reference whole first and then each picture after the other.
   layer, no measuring tools (`drawPanes(..., plain: true)`).
 - **Checked** in a real browser over Samtah with 20 Nov, 30 Nov and 10 Dec 2026: an MP4 of 1080 × 1080,
   16.3 s, recorded in 17 s; the mark appears only on 10 Dec.
+
+### 12 Dec 2026, evening: the professional template and its settings (the owner: «احترافي أكثر وفيه التواريخ»)
+He asked for the panel template made stronger and more professional, the dates back, the blink, and
+professional features and settings. The square of the morning stays as one of the layouts.
+- **Layouts** (`filmFrame`): «لوحة جانبية» (default): 1920 × 1080, the picture 1080 × 1080 flush left, and
+  a panel at its right (no logo: the owner adds his own): the title, the coordinates of the first mark, the picture on
+  now (its name in cyan, its date in big digits, its satellite and pixel size), and the film's steps as
+  a column (the high-detail picture and each date, the one on now lit, those before it white).
+  «صورة كاملة عريضة»: the picture fills 1920 × 1080 (its square 1920 wide, cut top and bottom, moved to
+  keep the marks in), a date tag at the top right and a lower band with the title, the coordinates and
+  the steps as a row. «مربع»: 1080 × 1080 with the same tag and band.
+- **On the picture**: a north arrow (top left) and a distance bar (bottom left, a round length near a
+  fifth of the width, written «100 m» / «1 km»), each by its switch.
+- **The steps** (`refSteps(n, o)`): the high-detail picture 3.2 s; each date by a divider or a fade
+  (1.4 s) and held 1.8 s; on the newest, if «وميض» is on, 0.8 s then a blink with the picture before
+  it (6 × 0.4 s, ending on the newest; the tag, the panel and the steps follow the picture shown); the
+  marks 1 s; held 3.5 s. Speeds «هادئة» ×1.3, «عادية», «سريعة» ×0.75.
+- **The marks**: «مستطيل رفيع» (the outline drawn in) or «زوايا» (its four corners, a little thicker).
+- **The settings** are buttons and switches in the film's form under «إعدادات احترافية», kept in the
+  phone for the next film (`KEYS.film`). Every word can be switched off; the credit stays.
+- **Checked** in a real browser over Samtah (20 Nov, 30 Nov, 10 Dec, the panel, the blink): MP4
+  1920 × 1080, 18.8 s.
+
