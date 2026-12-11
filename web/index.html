@@ -663,9 +663,13 @@ details.tbl th{color:var(--muted)}
 .sheet-top .ttl{font:700 16px/1.4 var(--font-display)}
 
 /* the incident picture: preview, then save to the phone's photos */
-.shot{position:fixed;inset:0;z-index:3500;background:rgba(3,6,10,.92);display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:14px;
+.shot{position:fixed;inset:0;z-index:3500;background:rgba(3,6,10,.97);display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;gap:14px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+/* a tall form scrolls (the video's settings on a phone, 12 Dec 2026); a short one stays in the middle */
+.shot>*{flex-shrink:0}
+.shot>:first-child{margin-top:auto}
+.shot>:last-child{margin-bottom:auto}
 .shot img{max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);-webkit-touch-callout:default}
 .shot video,.shot canvas{width:auto;max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.6);background:#000}
 .shot p{margin:0;color:#c9d3e3;font-size:14px;text-align:center;max-width:520px}
@@ -1054,7 +1058,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=36"></script>
+<script src="access.js?v=37"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -3294,7 +3298,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=36", "beforeafter.js?v=36", "thermal.js?v=36"];
+const TOOLS = ["imagery.js?v=37", "beforeafter.js?v=37", "thermal.js?v=37"];
 function loadTools(){
   if ((hasBA() && hasTH()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -3656,7 +3660,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 36;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 37;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
