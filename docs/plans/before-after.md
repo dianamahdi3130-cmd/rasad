@@ -265,6 +265,10 @@ in Kuwait City (now «before» is taken from the track of «after» when a clear
   the try: a slow network is not a missing picture), and the app's detailed map fills such a tile
   from the zoom above, enlarged (`satLayer`, `tileFrom` in `index.html`; four zooms at most). The
   names layer over it answers clear tiles there.
+- **The section's map** (12 Dec 2026, the owner: «لا تزال الخريطة القديمة؟»): «صور الأقمار» opens on
+  that same high-detail satellite map instead of the dark one, and gives the plain map back when it
+  is left (`setSection`, `S.baseBack`); a background chosen meanwhile, or a NASA picture chosen
+  before, is kept. The fires keep the dark map, where their dots read best.
 - **Checked** in a real browser over Samtah (2 km box zoomed three times, 30 Nov and 10 Dec 2026):
   25 tiles at zoom 18, the film recorded as MP4, 1920 × 1080, 18.8 s; the map at zoom 19 shows the
   camp where it showed grey tiles.
