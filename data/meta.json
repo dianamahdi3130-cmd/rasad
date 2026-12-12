@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T01:21:56Z",
- "scan_started": "2026-12-12T01:21:20Z",
- "scan_finished": "2026-12-12T01:21:56Z",
- "scan_duration_s": 36.3,
+ "generated": "2026-12-12T01:32:37Z",
+ "scan_started": "2026-12-12T01:31:57Z",
+ "scan_finished": "2026-12-12T01:32:37Z",
+ "scan_duration_s": 40.5,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 4,
+ "detections_this_run": 8,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-12T01:00:00Z",
-   "checked": 6,
+   "latest": "2026-12-12T01:30:00Z",
+   "checked": 16,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T01:15:00Z",
-   "checked": 6,
+   "latest": "2026-12-12T01:10:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 10,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 1,
-   "pending": 237,
+   "detections": 3,
+   "pending": 228,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-11T07:20:00Z",
+   "latest": "2026-12-12T01:10:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T01:00:00Z",
+   "last": "2026-12-12T01:10:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
