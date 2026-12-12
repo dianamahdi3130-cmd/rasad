@@ -169,6 +169,11 @@ input[type=date].field{font-size:14px;padding:6px 8px;color-scheme:inherit}
 .radar-card .rc-nav button{font:inherit;padding:3px 12px;border-radius:var(--r-s);border:1px solid var(--line-2);background:transparent;color:inherit;cursor:pointer}
 .radar-card .rc-nav button:disabled{opacity:.4;cursor:default}
 body.picking .radar-card,body.adding .radar-card,body.tl-on .radar-card{display:none}
+.rchip{position:relative;width:220px;height:220px;margin:6px 0 4px;border-radius:8px;overflow:hidden;background:#04070d}
+.rchip img{display:block;width:220px;height:220px}
+.rchip .rn{position:absolute;top:6px;right:8px;font:700 11px/1 var(--font-lat);color:#fff;text-shadow:0 1px 2px #000}
+.rchip .rs{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:2px;font:600 10px/1 var(--font-lat);color:#fff;text-shadow:0 1px 2px #000}
+.rchip .rs i{display:block;width:69px;height:3px;background:#fff;box-shadow:0 1px 2px #000}
 .mapctl{position:absolute;z-index:10;left:max(12px,env(safe-area-inset-left,0px));top:calc(var(--top) + var(--strip) + 12px);display:flex;flex-direction:column;gap:8px}
 .mbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--glass);color:var(--fg);
   box-shadow:var(--shadow-s);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0;position:relative}
@@ -1459,7 +1464,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=43"></script>
+<script src="access.js?v=44"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -1581,6 +1586,8 @@ function initMap(){
   L.control.attribution({position:"bottomleft", prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'}).addTo(S.map);
   setBase();
   S.radarLayer = L.layerGroup().addTo(S.map);        // the Hormuz radar picture and its ships (off until asked for)
+  S.radarChips = L.layerGroup().addTo(S.map);        // its 10 m close-ups of ships, laid on the map when zoomed in
+  S.map.on("zoomend", drawRadarChips);
   S.seaLayer = L.layerGroup().addTo(S.map);          // outlines of the seas the night finder watches (off until asked for)
   S.watchLayer = L.layerGroup().addTo(S.map);        // rings around watched places, under everything tappable
   S.layer = L.layerGroup().addTo(S.map);             // everything tappable: beforeafter.js lifts this whole group while a place is picked
@@ -3282,7 +3289,9 @@ const radarSat = p => String(p.platform || "Sentinel-1").replace(/sentinel-(\w+)
 const radarWhen = p => `${dayAr(p.time)} ${clock(p.time)} بغداد`;
 function radarShipHTML(s, p){
   const before = +s.seen_before || 0;
-  return `<b>هدف في صورة الرادار</b><br>طوله التقريبي ${s.len_m} م<br>
+  // the close-up is 1.6 km a side at 10 m: on its 220 points, 500 m are 69 points
+  const chip = s.chip ? `<div class="rchip"><img src="radar/${esc(s.chip)}" alt="صورة رادار مقرّبة للهدف" width="220" height="220" loading="lazy"><span class="rn" dir="ltr">N ↑</span><span class="rs" dir="ltr"><i></i>500 m</span></div>` : "";
+  return `<b>هدف في صورة الرادار</b>${chip}<br>طوله التقريبي ${s.len_m} م<br>
     ${before ? `ظهر في الموضع نفسه في ${plural(before, "مرور سابق", "مرورين سابقين", "مرورات سابقة", "مروراً سابقاً")}: قد يكون منصة أو صخرة أو سفينة راسية<br>` : ""}
     <span dir="ltr">${(+s.lat).toFixed(4)}, ${(+s.lon).toFixed(4)}</span><br><small>${bidi(radarSat(p))} · ${radarWhen(p)}</small>`;
 }
@@ -3294,12 +3303,13 @@ function renderRadarCard(p, n){
   setHTML(card, `<b>رادار هرمز · ${plural(+p.ships || 0, "هدف واحد", "هدفان", "أهداف", "هدفاً")}</b>
     <span>${bidi(radarSat(p))} · ${radarWhen(p)}</span>
     <span class="rc-nav"><button type="button" data-radar="older"${RADAR.pick >= n - 1 ? " disabled" : ""}>‹ أقدم</button><button type="button" data-radar="newer"${RADAR.pick <= 0 ? " disabled" : ""}>أحدث ›</button></span>
+    <small>الماء أزرق داكن، والسفن والمعادن صفراء وبيضاء. المس سفينة لترى صورتها المقرّبة، أو كبّر الخريطة.</small>
     <small>صورة رادار: ترى السفن، ولا ترى النار أو الدخان أو اسم السفينة.</small>`);
 }
 async function drawRadar(){
   if (!S.map || !S.radarLayer) return;
   const card = $("#radarCard");
-  if (UI.radar !== true){ S.radarLayer.clearLayers(); RADAR.sig = ""; if (card) card.hidden = true; return; }
+  if (UI.radar !== true){ S.radarLayer.clearLayers(); RADAR.sig = ""; RADAR.ships = []; drawRadarChips(); if (card) card.hidden = true; return; }
   const index = await radarIndex();
   if (UI.radar !== true) return;                    // switched off while it was read
   const passes = (Array.isArray(index.passes) ? index.passes : []).filter(p => p && p.image && Array.isArray(p.bounds) && p.bounds.length === 2);
@@ -3308,16 +3318,32 @@ async function drawRadar(){
   renderRadarCard(p, passes.length);
   const sig = p ? p.id : "none";
   if (sig === RADAR.sig) return;
-  RADAR.sig = sig; S.radarLayer.clearLayers();
+  RADAR.sig = sig; S.radarLayer.clearLayers(); RADAR.ships = []; drawRadarChips();
   if (!p) return;
   L.imageOverlay("radar/" + p.image, p.bounds, {opacity: .9, interactive: false, className: "radar-img"}).addTo(S.radarLayer);
   const ships = await radarShips(p);
   if (RADAR.sig !== sig || UI.radar !== true) return;
+  RADAR.ships = ships;
+  let pad = {};
+  try { pad = popPad(); } catch {}                   // a ship's card opens clear of the bars and the sheet
   for (const s of ships){
     if (!Number.isFinite(+s.lat) || !Number.isFinite(+s.lon)) continue;
     L.circleMarker([+s.lat, +s.lon], {radius: 7, weight: 2, fill: false, color: (+s.seen_before || 0) > 0 ? "#9fb0c8" : "#ffd60a"})
-      .bindPopup(radarShipHTML(s, p)).addTo(S.radarLayer);
+      .bindPopup(radarShipHTML(s, p), {maxWidth: 250, ...pad}).addTo(S.radarLayer);
   }
+  RADAR.chipSig = ""; drawRadarChips();
+}
+// the 10 m close-ups laid where they belong once the map is close enough to show their detail
+function drawRadarChips(){
+  if (!S.map || !S.radarChips) return;
+  const on = UI.radar === true && RADAR.sig && RADAR.sig !== "none" && S.map.getZoom() >= 12;
+  const sig = on ? RADAR.sig : "";
+  if (sig === RADAR.chipSig) return;
+  RADAR.chipSig = sig; S.radarChips.clearLayers();
+  if (!on) return;
+  for (const s of RADAR.ships || [])
+    if (s.chip && Array.isArray(s.chip_bounds) && s.chip_bounds.length === 2)
+      L.imageOverlay("radar/" + s.chip, s.chip_bounds, {interactive: false, className: "radar-chip"}).addTo(S.radarChips);
 }
 function savePlace(name, lat, lon, km){
   const list = lsGet("firms-places", []), all = Array.isArray(list) ? list : [];
@@ -3874,7 +3900,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=43", "beforeafter.js?v=43", "thermal.js?v=43"];
+const TOOLS = ["imagery.js?v=44", "beforeafter.js?v=44", "thermal.js?v=44"];
 function loadTools(){
   if ((hasBA() && hasTH()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -4248,7 +4274,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 43;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 44;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {

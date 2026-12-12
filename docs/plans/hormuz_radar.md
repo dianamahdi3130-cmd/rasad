@@ -49,6 +49,30 @@ the site's `radar/`.
 
 **Cost.** One pass is nine Process API requests. At a pass a day or two, this fits the free monthly quota.
 
+## Colour and close-ups, 12 Dec 2026
+
+The owner asked for clearer pictures when zoomed in, «ملونة قدر الإمكان».
+
+**Colour.**
+- **What is fetched.** Both polarisations: VV, VH and VV − VH, encoded as numbers.
+- **Where the colours are made.** In `colorize`, so they can be tuned on kept raw pictures (`raw_png`) without asking
+  the server again.
+- **What they look like.**
+  - Water: a deep navy.
+  - Ships and metal: gold to white.
+  - Land: in the colours its two polarisations give it.
+  - The streaks around very bright targets: magenta. They are the radar's own sidelobes.
+
+**Close-ups.**
+- **How many.** Up to 60 ships a pass get a 1.6 km close-up at 10 m, the radar's finest. New ships and the longest go
+  first.
+- **Where they show.** In the ship's card, and laid on the map from zoom 12.
+- **First run, 12 Dec.** 24 close-ups. The ship of the owner's picture shows its hull and the streak behind it.
+- **Not all are ships.** One «ship» was a small island near Qeshm, and one looked like a rock near Musandam. The memory
+  of fixed spots will grey them after a few passes.
+
+**Cost.** About twice the Process API units of the grey pictures, plus about 8 units for the close-ups.
+
 ## Next
 
 1. **Read the first days.** Compare the ships found with the pictures, and list false ones (coast, rocks, wakes,
