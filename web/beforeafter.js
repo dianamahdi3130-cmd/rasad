@@ -420,7 +420,10 @@ const FILM_STEPS = {
 // on the newest, if asked, a blink between it and the picture before it, then the marks draw
 // themselves in and it is held. `i` says which date is on (-1: the reference). Speeds: calm, normal, fast.
 const FILM_SPEED = {calm: 1.3, normal: 1, fast: 0.75};
-const BLINK_STEP = 0.4;                                   // seconds a picture stays on in the blink
+// The blink: each picture stays on a full second (0.4 s was too quick, the owner of 12 Dec 2026),
+// twice each, ending on the newest; only between two chosen dates, never between the reference and
+// the one date chosen (the owner: «اذا كنت مختار تاريخ واحد يجب ان لا يبقى يبدل بين المرجعية والحديثة»).
+const BLINK_STEP = 1.0;                                   // seconds a picture stays on in the blink
 function refSteps(n, o = {}) {
   const k = FILM_SPEED[o.speed] || 1, move = o.wipe === "fade" ? "fade" : "sweep";
   const steps = [["ref", 3.2 * k, -1]];
@@ -428,7 +431,7 @@ function refSteps(n, o = {}) {
     steps.push([move, 1.4 * k, i]);
     if (i < n - 1) steps.push(["hold", 1.8 * k, i]);
     else {
-      if (o.blink) steps.push(["hold", 0.8 * k, i], ["blink", 6 * BLINK_STEP * k, i]);
+      if (o.blink && n > 1) steps.push(["hold", 0.8 * k, i], ["blink", 4 * BLINK_STEP * k, i]);
       steps.push(["mark", 1.0, i], ["hold", 3.5 * k, i]);
     }
   }
@@ -2901,7 +2904,7 @@ async function takeFilm() {
           <label>ما يظهر في الفيديو</label>
           <div class="ba-ftogs">${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}</div>
         </div>
-        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، ثم الصور التي تختارها من الأقدم إلى الأحدث، ثم وميض بين آخر صورتين إن اخترته. العلامة تُرسم على الصورة الأحدث فقط.</p>
+        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، ثم الصور التي تختارها من الأقدم إلى الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر. العلامة تُرسم على الصورة الأحدث فقط.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;

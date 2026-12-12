@@ -142,12 +142,22 @@ test("the reference film: the high-detail picture whole, then each chosen date o
   assert.deepEqual([one.at(8).phase, one.at(8).i, one.at(8).after], ["hold", 0, true], "and it is held to the end, the marks on");
   // three dates, a blink before the marks, a fade between dates, calm: everything a third slower
   const o = {blink: true, wipe: "fade", speed: "calm"}, three = H.filmPlan("ref", 3, o), k = 1.3;
-  const want = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8 + 2.4 + 3.5) * k + 1.0;
+  const want = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8 + 4.0 + 3.5) * k + 1.0;
   assert.ok(Math.abs(three.duration - want) < 1e-9, three.duration + " against " + want);
   const seen = [];
   for (let t = 0; t <= three.duration; t += 0.02) { const st = three.at(t); if (!seen.length || seen[seen.length - 1].join() !== [st.phase, st.i].join()) seen.push([st.phase, st.i]); }
   assert.deepEqual(seen.map(x => x.join(":")), ["ref:-1", "fade:0", "hold:0", "fade:1", "hold:1", "fade:2", "hold:2", "blink:2", "mark:2", "hold:2"],
     "the reference, each date by a fade, then the blink, then the marks on the newest");
+  // the blink's beat: a full second a picture (calm: 1.3), the newest's predecessor first, the newest last
+  const blinkStart = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8) * k;
+  for (const [dt, len] of [[0.5, 4 * k], [1.5, 4 * k]]) assert.equal(three.at(blinkStart + dt * k).length, len);
+  assert.ok(Math.abs(three.at(blinkStart + 0.5 * k).share * 4 * k - 0.5 * k) < 1e-9);
+  // one date: no blink at all, whatever the setting (it would only swap the reference and that date)
+  const single = H.filmPlan("ref", 1, {blink: true});
+  assert.ok(Math.abs(single.duration - 9.1) < 1e-9, "the same as without the blink");
+  const phases = new Set();
+  for (let t = 0; t <= single.duration; t += 0.05) phases.add(single.at(t).phase);
+  assert.ok(!phases.has("blink"), [...phases].join(","));
   assert.equal(H.filmPlan("ref", 2, {speed: "fast"}).duration < H.filmPlan("ref", 2).duration, true, "fast is shorter");
   assert.equal(H.filmPlan("split").at(0).share, undefined, "the other films keep their two numbers");
   assert.equal(H.dateNum(Date.parse("2026-12-10T07:42:00Z")), "10/12/2026");
