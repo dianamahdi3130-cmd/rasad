@@ -1,0 +1,51 @@
+22:26:13 INFO CDSE token: ok
+22:26:14 INFO first catalog item's properties: ['constellation', 'datetime', 'instruments', 'platform', 's1:polarization', 's1:resolution', 's1:timeliness', 'sar:center_frequency', 'sar:frequency_band', 'sar:instrument_mode', 'sar:pixel_spacing_azimuth', 'sar:pixel_spacing_range', 'sar:polarizations', 'sar:product_type', 'sar:resolution_azimuth', 'sar:resolution_range', 'sat:absolute_orbit', 'sat:orbit_state', 'sat:relative_orbit']
+22:26:14 INFO 2 pictures in 1 passes over the box
+22:26:14 INFO   pass 2026-12-12T14:16:02Z  sentinel-1d ascending IW  slices 2
+22:26:15 INFO   published 2026-12-12T17:17:36Z  taken 2026-12-12T14:16:27Z  delay 3.0 h  S1D_IW_GRDH_1SDV_20261212T141627_2026121
+22:26:15 INFO   published 2026-12-12T16:45:07Z  taken 2026-12-12T14:16:27Z  delay 2.5 h  S1D_IW_GRDH_1SDV_20261212T141627_2026121
+22:26:15 INFO   published 2026-12-12T16:46:20Z  taken 2026-12-12T14:16:02Z  delay 2.5 h  S1D_IW_GRDH_1SDV_20261212T141602_2026121
+22:26:15 INFO   published 2026-12-12T17:49:01Z  taken 2026-12-12T14:16:02Z  delay 3.5 h  S1D_IW_GRDH_1SDV_20261212T141602_2026121
+22:26:15 INFO frame 5982 x 5845 px at 20 m, 9 tiles
+22:27:15 INFO pass 2026-12-12T14:16:02Z: picture in 59 s, data 100%, water -20.1 dB, land 19%, ships 141
+22:27:15 INFO     1  26.94846, 56.50168   310 m  peak  10.0 dB  41 px
+22:27:15 INFO     2  26.94632, 56.33649   130 m  peak  10.0 dB  6 px
+22:27:15 INFO     3  26.94085, 56.30819   170 m  peak  10.0 dB  14 px
+22:27:15 INFO     4  26.93498, 56.36993   380 m  peak  10.0 dB  47 px
+22:27:15 INFO     5  26.93414, 56.43230   400 m  peak  10.0 dB  73 px
+22:27:15 INFO     6  26.93124, 56.40621   360 m  peak  10.0 dB  58 px
+22:27:15 INFO     7  26.92451, 56.44196   350 m  peak  10.0 dB  55 px
+22:27:15 INFO     8  26.92208, 56.50536   420 m  peak  10.0 dB  88 px
+22:27:15 INFO     9  26.91991, 56.36100   290 m  peak  10.0 dB  41 px
+22:27:15 INFO    10  26.90888, 56.57312   440 m  peak  10.0 dB  100 px
+22:27:15 INFO    11  26.90933, 56.38341   330 m  peak  10.0 dB  63 px
+22:27:15 INFO    12  26.90615, 56.45890   430 m  peak  10.0 dB  72 px
+22:27:15 INFO    13  26.89967, 56.42722   420 m  peak  10.0 dB  74 px
+22:27:15 INFO    14  26.88798, 56.24877   390 m  peak  10.0 dB  64 px
+22:27:15 INFO    15  26.86966, 56.26425   350 m  peak  10.0 dB  45 px
+22:27:15 INFO    16  26.82808, 56.22085   240 m  peak  10.0 dB  27 px
+22:27:15 INFO    17  26.80215, 56.36104   260 m  peak  10.0 dB  35 px
+22:27:15 INFO    18  26.79229, 56.27968   300 m  peak  10.0 dB  49 px
+22:27:15 INFO    19  26.43467, 55.80142   150 m  peak  10.0 dB  13 px
+22:27:15 INFO    20  26.40667, 56.42717   270 m  peak  10.0 dB  37 px
+22:27:15 INFO    21  26.28887, 56.26882   170 m  peak  10.0 dB  17 px
+22:27:15 INFO    22  26.27881, 56.26586   290 m  peak  10.0 dB  37 px
+22:27:15 INFO    23  26.24530, 56.27812   100 m  peak  10.0 dB  9 px
+22:27:15 INFO    24  26.08233, 55.81585   240 m  peak  10.0 dB  37 px
+22:27:15 INFO    25  26.06208, 55.96047   310 m  peak  10.0 dB  45 px
+22:27:15 INFO    26  26.05846, 56.55082   470 m  peak  10.0 dB  84 px
+22:27:15 INFO    27  26.02357, 55.84428   450 m  peak  10.0 dB  60 px
+22:27:15 INFO    28  26.01071, 55.99471   500 m  peak  10.0 dB  151 px
+22:27:15 INFO    29  25.97977, 55.91055   400 m  peak  10.0 dB  73 px
+22:27:15 INFO    30  25.98005, 55.98188   230 m  peak  10.0 dB  40 px
+22:27:15 INFO    31  25.97479, 56.04616   190 m  peak  10.0 dB  32 px
+22:27:15 INFO    32  26.70335, 55.89054   150 m  peak   9.7 dB  16 px
+22:27:15 INFO    33  25.90169, 55.82197   110 m  peak   9.2 dB  7 px
+22:27:15 INFO    34  25.97710, 56.47059   180 m  peak   8.9 dB  25 px
+22:27:15 INFO    35  26.94478, 56.35858   170 m  peak   8.7 dB  19 px
+22:27:15 INFO    36  26.39679, 56.34090   420 m  peak   8.7 dB  60 px
+22:27:15 INFO    37  26.05506, 55.89534   300 m  peak   8.7 dB  31 px
+22:27:15 INFO    38  26.02772, 55.81630   260 m  peak   8.7 dB  30 px
+22:27:15 INFO    39  26.03714, 55.94032   210 m  peak   8.6 dB  26 px
+22:27:15 INFO    40  26.47606, 55.82454   340 m  peak   8.3 dB  38 px
+22:27:36 INFO pass 2026-12-12T14:16:02Z: 24 close-ups at 10 m (both polarisations: True)
