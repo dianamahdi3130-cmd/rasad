@@ -101,14 +101,25 @@ const dateNum = t => { const d = new Date(Date.parse(new Date(t).toISOString()) 
 // cover a picture grid, or the part `win` of it (fractions of the grid: left, top, right, bottom): the
 // finest zoom with at most `most` tiles a side, never past 19. The grid lies in the web map's own
 // projection, so the tiles fit it exactly. gx/gy: the part's edges in tile pixels.
-function refTiles(grid, most = 9, zMax = 19, win = [0, 0, 1, 1]) {
+// `need`: the pixels across the part in the film (1920 for the square and the wide one): when the usual
+// tiles would be enlarged more than a third for it, one zoom closer, if that stays under 16 tiles a side.
+function refTiles(grid, most = 9, zMax = 19, win = [0, 0, 1, 1], need = 0) {
   const W = 2 * Math.PI * 6378137, n = grid.size;
   const x0 = grid.mx0 + win[0] * n * grid.step, x1 = grid.mx0 + win[2] * n * grid.step;
   const y1 = grid.my0 - win[1] * n * grid.step, y0 = grid.my0 - win[3] * n * grid.step;
-  for (let z = zMax; z >= 3; z--) {
+  const at = z => {
     const k = 256 * 2 ** z / W, gx0 = (x0 + W / 2) * k, gx1 = (x1 + W / 2) * k, gy0 = (W / 2 - y1) * k, gy1 = (W / 2 - y0) * k;
     const tx0 = Math.floor(gx0 / 256), tx1 = Math.floor((gx1 - 1e-6) / 256), ty0 = Math.floor(gy0 / 256), ty1 = Math.floor((gy1 - 1e-6) / 256);
-    if (tx1 - tx0 < most && ty1 - ty0 < most) return {z, tx0, tx1, ty0, ty1, gx0, gx1, gy0, gy1, win};
+    return {z, tx0, tx1, ty0, ty1, gx0, gx1, gy0, gy1, win};
+  };
+  for (let z = zMax; z >= 3; z--) {
+    const t = at(z);
+    if (t.tx1 - t.tx0 >= most || t.ty1 - t.ty0 >= most) continue;
+    if (need && z < zMax && Math.max(t.gx1 - t.gx0, t.gy1 - t.gy0) * 4 / 3 < need) {
+      const c = at(z + 1);
+      if (c.tx1 - c.tx0 < 16 && c.ty1 - c.ty0 < 16) return c;
+    }
+    return t;
   }
   return null;
 }
@@ -460,6 +471,23 @@ function filmType() {
   const kinds = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
   return kinds.find(k => { try { return MediaRecorder.isTypeSupported(k); } catch (e) { return false; } }) || null;
 }
+// Telegram offers its «1080» quality only for a video whose long side is 1920 or more («720» from 1280,
+// «480» at most below that): the square films of 1080 x 1080 went to the channel at 480 and their
+// details were lost (the owner, 12 Dec 2026). So every film is drawn in its own points, as before, and
+// recorded with `px` pixels to a point, its long side 1920 at least (`filmCanvas`); the bitrate follows.
+const FILM_LONG = 1920;
+const evenDown = x => 2 * Math.floor(x / 2 + 1e-6);
+function filmBitrate(w, h) { return Math.round(Math.min(20e6, Math.max(8e6, 12e6 * w * h / (1920 * 1080)))); }
+// the «قبل وبعد» film for a stage of w x h points: its points (FW x FH, as before) and its pixels (CW x CH)
+function filmSizeOf(w, h) {
+  const FW = w >= h * 1.15 ? 1920 : 1080, u = Math.min(FW, 1280) / 720;
+  const M = Math.round(14 * u), AW = FW - 2 * M, AH = Math.round(AW * h / w / 2) * 2;
+  const HH = Math.round(118 * u / 2) * 2, FB = Math.round(64 * u / 2) * 2, FH = HH + AH + FB;
+  const px = Math.max(1, FILM_LONG / Math.max(FW, FH));
+  return {w, h, FW, FH, u, M, AW, AH, HH, FB, k: AW / w, px, CW: evenDown(FW * px), CH: evenDown(FH * px)};
+}
+// the recorded size of a reference film's frame (the square: 1920 x 1920)
+function filmCanvas(fr) { const px = fr.px || 1; return {px, CW: evenDown(fr.W * px), CH: evenDown(fr.H * px)}; }
 function failText(e) {
   const code = e && e.code;
   if (code === "offline") return "لا اتصال بالإنترنت.";
@@ -541,7 +569,7 @@ function reportText(m) {
   return out.filter(Boolean);
 }
 BA._ = {parsePlace, parseRoute, routeOf, skyText, areaText, settle, choose, checkOrder, splitHot, scaleBar, failText, dateAr, SIZES, sensorText,
-  windowsFor, joinWindows, eventOfDay, distanceText, filmPlan, filmType, dateNum, refTiles, viewWindow, wrapWords,
+  windowsFor, joinWindows, eventOfDay, distanceText, filmPlan, filmType, dateNum, refTiles, viewWindow, wrapWords, filmSizeOf, filmBitrate,
   SHOWS, COMBOS, LAYERS, timeAr, timeUTC, dayParts, clearPct, gradeOf, satName, satShort, pointsOf, pixelOf, metresText, boxOfRect, boxOfView, squareOf,
   boxText, showFor, stripOf, latestClear, partnerOf, SHOW_AR, COMBO_AR, LAYER_AR, BURN_AR, BAND_AR, classText, bandsText, comboNote, stagesFor,
   panesOf, sharesOf, polygonArea, pathLength, quietChange, quietBurn, caveatsOf, reportModel, reportText};
@@ -1897,7 +1925,7 @@ function noteLabel(g, note, p, q, k, box) {
 }
 BA.resize = () => { if (V) paint(); };
 BA._film = {drawRefFilm, refLook, refNow: budget => refImage(V, budget), logoPattern, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
-  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook};     // for the tests: the reference film drawn on a stand-in canvas
+  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook, filmCanvas, filmNeed};     // for the tests: the reference film drawn on a stand-in canvas
 
 /* ---------- touch: drag the divider, pinch and pan, tap for the tool in hand ---------- */
 // The view may run a little past the pictures' edge (the map goes on there): let go past it and the
@@ -2398,18 +2426,16 @@ async function printReport() {
 
 /* ---------- the film to save: what the screen shows, in the display chosen there, in high detail ---------- */
 // The film keeps the stage's own shape and framing (zoom, pan, panes), drawn 1920 points wide from
-// a wide screen and 1080 from a phone, under a title band and over a band with the scale and source.
+// a wide screen and 1080 from a phone, under a title band and over a band with the scale and source;
+// recorded with its long side 1920 pixels at least (filmSizeOf), as Telegram's «1080» asks.
 function filmSize() {
   const st = el("#baStage"), w = (st && st.clientWidth) || 720, h = (st && st.clientHeight) || w;
-  const FW = w >= h * 1.15 ? 1920 : 1080, u = Math.min(FW, 1280) / 720;
-  const M = Math.round(14 * u), AW = FW - 2 * M, AH = Math.round(AW * h / w / 2) * 2;
-  const HH = Math.round(118 * u / 2) * 2, FB = Math.round(64 * u / 2) * 2;
-  return {w, h, FW, FH: HH + AH + FB, u, M, AW, AH, HH, FB, k: AW / w};
+  return filmSizeOf(w, h);
 }
 function drawFilm(g, look, state) {
   const v = V, z = look.size, {FW, FH, u, M, AW, AH, HH, k} = z, Y = HH;
   const R = FW - Math.round(22 * u), mode = look.mode;
-  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.setTransform(z.px || 1, 0, 0, z.px || 1, 0, 0);
   g.fillStyle = "#06090e"; g.fillRect(0, 0, FW, FH);
   // the title band
   g.direction = "rtl"; g.textAlign = "right"; g.textBaseline = "alphabetic";
@@ -2496,7 +2522,7 @@ async function recordFilm(canvas, type, onProgress, cancelled) {
     found: !v.layer ? "" : burn ? "أثر احتراق محتمل: نحو " + areaText(p.burn.areaHa)
       : v.layer === "change" && c && !quietChange(c) ? "تغيّر مرصود: نحو " + areaText(c.areaHa) : "",
     credit: (landsat ? "Sentinel-2 (Copernicus) · Landsat (USGS/NASA) " : "Contains modified Copernicus Sentinel data ") + new Date().getUTCFullYear()};
-  return recordPlan(canvas, type, filmPlan(mode), state => drawFilm(g, look, state), onProgress, cancelled, size.FW >= 1920 ? 12000000 : 8000000);
+  return recordPlan(canvas, type, filmPlan(mode), state => drawFilm(g, look, state), onProgress, cancelled, filmBitrate(canvas.width, canvas.height));
 }
 // a film's script played in real time onto the canvas while the recorder takes it
 async function recordPlan(canvas, type, plan, draw, onProgress, cancelled, bitrate) {
@@ -2510,11 +2536,13 @@ async function recordPlan(canvas, type, plan, draw, onProgress, cancelled, bitra
   const started = performance.now();
   await new Promise(res => {
     const frame = () => {
-      const t = (performance.now() - started) / 1000;
+      const now = performance.now(), t = (now - started) / 1000;
       if (V !== v || cancelled() || t >= plan.duration + 0.12) return res();
       draw(plan.at(t));
       onProgress(Math.min(1, t / plan.duration));
-      setTimeout(frame, 40);                         // 25 pictures a second, also when the page is not in front
+      // 25 pictures a second, also when the page is not in front; the drawing's own time counted in, so that
+      // the larger films (1920 pixels a side) stay as smooth as the smaller ones were
+      setTimeout(frame, Math.max(4, 40 - (performance.now() - now)));
     };
     frame();
   });
@@ -2533,11 +2561,14 @@ const REF_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Im
 // sends a grey «Map data not yet available». Asked with blankTile=false it says «not found» there, and
 // the film takes the next zoom out, until one covers the whole box. A tile that does not answer in time
 // ends the try: a slow network is not a missing picture.
-async function refImage(v, budgetMs = 25000) {
+// `need`: the pixels across the picture in the film (filmNeed); the closer tiles it may ask for are up to
+// four times as many, and when they do not all come in time the usual ones are asked once, in a time of
+// their own.
+async function refImage(v, budgetMs = 25000, need = 0) {
   const win = v && v.grid ? viewWindow(v) : null;
-  let t = win ? refTiles(v.grid, 9, 19, win) : null;
+  let t = win ? refTiles(v.grid, 9, 19, win, need) : null, eased = false;
   if (!t || typeof Image !== "function") return null;
-  const until = Date.now() + budgetMs;
+  let until = Date.now() + budgetMs;
   const one = (z, x, y) => new Promise(res => {
     const img = new Image(), timer = setTimeout(() => res({late: true}), Math.max(0, until - Date.now()));
     img.crossOrigin = "anonymous";
@@ -2549,8 +2580,14 @@ async function refImage(v, budgetMs = 25000) {
     const jobs = [];
     for (let y = t.ty0; y <= t.ty1; y++) for (let x = t.tx0; x <= t.tx1; x++) jobs.push(one(t.z, x, y).then(r => ({...r, x, y})));
     const got = await Promise.all(jobs);
-    if (V !== v || got.some(j => j.late)) return null;
-    if (got.some(j => j.missing)) { t = refTiles(v.grid, 9, t.z - 1, win); continue; }
+    if (V !== v) return null;
+    if (got.some(j => j.late)) {
+      const usual = refTiles(v.grid, 9, t.z, win);
+      if (eased || !usual || usual.z >= t.z) return null;
+      eased = true; need = 0; t = usual; until = Date.now() + Math.min(budgetMs, 15000);
+      continue;
+    }
+    if (got.some(j => j.missing)) { t = refTiles(v.grid, 9, t.z - 1, win, need); continue; }
     const k = Math.min(1, 4096 / Math.max(t.gx1 - t.gx0, t.gy1 - t.gy0));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(64, Math.round((t.gx1 - t.gx0) * k)); canvas.height = Math.max(64, Math.round((t.gy1 - t.gy0) * k));
@@ -2625,16 +2662,19 @@ const FILM_LOOK = {layout: "panel", wipe: "wipe", speed: "normal", mark: "rect",
 function filmLook() { return Object.assign({}, FILM_LOOK, store.get(KEYS.film, {})); }
 // Where the picture and the words sit. «لوحة جانبية»: the picture whole on the left, as high as the
 // video, the words on a panel at its right. «صورة كاملة»: the picture fills a wide video (its top and
-// bottom cut, the marks kept in). «مربع»: 1080 x 1080, the picture whole. S: the side of the picture's
-// square, (sx, sy) its corner; pic: the part of the video that shows it.
+// bottom cut, the marks kept in). «مربع»: the picture whole, drawn in 1080 x 1080 points and recorded at
+// 1920 x 1920 (px: pixels to a point; Telegram sends a 1080 x 1080 video at 480 at most). S: the side
+// of the picture's square, (sx, sy) its corner; pic: the part of the video that shows it.
 function filmFrame(layout, markY = null) {
-  if (layout === "square") return {W: 1080, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}};
+  if (layout === "square") return {W: 1080, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}, px: FILM_LONG / 1080};
   if (layout === "wide") {
     const sy = markY == null ? -420 : Math.min(0, Math.max(-840, Math.round(540 - markY * 1920)));
-    return {W: 1920, H: 1080, S: 1920, sx: 0, sy, pic: {x: 0, y: 0, w: 1920, h: 1080}};
+    return {W: 1920, H: 1080, S: 1920, sx: 0, sy, pic: {x: 0, y: 0, w: 1920, h: 1080}, px: 1};
   }
-  return {W: 1920, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}, panel: {x: 1080, y: 0, w: 840, h: 1080}};
+  return {W: 1920, H: 1080, S: 1080, sx: 0, sy: 0, pic: {x: 0, y: 0, w: 1080, h: 1080}, panel: {x: 1080, y: 0, w: 840, h: 1080}, px: 1};
 }
+// the pixels across the picture's square in the recorded film: what the high-detail picture should hold
+function filmNeed(layout) { const fr = filmFrame(layout); return Math.round(fr.S * (fr.px || 1)); }
 // where on the picture's square (0..1, top to bottom) the marks sit: the wide video keeps them in
 function marksY(v) {
   if (!v.notes || !v.notes.length) return null;
@@ -2661,8 +2701,9 @@ function refLook(ref, pics, passes = [], o = filmLook()) {
 }
 // The owner's marks on the newest picture: thin, drawn in along their outline (`grow` 0..1) with a soft
 // glow, then one quiet pulse (`pulse` 0..1); a rectangle whole or its four corners («زوايا»); their
-// words, if he wrote some, once the outline is closed. (S, sx, sy): the picture's square; k: line scale.
-function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520) {
+// words, if he wrote some, once the outline is closed. (S, sx, sy): the picture's square; k: line scale;
+// px: the film's pixels to a point (a canvas draws shadows in pixels, whatever its scale).
+function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520, px = 1) {
   const v = V, n = v.grid.size, s = S / n * v.zoom, ox = sx + S / 2 - v.cx * n * s, oy = sy + S / 2 - v.cy * n * s;
   const at = p => [ox + p.x * s, oy + p.y * s];
   const box = {x: sx, y: Math.max(0, sy), w: S, h: Math.min(S, 1080)};
@@ -2695,13 +2736,13 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520)
     };
     const wide = style === "corners" ? 2.2 * k : 1.4 * k;
     if (grow > 0) {
-      trace(wide, note.color, 9 * k, note.color);               // the glow
-      trace(wide, note.color, 3 * k, "rgba(0,0,0,.75)");        // the line itself, lifted off the ground
+      trace(wide, note.color, 9 * k * px, note.color);          // the glow
+      trace(wide, note.color, 3 * k * px, "rgba(0,0,0,.75)");   // the line itself, lifted off the ground
     }
     if (note.kind !== "rect" && grow > 0.8) {                   // an arrow's head comes at the end of its line
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
       const head = Math.min(len * 0.45, 14 * k), w2 = head * 0.6, bx = q[0] - ux * head, by = q[1] - uy * head;
-      g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2); g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k;
+      g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2); g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k * px;
       g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(bx - uy * w2, by + ux * w2); g.lineTo(bx + uy * w2, by - ux * w2); g.closePath(); g.fill(); g.restore();
     }
     if (note.kind === "rect" && pulse > 0 && pulse < 1) {       // one quiet pulse once the outline is closed
@@ -2726,7 +2767,8 @@ function drawRefFilm(g, look, state) {
   const pics = look.pics || [], last = pics.length - 1, k = 1080 / 520;
   const white = "#f0f4fa", dim = "#8a97aa", cyan = "#40d6ec";
   const text = (str, x, y, font, color, align = "right", dir = "rtl") => { g.direction = dir; g.textAlign = align; g.font = font; g.fillStyle = color; g.fillText(str, x, y); };
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  const px = fr.px || 1;                                       // the film's pixels to a point (the square: 1920 / 1080)
+  g.setTransform(px, 0, 0, px, 0, 0); g.globalAlpha = 1;
   g.fillStyle = "#05080d"; g.fillRect(0, 0, W, H);
   // the pictures: which one is on, and which one is under it while it comes
   const prevOf = j => j > 0 ? pics[j - 1] : look.ref;
@@ -2751,19 +2793,19 @@ function drawRefFilm(g, look, state) {
   if (phase === "sweep" && f > 0 && f < 1) {                    // the divider: thin, lifted by a soft shadow
     const x = Math.round(sx + f * S);
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
-    g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(x - 1, pic.y, 2, pic.h); g.restore();
+    g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8 * px; g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(x - 1, pic.y, 2, pic.h); g.restore();
   }
   const marked = phase === "mark" || (state.after && (phase === "hold" || phase === "rest" || (phase === "blink" && shown === last)));
   if (i === last && i >= 0 && marked) {
     const ease = x => 1 - (1 - x) ** 3;
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
-    filmMarks(g, S, sx, sy, look.Q, phase === "mark" ? ease(share) : 1, phase === "hold" ? Math.min(1, share * length / 0.9) : 0, o.mark, k);
+    filmMarks(g, S, sx, sy, look.Q, phase === "mark" ? ease(share) : 1, phase === "hold" ? Math.min(1, share * length / 0.9) : 0, o.mark, k, px);
     g.restore();
   }
   if (o.logo) logoPattern(g, look.logo, pic.x, pic.y, pic.w, pic.h, t);
   // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
   const day = look.days ? look.days[shown + 1] : null;
-  g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 6;
+  g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 6 * px;
   if (o.north) {
     const cx = pic.x + 52, cy = pic.y + 56;
     g.fillStyle = "rgba(6,9,14,.62)"; g.beginPath(); g.arc(cx, cy, 30, 0, 6.2832); g.fill();
@@ -2804,7 +2846,7 @@ function drawRefFilm(g, look, state) {
   const credit = look.credits && (shown < 0 ? look.credits.ref : look.credits.sat);
   if (credit) {
     g.save(); g.font = `500 14px ${look.ui}`; g.direction = "ltr"; g.textAlign = fr.panel ? "left" : "right";
-    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4; g.fillStyle = "rgba(255,255,255,.6)";
+    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * px; g.fillStyle = "rgba(255,255,255,.6)";
     if (fr.panel) g.fillText(credit, fr.panel.x + 64, H - 30); else g.fillText(credit, pic.x + pic.w - 14, pic.y + pic.h - 10);
     g.restore();
   }
@@ -2863,7 +2905,7 @@ async function recordRefFilm(canvas, type, film, onProgress, cancelled) {
   const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o), logo: await logoImage()};
   const plan = filmPlan("ref", film.pics.length, o);
   const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
-  return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, 12000000);
+  return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, filmBitrate(canvas.width, canvas.height));
 }
 async function takeFilm() {
   const v = V, box = el("#shot"), type = filmType();
@@ -2957,7 +2999,7 @@ async function takeFilm() {
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
     el("#shotClose").onclick = () => { stop = true; if (ctl) ctl.abort(); close(); };
     const failed = text => { box.innerHTML = `<p>${text}</p><div class="actions">${btn("shotClose", "إغلاق")}</div>`; el("#shotClose").onclick = close; };
-    const ref = await refImage(v);
+    const ref = await refImage(v, 25000, filmNeed(o.layout));
     if (stop || box.hidden || V !== v) return;
     if (!ref) { failed("تعذّر تحميل الصورة عالية الدقة لهذا المكان. تأكد من الاتصال وحاول مرة أخرى."); return; }
     let scenes = null;
@@ -2968,8 +3010,8 @@ async function takeFilm() {
     if (!scenes) { failed("تعذّر تحميل صور القمر المختارة. تأكد من الاتصال وحاول مرة أخرى."); return; }
     film = {ref, pics: filmPictures(v, scenes), passes, o};
   }
-  const fz = kind === "ref" ? (f => ({FW: f.W, FH: f.H}))(filmFrame(o.layout)) : filmSize();
-  box.innerHTML = `<canvas id="filmCanvas" width="${fz.FW}" height="${fz.FH}" aria-label="الفيديو أثناء التسجيل"></canvas>
+  const fz = kind === "ref" ? filmCanvas(filmFrame(o.layout)) : filmSize();
+  box.innerHTML = `<canvas id="filmCanvas" width="${fz.CW}" height="${fz.CH}" aria-label="الفيديو أثناء التسجيل"></canvas>
     <p id="filmStatus" role="status">جارٍ تسجيل الفيديو…</p><div class="actions">${btn("shotClose", "إلغاء")}</div>`;
   box.hidden = false;
   let cancel = false;
