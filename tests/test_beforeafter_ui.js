@@ -142,14 +142,14 @@ test("the reference film: the high-detail picture whole, then each chosen date o
   assert.deepEqual([one.at(8).phase, one.at(8).i, one.at(8).after], ["hold", 0, true], "and it is held to the end, the marks on");
   // three dates, a blink before the marks, a fade between dates, calm: everything a third slower
   const o = {blink: true, wipe: "fade", speed: "calm"}, three = H.filmPlan("ref", 3, o), k = 1.3;
-  const want = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8 + 4.0 + 3.5) * k + 1.0;
+  const want = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 1.2 + 4.0 + 2.3) * k + 1.0;
   assert.ok(Math.abs(three.duration - want) < 1e-9, three.duration + " against " + want);
   const seen = [];
   for (let t = 0; t <= three.duration; t += 0.02) { const st = three.at(t); if (!seen.length || seen[seen.length - 1].join() !== [st.phase, st.i].join()) seen.push([st.phase, st.i]); }
-  assert.deepEqual(seen.map(x => x.join(":")), ["ref:-1", "fade:0", "hold:0", "fade:1", "hold:1", "fade:2", "hold:2", "blink:2", "mark:2", "hold:2"],
-    "the reference, each date by a fade, then the blink, then the marks on the newest");
+  assert.deepEqual(seen.map(x => x.join(":")), ["ref:-1", "fade:0", "hold:0", "fade:1", "hold:1", "fade:2", "mark:2", "hold:2", "blink:2", "rest:2"],
+    "the reference, each date by a fade, the marks as soon as the newest is whole, then the blink");
   // the blink's beat: a full second a picture (calm: 1.3), the newest's predecessor first, the newest last
-  const blinkStart = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 0.8) * k;
+  const blinkStart = (3.2 + 1.4 + 1.8 + 1.4 + 1.8 + 1.4 + 1.2) * k + 1.0;
   for (const [dt, len] of [[0.5, 4 * k], [1.5, 4 * k]]) assert.equal(three.at(blinkStart + dt * k).length, len);
   assert.ok(Math.abs(three.at(blinkStart + 0.5 * k).share * 4 * k - 0.5 * k) < 1e-9);
   // one date: no blink at all, whatever the setting (it would only swap the reference and that date)
@@ -880,7 +880,11 @@ test("marks with a few words beside them, and the reference film: its form, its 
   // the blink: the newest and the one before it, in turn, ending on the newest
   const blinks = P.calls.filter(c => c.when.startsWith("blink:2") && /^pic[12]$/.test(c.what)).map(c => c.what);
   assert.ok(blinks.includes("pic1") && blinks.includes("pic2"), "both pictures blink: " + blinks.join(","));
-  assert.ok(P.of("hold:2:after").some(c => c.what === "pic2"), "and it ends on the newest");
+  assert.ok(P.of("rest:2:after").some(c => c.what === "pic2") && P.of("rest:2:after").some(red), "and it ends on the newest, the marks on");
+  // during the blink the marks are on the newest's turns only
+  const turns = new Map();
+  for (const c of P.calls.filter(c => c.when.startsWith("blink:2"))) { const tn = turns.get(c.when) || {pics: new Set(), red: false}; if (/^pic[12]$/.test(c.what)) tn.pics.add(c.what); if (red(c)) tn.red = true; turns.set(c.when, tn); }
+  assert.ok([...turns.values()].every(tn => tn.pics.has("pic2") ? tn.red : !tn.red), "the marks blink with the newest picture");
   assert.ok(P.calls.filter(c => c.what === "logo").length > 20 && P.calls.filter(c => c.what === "logo").every(c => c.at[2] === 150), "the logo drifts over the picture, faint; none stands in the panel (the owner adds his own)");
   for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.some(t => t.includes(bad)), bad);
   // the wide picture: all of the video, the date tag on it and the lower band; the square: 1080 x 1080
