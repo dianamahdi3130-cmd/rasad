@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T04:02:31Z",
- "scan_started": "2026-12-12T04:02:06Z",
- "scan_finished": "2026-12-12T04:02:31Z",
- "scan_duration_s": 25.1,
+ "generated": "2026-12-12T04:10:22Z",
+ "scan_started": "2026-12-12T04:09:37Z",
+ "scan_finished": "2026-12-12T04:10:22Z",
+ "scan_duration_s": 45.1,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 1,
+ "detections_this_run": 56,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,22 +294,22 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
-   "ok": true,
-   "latest": "2026-12-12T03:45:00Z",
-   "checked": 0,
-   "missing": 0,
-   "pending": 0,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": false
-  },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T03:40:00Z",
+   "latest": "2026-12-12T03:50:00Z",
+   "checked": 20,
+   "missing": 0,
+   "pending": 8,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
+   "ok": true,
+   "latest": "2026-12-12T04:00:00Z",
    "checked": 0,
    "missing": 0,
    "pending": 0,
@@ -326,20 +326,20 @@
   "seawatch_day": {
    "enabled": true,
    "experimental": true,
-   "checked": 0,
-   "missing": 4,
-   "waiting": 6,
+   "checked": 1,
+   "missing": 2,
+   "waiting": 5,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-12T03:40:00Z",
+   "last_checked": "2026-12-12T03:50:00Z",
    "last_attempt": "2026-12-12T04:00:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-12T03:40:00Z"
+   "latest": "2026-12-12T03:50:00Z"
   },
   "noaa": {
-   "read": 0,
+   "read": 11,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 1,
-   "pending": 62,
+   "detections": 5,
+   "pending": 56,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-12T00:10:00Z",
+   "latest": "2026-12-12T01:00:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T03:40:00Z",
+   "last": "2026-12-12T03:50:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
@@ -389,6 +389,22 @@
    "text": "اشتعلت الشعلة في محطة عزل الغاز أرطاوي أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 18 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-4d4408584a-92bbe18e9f92.mp4",
    "snap": "clips/flare-4d4408584a-92bbe18e9f92.jpg",
+   "clip_note": null
+  },
+  {
+   "id": "flare-6c8d2be7bb",
+   "lat": 25.297,
+   "lon": 49.2574,
+   "label": "منشأة نفطية في منطقة العضيلية",
+   "first": "2026-12-12T02:00:00Z",
+   "last": "2026-12-12T03:30:00Z",
+   "peak": 35.9,
+   "typical": 7.21,
+   "pictures": 11,
+   "strong": 11,
+   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة العضيلية أكثر من المعتاد: رمز حريق في 11 صورة خلال 3 ساعات، منها 11 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-6c8d2be7bb-c6969c8d4d9d.mp4",
+   "snap": "clips/flare-6c8d2be7bb-c6969c8d4d9d.jpg",
    "clip_note": null
   },
   {
