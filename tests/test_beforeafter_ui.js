@@ -489,26 +489,42 @@ test("an incident opens on the passes around it; a fire newer than the last pass
   assert.match(p.toasts.at(-1), /لم يعد في القائمة/);
 });
 
-test("the search field at the top finds any place: coordinates open it, a name lists what was found", async () => {
+test("from the search at the top: a place's pictures at once, or the map goes there with no pin and the place comes first", async () => {
   const archive = makeArchive({lat: 26, lon: 50, passes: PASSES()});
-  const found = [{lat: "30.549", lon: "47.662", display_name: "مطار البصرة الدولي, طريق المطار, ناحية الهارثة, قضاء البصرة, العراق"}];
-  const p = page(archive, {found});
+  const p = page(archive);
   assert.equal(p.el("#finder").hidden, false, "shown once the app has started");
-  const submit = text => { p.el("#finderQ").value = text; p.el("#finder").fire("submit", {preventDefault() {}}); };
-  submit("26.5, 50.1");
+  // the app's search (index.html) answers in this section through BA.open and BA.show
+  p.context.BA.open({lat: 26.5, lon: 50.1});
   assert.equal(p.routes.at(-1), "ba:26.50000,50.10000,2", "coordinates go straight to the comparison");
-  submit("مطار البصرة");
+  p.context.BA.open({lat: 30.549, lon: 47.662, name: "مطار البصرة الدولي"});
+  assert.equal(p.routes.at(-1), "ba:30.54900,47.66200,2;مطار البصرة الدولي");
+  p.context.BA.open({lat: "x", lon: 1});
+  assert.equal(p.routes.at(-1), "ba:30.54900,47.66200,2;مطار البصرة الدولي", "nothing for a place without numbers");
+  p.context.setRoute("");
+  // the map goes there in this section: no pin, nothing on the map, the place offered first
+  const views = [];
+  p.context.S.map.setView = (c, z) => views.push([c, z]);
+  p.context.BA.show(30.549, 47.662, "مطار البصرة الدولي");
+  assert.equal(p.routes.at(-1), "ba", "the satellite section, not the fires");
+  assert.equal(JSON.stringify(views.at(-1)), JSON.stringify([[30.549, 47.662], 14]));
+  const home = p.el("#baHome").innerHTML;
+  assert.match(home, /class="ba-here"/);
+  assert.match(home, /data-act="open" data-lat="30.549" data-lon="47.662" data-half="2" data-name="مطار البصرة الدولي">اعرض صور هذا المكان/);
+  assert.match(home, /data-act="draw">ارسم منطقة حوله/);
+  assert.ok(home.indexOf("ba-here") < home.indexOf("ba-ways"), "the place comes first, under the title");
+  assert.doesNotMatch(home, /id="baSearch"|id="baQuery"/, "the search is the app's own, at the top");
+  // a saved or recent place's «على الخريطة» does the same
+  p.act("show", {lat: "26.2", lon: "50.3", name: "الخزانات"});
   assert.equal(p.routes.at(-1), "ba");
-  await p.until("the place that was found", () => /مطار البصرة الدولي/.test(p.el("#baHome").innerHTML));
-  const sheet = p.el("#baHome").innerHTML;
-  assert.match(sheet, /data-act="open" data-lat="30.549" data-lon="47.662"/);
-  assert.match(sheet, /data-name="مطار البصرة الدولي، طريق المطار، ناحية الهارثة"/, "a long address is cut to its first three parts");
-  assert.match(sheet, /data-act="show" data-lat="30.549" data-lon="47.662"[^>]*>على الخريطة</);
-  p.act("show", {lat: "30.549", lon: "47.662", name: "مطار البصرة الدولي"});
-  assert.equal(p.routes.at(-1), "", "back on the app's map (the pin needs the real map)");
-  assert.equal(p.el("#baSheet").hidden, true); assert.equal(p.el("#baHome").hidden, true);
-  submit("   ");
-  assert.equal(p.routes.at(-1), "", "an empty search does nothing");
+  assert.equal(JSON.stringify(views.at(-1)), JSON.stringify([[26.2, 50.3], 14]));
+  assert.match(p.el("#baHome").innerHTML, /الخزانات/);
+  // the high-detail picture of the place: the same, at the closest zoom
+  p.context.BA.show(26.2, 50.3, "الخزانات", 18);
+  assert.equal(JSON.stringify(views.at(-1)), JSON.stringify([[26.2, 50.3], 18]));
+  // leaving the section forgets it
+  p.context.BA.leave();
+  p.context.setRoute("ba");
+  assert.doesNotMatch(p.el("#baHome").innerHTML, /class="ba-here"/);
 });
 
 test("when the archive is down the screen says so and offers to try again", async () => {
@@ -560,9 +576,8 @@ test("choosing a place: from the map, by coordinates, or from the saved list", a
   p.context.BA.leave();
   assert.equal(p.mapHandlers.click, undefined, "leaving the section releases the map"); assert.equal(p.el("#baHome").hidden, true);
   p.context.setRoute("ba");
-  // typed coordinates
-  p.el("#baQuery").value = "26.5, 50.1";
-  p.el("#baSearch").fire("submit", {preventDefault() {}});
+  // typed coordinates (the app's search at the top)
+  p.context.BA.open({lat: 26.5, lon: 50.1});
   assert.equal(p.routes.at(-1), "ba:26.50000,50.10000,2");
   // a saved place opens with its own box and name
   p.context.setRoute("ba");

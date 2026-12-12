@@ -481,18 +481,34 @@ TH.go = function (hash) {
   if (!cur.startsWith("th")) from = cur;
   goRoute(hash);
 };
+// From the search at the top of the app (index.html): a place's heat pictures at once…
+TH.open = function (p) {
+  if (!p || !Number.isFinite(+p.lat) || !Number.isFinite(+p.lon)) return;
+  TH.go(routeOf({lat: +p.lat, lon: +p.lon, name: p.name || ""}));
+};
+// …or the map goes there and a tap chooses: nothing is put on the map for it (the owner, 11 Dec 2026)
+TH.show = function (lat, lon, name) {
+  if (!Number.isFinite(+lat) || !Number.isFinite(+lon)) return;
+  if (decodeURIComponent(location.hash.slice(1)) !== "th") TH.go("th");
+  if (typeof S === "object" && S && S.map && S.map.setView) {
+    if (typeof centreOn === "function") centreOn(+lat, +lon, 12, false); else S.map.setView([+lat, +lon], 12, {animate: false});
+  }
+  if (typeof flashPoint === "function") flashPoint(+lat, +lon, 150);
+};
 
 /* ------------------------------------------------------------------ choosing a place or an event */
 function openChooser() {
   closeViewer();
   if (!home) {
+    // the section's workspace takes the panel's place beside the map (a bottom sheet on phones), as
+    // the satellite pictures' does; without the panel it floats over the map
     home = document.createElement("section");
     home.id = "thHome";
-    home.className = "th-home";
+    home.className = "th-home dview";
     home.setAttribute("aria-label", "الصور الحرارية: اختيار موقع أو حدث");
     home.addEventListener("click", onHomeClick);
-    home.addEventListener("submit", onHomeSubmit);
-    document.body.appendChild(home);
+    const panel = el("#panel");
+    if (panel && panel.insertBefore) panel.insertBefore(home, panel.firstChild); else document.body.appendChild(home);
   }
   home.innerHTML = chooserHTML();
   home.classList.toggle("th-compact", draw.mode !== "point");
@@ -518,8 +534,6 @@ function chooserHTML() {
     <div class="th-drawn" id="thDrawn" ${draw.result ? "" : "hidden"}><b id="thShapeText">${esc(draw.result ? shapeText(draw.result.shape) : "")}</b>
       <button class="btn primary" type="button" data-act="showshape">اعرض الصور الحرارية</button>
       <button class="btn" type="button" data-act="clearshape">امسح</button></div>
-    <form class="th-find" id="thFind"><input id="thFindQ" type="text" dir="ltr" placeholder="26.5273, 56.5103" aria-label="الإحداثيات" autocomplete="off">
-      <button class="btn" type="submit">اعرض</button><button class="btn" type="button" data-act="close">إغلاق</button></form>
     ${recent.length ? `<p class="th-label">آخر الأحداث</p><div class="th-list">${recent.map(row).join("")}</div>` : ""}
   </div>`;
 }
@@ -540,7 +554,7 @@ function onHomeClick(e) {
 function pickHint() {
   if (draw.mode === "square") return draw.first ? "اضغط الزاوية المقابلة" : "اسحب على الخريطة لرسم المربع، أو اضغط زاويتين متقابلتين. حرّك الخريطة بإصبعين.";
   if (draw.mode === "circle") return draw.first ? "اضغط على حافة الدائرة" : "اسحب من المركز إلى الحافة، أو اضغط المركز ثم الحافة. حرّك الخريطة بإصبعين.";
-  return "اضغط على الخريطة لاختيار موقع، أو على نقطة حدث. يمكنك أيضاً كتابة الإحداثيات.";
+  return "اضغط على الخريطة لاختيار موقع، أو على نقطة حدث. أو ابحث عن مدينة أو إحداثية في الأعلى.";
 }
 function renderDrawn() {
   const hint = el("#thPickHint"), box = el("#thDrawn"), t = el("#thShapeText");
@@ -630,13 +644,6 @@ function setShape(a, b) {
     draw.result = circleOfPoints(A, B);
     draw.shapeLayer = L.circle(a, {...style, radius: draw.result.shape.r * 1000}).addTo(lay);
   }
-}
-function onHomeSubmit(e) {
-  if (!e.target || e.target.id !== "thFind") return;
-  e.preventDefault();
-  const p = parsePlace((el("#thFindQ") || {}).value);
-  if (!p) { say("اكتب الإحداثيات هكذا: 26.5273, 56.5103"); return; }
-  goRoute(routeOf(p));
 }
 // a tap on the map: the event under the finger when there is one, else the place
 function startPick() {
@@ -1524,8 +1531,6 @@ body.th-picking .leaflet-container{cursor:crosshair}
 .th-drawn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;
   border:1px solid color-mix(in srgb,#e83e3e 55%,var(--line,#24314c));background:color-mix(in srgb,#e83e3e 10%,var(--surface,#111a2b))}
 .th-drawn[hidden]{display:none}
-.th-find{display:flex;gap:6px;margin:10px 0 4px}
-.th-find input{flex:1;min-width:0;font:15px var(--font-ui,system-ui);padding:8px 10px;border-radius:10px;border:1px solid var(--line,#24314c);background:var(--bg,#0a101c);color:var(--fg,#e8edf6)}
 .th-label{margin:10px 0 6px;color:var(--muted,#93a0b8);font-size:12px;font-weight:700}
 .th-list{display:flex;flex-direction:column;gap:6px}
 .th-ev{display:grid;grid-template-columns:1fr auto;grid-template-areas:"b t" "s t";gap:0 10px;text-align:start;padding:8px 10px;border-radius:10px;
@@ -1533,7 +1538,7 @@ body.th-picking .leaflet-container{cursor:crosshair}
 .th-ev:hover{border-color:var(--accent,#ff7a1a)}
 .th-ev b{grid-area:b;font-size:13.5px}.th-ev span{grid-area:s;color:var(--muted,#93a0b8);font-size:12px}
 .th-ev small{grid-area:t;align-self:center;color:var(--muted,#93a0b8);direction:ltr}
-.th-home.th-compact .th-find,.th-home.th-compact .th-label,.th-home.th-compact .th-list{display:none}
+.th-home.th-compact .th-label,.th-home.th-compact .th-list{display:none}
 @media (max-width:640px){.th-app{padding:0 8px 24px}.th-k{min-width:0;width:100%}.th-home{max-height:46vh}}
 `;
 })(typeof window !== "undefined" ? window : globalThis);
