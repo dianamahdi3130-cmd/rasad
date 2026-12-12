@@ -45,6 +45,9 @@ jobs:
       - name: Look back
         env:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          # the Hormuz radar (Sentinel-1 from the Copernicus Data Space): `radar` steps
+          CDSE_CLIENT_ID: ${{ secrets.CDSE_CLIENT_ID }}
+          CDSE_CLIENT_SECRET: ${{ secrets.CDSE_CLIENT_SECRET }}
           IN_LAT: ${{ github.event.inputs.lat }}
           IN_LON: ${{ github.event.inputs.lon }}
           IN_START: ${{ github.event.inputs.start }}
