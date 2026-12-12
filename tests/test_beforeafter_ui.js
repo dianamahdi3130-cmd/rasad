@@ -170,6 +170,25 @@ test("the reference film: the high-detail picture whole, then each chosen date o
   assert.ok(t.gx0 >= t.tx0 * 256 && t.gx1 <= (t.tx1 + 1) * 256 && t.gy0 >= t.ty0 * 256 && t.gy1 <= (t.ty1 + 1) * 256, "the tiles cover the box");
   assert.ok(Math.abs((t.gx1 - t.gx0) - (t.gy1 - t.gy0)) < 1, "a square box stays square");
   assert.equal(H.refTiles(I.makeGrid(24.9573, 46.7051, 0.25)).z, 19, "a small box gets the finest picture");
+  // a film recorded 1920 pixels across (the square, the wide one): one zoom closer when the usual tiles
+  // would be enlarged more than a third for it, under 16 tiles a side; the panel's 1080 keeps the usual ones
+  const g7 = I.makeGrid(24.9573, 46.7051, 0.7), t7 = H.refTiles(g7, 9, 19, [0, 0, 1, 1], 1920);
+  assert.equal(H.refTiles(g7).z, 17);
+  assert.equal(t7.z, 18, "1293 points for 1920: the closer zoom");
+  assert.ok(t7.tx1 - t7.tx0 < 16 && t7.ty1 - t7.ty0 < 16 && t7.gx1 - t7.gx0 >= 1920, "under 16 tiles a side, and enough");
+  assert.equal(H.refTiles(g7, 9, 19, [0, 0, 1, 1], 1080).z, 17, "the panel's picture: as before");
+  assert.equal(H.refTiles(I.makeGrid(24.9573, 46.7051, 1.0), 9, 19, [0, 0, 1, 1], 1920).z, 17, "1847 points for 1920: close enough, no more tiles");
+  assert.equal(H.refTiles(I.makeGrid(24.9573, 46.7051, 0.25), 9, 19, [0, 0, 1, 1], 1920).z, 19, "never past 19");
+  // every film is recorded with its long side 1920 pixels at least: Telegram offers its «1080» only from
+  // there, and sent the 1080 x 1080 square at 480 (the owner, 12 Dec 2026); a wide screen's film as it was
+  for (const [w, h] of [[390, 420], [360, 640], [800, 800], [390, 300], [1200, 700]]) {
+    const z = H.filmSizeOf(w, h);
+    assert.ok(Math.max(z.CW, z.CH) >= 1920 && z.CW % 2 === 0 && z.CH % 2 === 0, `${w} x ${h}: ${z.CW} x ${z.CH}`);
+    assert.ok(Math.abs(z.CW / z.CH - z.FW / z.FH) < 0.01, "the same shape");
+  }
+  assert.deepEqual(["FW", "FH", "px", "CW", "CH"].map(k => H.filmSizeOf(1200, 700)[k]), [1920, 1414, 1, 1920, 1414]);
+  assert.deepEqual(["FW", "CW", "CH"].map(k => H.filmSizeOf(390, 420)[k]), [1080, 1488, 1920], "a phone's: drawn as before, recorded larger");
+  assert.deepEqual([H.filmBitrate(1920, 1080), H.filmBitrate(1920, 1920), H.filmBitrate(640, 360)], [12e6, 20e6, 8e6], "the bitrate follows the pixels");
   // a view zoomed in on one building: only that part, from the map's closer picture
   const grid = I.makeGrid(24.9573, 46.7051, 1.0), win = H.viewWindow({zoom: 3, cx: 0.4, cy: 0.6});
   assert.ok(Math.abs(win[0] - (0.4 - 1 / 6)) < 1e-9 && Math.abs(win[3] - (0.6 + 1 / 6)) < 1e-9);
@@ -854,7 +873,8 @@ test("marks with a few words beside them, and the reference film: its form, its 
     const plan = H.filmPlan("ref", 3, o), calls = [];
     const pen = new Proxy({}, {get: (t, k) => k in t ? t[k]
       : k === "drawImage" ? (img, ...at) => calls.push({what: img === logo ? "logo" : img === pics[0] ? "pic0" : img === pics[1] ? "pic1" : img === pics[2] ? "pic2" : img === look.ref ? "ref" : "image", alpha: t.globalAlpha, at, when: t.when})
-      : k === "stroke" || k === "strokeRect" ? () => calls.push({what: "stroke", color: t.strokeStyle, width: t.lineWidth, when: t.when})
+      : k === "stroke" || k === "strokeRect" ? () => calls.push({what: "stroke", color: t.strokeStyle, width: t.lineWidth, blur: t.shadowBlur, when: t.when})
+      : k === "setTransform" ? (...m) => calls.push({what: "transform", m, when: t.when})
       : k === "fillRect" ? (...at) => calls.push({what: "fill", at, when: t.when})
       : k === "fillText" ? s => calls.push({what: "text", text: String(s), when: t.when})
       : k === "measureText" ? s => ({width: String(s).length * 9}) : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {},
@@ -897,6 +917,14 @@ test("marks with a few words beside them, and the reference film: its form, its 
   assert.ok(ssaid.every(t => t === Sq.look.credits.ref || t === Sq.look.credits.sat || t === "مبنى 4 · ظهرت بين 20/11 و25/11"),
     "everything switched off: no words but the credit and the owner's own: " + ssaid.join(" | "));
   assert.ok(!Sq.calls.some(c => c.what === "logo"), "and no logo when it is switched off");
+  // the square is drawn in 1080 points and recorded at 1920 x 1920 pixels; the others at 1920 x 1080 as they were
+  const scale = R => R.calls.filter(c => c.what === "transform").map(c => c.m.join(","));
+  assert.ok(scale(Sq).length && scale(Sq).every(m => m === [1920 / 1080, 0, 0, 1920 / 1080, 0, 0].join(",")), "the square's points at 1920 / 1080 pixels: " + scale(Sq)[0]);
+  assert.ok(scale(P).every(m => m === "1,0,0,1,0,0") && scale(Wd).every(m => m === "1,0,0,1,0,0"), "the panel and the wide one: a pixel a point");
+  assert.deepEqual(["square", "panel", "wide"].map(l => { const c = F.filmCanvas(F.filmFrame(l)); return [c.CW, c.CH]; }), [[1920, 1920], [1920, 1080], [1920, 1080]]);
+  assert.deepEqual(["square", "panel", "wide"].map(F.filmNeed), [1920, 1080, 1920], "the pixels the high-detail picture should hold");
+  const glow = R => Math.max(...R.calls.filter(red).map(c => c.blur || 0));
+  assert.ok(Math.abs(glow(Sq) / glow(P) - 1920 / 1080) < 1e-9, "the marks' glow keeps its look at the larger size (a canvas draws shadows in pixels)");
   // the corners: four short strokes instead of the outline
   const C = film("panel", {mark: "corners"});
   assert.ok(C.of("hold:2:after").filter(red).length >= 8, "four corners (glow and line)");
