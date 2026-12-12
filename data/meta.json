@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T00:11:00Z",
- "scan_started": "2026-12-12T00:10:01Z",
- "scan_finished": "2026-12-12T00:11:00Z",
- "scan_duration_s": 59.5,
+ "generated": "2026-12-12T00:21:58Z",
+ "scan_started": "2026-12-12T00:21:44Z",
+ "scan_finished": "2026-12-12T00:21:58Z",
+ "scan_duration_s": 13.9,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 5,
+ "detections_this_run": 3,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,29 +294,29 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
-   "ok": true,
-   "latest": "2026-12-12T00:00:00Z",
-   "checked": 0,
-   "missing": 0,
-   "pending": 16,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-11T23:50:00Z",
-   "checked": 20,
-   "missing": 20,
-   "pending": 28,
+   "latest": "2026-12-12T00:00:00Z",
+   "checked": 14,
+   "missing": 14,
+   "pending": 16,
    "pending_recent": 16,
    "scan_complete": false,
-   "clock_cached": true,
+   "clock_cached": false,
    "budget_exhausted": true
+  },
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
+   "ok": true,
+   "latest": "2026-12-12T00:15:00Z",
+   "checked": 6,
+   "missing": 0,
+   "pending": 0,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": true,
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -344,7 +344,7 @@
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-11T23:48:05Z",
+   "latest": "2026-12-11T23:52:21Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 5,
-   "pending": 281,
+   "detections": 3,
+   "pending": 270,
    "targets": 4,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-11T01:00:00Z",
+   "latest": "2026-12-11T02:20:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-11T23:40:00Z",
+   "last": "2026-12-11T23:50:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
