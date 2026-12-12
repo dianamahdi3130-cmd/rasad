@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T01:52:55Z",
- "scan_started": "2026-12-12T01:52:17Z",
- "scan_finished": "2026-12-12T01:52:55Z",
- "scan_duration_s": 38.3,
+ "generated": "2026-12-12T02:03:08Z",
+ "scan_started": "2026-12-12T02:02:47Z",
+ "scan_finished": "2026-12-12T02:03:08Z",
+ "scan_duration_s": 21.2,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 15,
+ "detections_this_run": 14,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-12T01:30:00Z",
-   "checked": 6,
+   "latest": "2026-12-12T02:00:00Z",
+   "checked": 16,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T01:45:00Z",
-   "checked": 6,
+   "latest": "2026-12-12T01:40:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 10,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,7 +339,7 @@
    "latest": null
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -360,16 +360,16 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 2,
+   "missing": 1,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 0,
-   "pending": 215,
+   "detections": 2,
+   "pending": 207,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": null,
+   "latest": "2026-12-12T01:40:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T01:30:00Z",
+   "last": "2026-12-12T01:40:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
