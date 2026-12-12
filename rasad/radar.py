@@ -594,6 +594,7 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
 # and writes what the app shows to .rasad-radar/ (a picture and the ships of each pass, and an index).
 # The check copies those files into the site (publish_files): workers never write the site themselves.
 STAGE = Path(".rasad-radar")
+RENDER = 2                # how the app's files are made: 1 grey, 2 colour with close-ups; a pass made older is made again once
 KEEP_PASSES = 10          # in the app
 LOOK_BACK_H = 48          # passes this recent are fetched when first seen
 
@@ -633,6 +634,8 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
         if not q:
             return True
         if len(p["slices"]) > q.get("slices", 0):
+            return True
+        if q.get("image") and int(q.get("render", 1)) < RENDER:
             return True
         return bool(q.get("failed")) and q["failed"] < 3 and not q.get("image")
     todo = [p for p in passes if due(p)]
@@ -679,6 +682,7 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
     entry = pass_summary(p, facts, ships, files)
     entry["spots"] = [[s["lat"], s["lon"]] for s in ships]
     entry["done_at"] = iso(now)
+    entry["render"] = RENDER
     keep = [q for q in mem.get("passes", []) if q["id"] != p["id"]] + [entry]
     keep.sort(key=lambda q: q["time"])
     mem["passes"] = keep[-KEEP_PASSES:]
@@ -690,7 +694,7 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
 
 
 def write_index(stage, mem):
-    rows = [{k: v for k, v in q.items() if k not in ("spots", "done_at", "failed")}
+    rows = [{k: v for k, v in q.items() if k not in ("spots", "done_at", "failed", "render")}
             for q in reversed(mem.get("passes", [])) if q.get("image")]
     save_json(Path(stage) / "index.json", {"generated": iso(dt.datetime.now(UTC)), "bbox": DEFAULTS["bbox"],
                                            "note": "الرادار يرى السفن ولا يرى النار أو الدخان أو اسم السفينة",

@@ -207,3 +207,63 @@ def test_a_pass_the_server_will_not_draw_is_tried_three_times_only(monkeypatch, 
             R.step(tmp_path, tmp_path / "stage", now, srv, cfg)
     assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is False and srv.pictures == 3
     assert not (tmp_path / "stage" / "index.json").exists(), "nothing for the app from a pass never drawn"
+
+
+def test_the_colours_water_navy_ships_bright_and_no_data_black():
+    enc = lambda v, lo, hi: int(round(1 + (v - lo) * 254 / (hi - lo)))
+    px = lambda vv, vh: [enc(vv, -30, 10), enc(vh, -35, 5), enc(min(20, max(0, vv - vh)), 0, 20)]
+    img = np.array([[px(-21, -29), px(8, -2), [0, 0, 0], px(-6, -14)]], dtype=np.uint8)
+    rgb = R.colorize(img).astype(int)
+    water, ship, empty, land = rgb[0]
+    assert water[2] > water[0] and water[2] > water[1] and water.sum() < 200, f"water is a deep navy: {water}"
+    assert ship.min() > 200, f"a ship is near white: {ship}"
+    assert empty.tolist() == [0, 0, 0]
+    assert land.sum() > water.sum() * 2, "land is far brighter than the water"
+    one = R.colorize(np.array([[enc(-21, -30, 10), enc(8, -30, 10), 0]], dtype=np.uint8)).astype(int)
+    assert one[0][0][2] > one[0][0][0] and one[0][1].min() > 200 and one[0][2].tolist() == [0, 0, 0], "VV alone too"
+
+
+def test_close_ups_go_to_new_ships_first_and_stop_at_the_number_asked():
+    ships = [{"lat": 26.30, "lon": 56.40, "len_m": 300, "peak_db": 9, "seen_before": 3},
+             {"lat": 26.31, "lon": 56.41, "len_m": 120, "peak_db": 5, "seen_before": 0},
+             {"lat": 26.32, "lon": 56.42, "len_m": 250, "peak_db": 8, "seen_before": 0}]
+    srv = Server(["2026-12-12T14:16:02Z"])
+    t0 = dt.datetime(2026, 12, 12, 14, 14, tzinfo=dt.timezone.utc)
+    ups = R.close_ups(srv, R.Token(srv, ("id", "secret")), ships, t0, t0 + dt.timedelta(minutes=4), both=False, most=2)
+    assert sorted(ups) == [1, 2], "the two not seen before, the longest first"
+    img, bounds = ups[2]
+    assert img.shape == (160, 160), "1.6 km at 10 m"
+    (la0, lo0), (la1, lo1) = bounds
+    assert la0 < 26.32 < la1 and lo0 < 56.42 < lo1 and abs((la1 - la0) * 111.32 - 1.6) < 0.05
+
+
+def test_the_worker_writes_close_ups_and_the_check_copies_them(monkeypatch, tmp_path):
+    import json
+    monkeypatch.setenv("CDSE_CLIENT_ID", "id")
+    monkeypatch.setenv("CDSE_CLIENT_SECRET", "secret")
+    now = dt.datetime(2026, 12, 12, 18, 0, tzinfo=dt.timezone.utc)
+    cfg = {"bbox": [56.0, 26.2, 56.32, 26.44], "metres": 40, "block_px": 5, "close_ups": 2}
+    state, stage, site = tmp_path / "state", tmp_path / "stage", tmp_path / "site"
+    state.mkdir()
+    assert R.step(state, stage, now, Server(["2026-12-12T14:16:02Z"]), cfg) is True
+    index = json.loads((stage / "index.json").read_text())
+    files = index["passes"][0]["files"]
+    assert files[:2] == ["20261212T1416.jpg", "20261212T1416.json"] and len(files) == 4, files
+    data = json.loads((stage / "20261212T1416.json").read_text())
+    with_chip = [s for s in data["ships"] if s.get("chip")]
+    assert len(with_chip) == 2 and all(len(s["chip_bounds"]) == 2 for s in with_chip)
+    R.publish_files(site, stage)
+    assert sorted(f.name for f in (site / "radar").iterdir()) == sorted(files + ["index.json"])
+
+
+def test_a_pass_made_the_older_way_is_made_again_once(monkeypatch, tmp_path):
+    monkeypatch.setenv("CDSE_CLIENT_ID", "id")
+    monkeypatch.setenv("CDSE_CLIENT_SECRET", "secret")
+    now = dt.datetime(2026, 12, 12, 18, 0, tzinfo=dt.timezone.utc)
+    cfg = {"bbox": [56.0, 26.2, 56.32, 26.44], "metres": 40, "block_px": 5, "close_ups": 1}
+    R.save_memory(tmp_path, {"passes": [{"id": "20261212T1416", "time": "2026-12-12T14:16:02Z", "slices": 1,
+                                         "image": "20261212T1416.jpg", "spots": []}]})
+    srv = Server(["2026-12-12T14:16:02Z"])
+    assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is True, "grey pictures of 12 Dec are made again in colour"
+    assert R.load_memory(tmp_path)["passes"][0]["render"] == R.RENDER
+    assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is False, "once"
