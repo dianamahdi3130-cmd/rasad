@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-12T05:43:25Z",
- "scan_started": "2026-12-12T05:43:10Z",
- "scan_finished": "2026-12-12T05:43:25Z",
- "scan_duration_s": 15.8,
+ "generated": "2026-12-12T05:53:27Z",
+ "scan_started": "2026-12-12T05:53:13Z",
+ "scan_finished": "2026-12-12T05:53:27Z",
+ "scan_duration_s": 14.7,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
@@ -297,8 +297,8 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T05:20:00Z",
-   "checked": 10,
+   "latest": "2026-12-12T05:30:00Z",
+   "checked": 6,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -309,14 +309,14 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-12T05:30:00Z",
-   "checked": 10,
+   "latest": "2026-12-12T05:45:00Z",
+   "checked": 6,
    "missing": 0,
-   "pending": 4,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -331,20 +331,20 @@
    "waiting": 2,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-12T05:20:00Z",
-   "last_attempt": "2026-12-12T05:40:00Z",
+   "last_checked": "2026-12-12T05:30:00Z",
+   "last_attempt": "2026-12-12T05:50:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-12T05:20:00Z"
+   "latest": "2026-12-12T05:30:00Z"
   },
   "noaa": {
-   "read": 0,
+   "read": 2,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-12T04:51:05Z",
+   "latest": "2026-12-12T05:06:43Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -360,7 +360,7 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 2,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T05:20:00Z",
+   "last": "2026-12-12T05:30:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
