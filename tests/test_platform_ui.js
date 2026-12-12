@@ -17,7 +17,8 @@ const NOW = Date.parse("2026-11-15T13:45:00Z");
 const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "passes", "shown", "render", "normAr", "kmBetween", "categoryOf", "confOf", "markerStyle",
   "sourceTags", "timelineView", "tlRange", "dashStats", "archiveFilter", "archiveMonths", "csvOf", "nearPlace", "watchNews", "sourceState", "statusInfo", "looksLikeKey", "gateText",
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
-  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase"];
+  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase",
+  "setSkin", "setTheme", "isLight", "toolsHTML", "renderSuggest", "findPlaces", "goPlace", "openPlace", "gotoPoint", "flashPoint", "secOf"];
 
 function page(extra = {}) {
   const elements = new Map(), body = new Set(), storage = new Map(Object.entries(extra.storage || {}));
@@ -548,6 +549,99 @@ test("«صور الأقمار» opens on the high-detail satellite map, and the 
   assert.equal(app.baseName(), "night", "nor is a NASA picture chosen before replaced");
 });
 
+test("two designs, the user's to switch: «غرفة العمليات» and «الفخامة الذهبية», kept with the colours", () => {
+  const {app, context, storage} = page({globals: {matchMedia: q => ({matches: /light/.test(q), addEventListener() {}})}});
+  const root = context.document.documentElement, meta = context.document.querySelector('meta[name="theme-color"]');
+  // stamped before the first paint by the head's own script: ops and dark when nothing is kept
+  assert.match(html, /d\.dataset\.skin = u\.skin === "gold" \? "gold" : "ops";/);
+  assert.match(html, /d\.dataset\.theme = u\.theme === "light" \|\| u\.theme === "auto" \? u\.theme : "dark";/);
+  const menu = app.toolsHTML();
+  assert.match(menu, /data-skin-set="ops" aria-checked="true"/);
+  assert.match(menu, /غرفة العمليات/); assert.match(menu, /الفخامة الذهبية/);
+  assert.match(menu, /data-theme-set="dark" aria-pressed="true"/, "dark unless asked otherwise");
+  app.setSkin("gold");
+  assert.equal(root.dataset.skin, "gold");
+  assert.equal(JSON.parse(storage.get("firms-ui")).skin, "gold", "kept for the next visit");
+  assert.equal(meta.content, "#030303", "the phone's own bar takes the page's colour");
+  assert.match(app.toolsHTML(), /data-skin-set="gold" aria-checked="true"/);
+  app.setTheme("light");
+  assert.equal(root.dataset.theme, "light"); assert.equal(app.isLight(), true); assert.equal(meta.content, "#fbf8f2");
+  app.setTheme("auto");
+  assert.equal(root.dataset.theme, "auto"); assert.equal(app.isLight(), true, "the device's own choice (light here)");
+  app.setSkin("anything else"); app.setTheme("dark");
+  assert.equal(root.dataset.skin, "ops"); assert.equal(app.isLight(), false); assert.equal(meta.content, "#05080d");
+  // each design sets every colour, dark and light, and the verdicts keep their meaning
+  for (const skin of ["ops", "gold"]) {
+    assert.match(html, new RegExp(`:root\\[data-skin="${skin}"\\]\\{[^}]*--sure:[^}]*--likely:[^}]*--check:`));
+    assert.match(html, new RegExp(`:root\\[data-skin="${skin}"\\]\\[data-theme="light"\\]\\{[^}]*--sure:`));
+    assert.match(html, new RegExp(`:root\\[data-skin="${skin}"\\]\\[data-theme="auto"\\]\\{[^}]*--sure:`));
+  }
+});
+
+test("each section on its own: the sections in a bar at the bottom of a phone, the search at the top", () => {
+  const phone = html.slice(html.indexOf("/* ---------- phones: each section on its own"), html.indexOf("«غرفة العمليات»\n"));
+  assert.match(phone, /#secNav\{position:fixed;[^}]*bottom:0/, "the bar of sections at the bottom");
+  assert.match(phone, /\.finder\{display:flex!important;position:absolute;[^}]*top:calc\(100% \+ 4px\)/, "the search always shown, under the bar at the top");
+  assert.match(phone, /#panel\{bottom:var\(--navb\)\}/, "the sheet sits above the bar of sections");
+  assert.match(phone, /#topbar\{backdrop-filter:none/, "nothing in the top bar keeps the bottom bar from the window's own bottom");
+  for (const sec of ["fires", "imagery", "thermal"]) assert.match(html, new RegExp(`<b data-for="${sec}">`), "each section's own title: " + sec);
+  // the heat section's workspace is in the panel, as the satellite pictures' is
+  const th = fs.readFileSync(path.join(__dirname, "../web/thermal.js"), "utf8");
+  assert.match(th, /home\.className = "th-home dview";/);
+  assert.match(th, /panel\.insertBefore\(home, panel\.firstChild\)/);
+  assert.doesNotMatch(th, /id="thFind"/, "its own coordinates field gave way to the search at the top");
+});
+
+test("the search at the top answers in the section it is in, and going to a place leaves no pin", async () => {
+  const calls = [], asked = [];
+  const found = [{lat: "26.6436", lon: "50.1594", display_name: "رأس تنورة, المنطقة الشرقية, السعودية, 32000"}];
+  const BA = {available: true, open: p => calls.push(["BA.open", +p.lat, +p.lon]), show: (lat, lon) => calls.push(["BA.show", lat, lon]), go: h => calls.push(["BA.go", h]), leave() {}, route: () => false};
+  const TH = {available: true, ready: true, open: p => calls.push(["TH.open", +p.lat, +p.lon]), show: (lat, lon) => calls.push(["TH.show", lat, lon]), go: h => calls.push(["TH.go", h]), leave() {}, route: () => false};
+  const {app, context} = page({items: [incident("ras", {headline: "حريق في رأس تنورة", where: "رأس تنورة"})], globals: {BA, TH, AbortController,
+    fetch: async url => { asked.push(url); return {ok: true, json: async () => found}; }}});
+  const q = context.document.querySelector("#finderQ"), box = context.document.querySelector("#suggest");
+  // «الحرائق»: coordinates go there on the map; a name lists the events, then the places found
+  app.setSection("fires");
+  q.value = "26.5, 50.1"; app.renderSuggest();
+  assert.match(box.innerHTML, /data-sg="here"[^>]*>.*اذهب إلى هذه الإحداثيات/s);
+  assert.doesNotMatch(box.innerHTML, /data-sg="open"/, "the fires have no pictures of their own to open");
+  q.value = "رأس تنورة"; app.renderSuggest();
+  assert.match(box.innerHTML, /data-sg="0"[^>]*>.*حريق في رأس تنورة/s);
+  assert.match(box.innerHTML, /data-sg="find"/);
+  assert.equal(asked.length, 0, "OpenStreetMap is asked only when the search is sent");
+  await app.findPlaces("رأس تنورة");
+  assert.equal(asked.length, 1); assert.match(asked[0], /nominatim\.openstreetmap\.org\/search\?.*q=/);
+  assert.match(box.innerHTML, /أماكن بهذا الاسم/);
+  assert.match(box.innerHTML, /data-sg="p0"[^>]*>.*رأس تنورة، المنطقة الشرقية، السعودية/s, "a long address is cut to its first three parts");
+  assert.doesNotMatch(box.innerHTML, /data-sgmap/);
+  // «صور الأقمار»: coordinates open the place's pictures or take the map there; each place found offers both
+  app.setSection("imagery");
+  assert.equal(q.placeholder, "ابحث عن مدينة أو إحداثية");
+  q.value = "16.6477, 42.9142"; app.renderSuggest();
+  assert.match(box.innerHTML, /data-sg="open"[^>]*>.*اعرض صور الأقمار لهذا الموقع/s);
+  assert.match(box.innerHTML, /data-sg="here"/);
+  app.openPlace({lat: 16.6477, lon: 42.9142}); app.goPlace({lat: 16.6477, lon: 42.9142});
+  assert.deepEqual(plain(calls.splice(0)), [["BA.open", 16.6477, 42.9142], ["BA.show", 16.6477, 42.9142]]);
+  q.value = "رأس تنورة"; await app.findPlaces("رأس تنورة");
+  assert.match(box.innerHTML, /data-sg="p0"[^>]*>.*صور الأقمار/s);
+  assert.match(box.innerHTML, /data-sgmap="0">على الخريطة/);
+  // «الصور الحرارية»: the same with its own pictures
+  app.setSection("thermal");
+  q.value = "26.5, 56.5"; app.renderSuggest();
+  assert.match(box.innerHTML, /اعرض الصور الحرارية لهذا الموقع/);
+  app.openPlace({lat: 26.5, lon: 56.5}); app.goPlace({lat: 26.5, lon: 56.5});
+  assert.deepEqual(plain(calls.splice(0)), [["TH.open", 26.5, 56.5], ["TH.show", 26.5, 56.5]]);
+  // an answer that comes after the section changed is dropped
+  app.setSection("fires"); q.value = "x y";
+  const late = app.findPlaces("x y"); app.setSection("imagery"); await late;
+  assert.doesNotMatch(box.innerHTML, /أماكن بهذا الاسم/);
+  // no pin, no arrow, no card on the map: one ring that is taken away again
+  assert.doesNotMatch(app.gotoPoint.toString(), /mapMenu|bindPopup|openPopup/);
+  assert.match(app.flashPoint.toString(), /goring/); assert.match(app.flashPoint.toString(), /removeLayer/);
+  const ba = fs.readFileSync(path.join(__dirname, "../web/beforeafter.js"), "utf8");
+  assert.doesNotMatch(ba, /BA\.pin|L\.marker\(\[lat, lon\]\)|bindPopup/, "the satellite section puts no pin on the map");
+});
+
 test("the page keeps what the before/after screen and the phone need", () => {
   for (const id of ["baSheet", "pickBar", "pickCancel", "baBtn", "finder", "finderQ", "shot", "toast", "map", "sheet", "detail", "list", "summary", "status", "learning", "gate", "adminSheet", "report"])
     assert.ok(html.includes(`id="${id}"`), id);
@@ -557,7 +651,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v37"/); assert.match(html, /const APP_V = 37;/);
+  assert.match(sw, /const CACHE = "firms-v38"/); assert.match(html, /const APP_V = 38;/);
   // the picture and video window scrolls when its form is taller than a phone (12 Dec 2026)
   assert.match(html, /\.shot\{[^}]*overflow-y:auto/); assert.match(html, /\.shot>:last-child\{margin-bottom:auto\}/);
   // the three sizes of the phone's sheet are states of the page, not page reloads

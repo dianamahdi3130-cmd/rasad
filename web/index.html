@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#070b12">
+<meta name="theme-color" content="#05080d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -21,11 +21,15 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@600;700;800&family=Chakra+Petch:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@600;700;800&family=Chakra+Petch:wght@500;700&family=Reem+Kufi:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script>
-// the chosen look (dark / light) is stamped before the first paint; "auto" follows the device
-try { const t = (JSON.parse(localStorage.getItem("firms-ui")) || {}).theme; if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}
+// the chosen design («غرفة العمليات» ops / «الفخامة الذهبية» gold) and colours (dark / light / auto) are
+// stamped before the first paint; dark is the default since the redesign of 12 Dec 2026, "auto" follows the device
+(function () { const d = document.documentElement; let u = {};
+  try { u = JSON.parse(localStorage.getItem("firms-ui")) || {}; } catch (e) {}
+  d.dataset.skin = u.skin === "gold" ? "gold" : "ops";
+  d.dataset.theme = u.theme === "light" || u.theme === "auto" ? u.theme : "dark"; })();
 </script>
 <style>
 /* ALFAQAAR FIRMS · رصد: a map-first operations screen.
@@ -46,11 +50,13 @@ try { const t = (JSON.parse(localStorage.getItem("firms-ui")) || {}).theme; if (
   --glass:rgba(9,14,23,.86); --veil:rgba(3,6,10,.6);
   --shadow:0 14px 36px rgba(0,0,0,.5); --shadow-s:0 2px 10px rgba(0,0,0,.35);
   --r-s:8px; --r:12px; --r-l:16px;
-  --top-h:52px; --top:calc(var(--top-h) + env(safe-area-inset-top,0px)); --strip:0px;
+  --top-h:52px; --head:calc(var(--top-h) + env(safe-area-inset-top,0px)); --search-h:0px; --top:calc(var(--head) + var(--search-h)); --strip:0px;
+  --navb:0px; --heat:#ff7a1a; --glow:none;
   --panel-w:clamp(340px,34vw,420px); --pw:var(--panel-w);
   --font-ui:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
   --font-display:"Noto Kufi Arabic","IBM Plex Sans Arabic",system-ui,sans-serif;
   --font-lat:"Chakra Petch",ui-monospace,"SF Mono",Menlo,sans-serif;
+  --font-num:var(--font-ui);
   color-scheme:dark;
 }
 @media (prefers-color-scheme: light){
@@ -247,12 +253,9 @@ body.has-sel .fire:not(.picked){opacity:.72}
 .ctx .btn{justify-content:flex-start}
 .ctx .field{font-size:14px;padding:6px 10px}
 .ctx .row{display:flex;gap:6px}
-.ba-pin{display:flex;flex-direction:column;gap:6px;direction:rtl;min-width:170px;font:13.5px var(--font-ui)}
-.ba-pin small{color:var(--muted)}
-.ba-pin .btn{justify-content:center}
 
 /* ---------- the top bar ---------- */
-#topbar{position:absolute;z-index:40;top:0;left:0;right:0;height:var(--top);display:flex;align-items:center;gap:10px;
+#topbar{position:absolute;z-index:40;top:0;left:0;right:0;height:var(--head);display:flex;align-items:center;gap:10px;
   padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));
   background:var(--glass);border-bottom:1px solid var(--line);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
 .brand{display:flex;align-items:center;gap:9px;flex:none;border:0;background:none;padding:0;color:var(--fg);text-decoration:none}
@@ -283,6 +286,7 @@ body.has-sel .fire:not(.picked){opacity:.72}
 .finder input{flex:1;min-width:0;font-size:14px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 12px;padding-inline-end:38px}
 .finder input:focus{outline:none;border-color:var(--data);box-shadow:0 0 0 3px color-mix(in srgb,var(--data) 20%,transparent)}
 .finder input::placeholder{color:var(--dim)}
+#finderQ{unicode-bidi:plaintext}
 .finder>button{position:absolute;inset-block:3px;inset-inline-end:3px;width:32px;border:0;border-radius:8px;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
 .finder>button:hover{color:var(--fg);background:var(--surface-2)}
 .suggest{position:absolute;z-index:50;top:calc(100% + 6px);inset-inline:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:6px;max-height:60vh;overflow-y:auto}
@@ -840,6 +844,382 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
   .ba-pick{max-width:640px;margin:0 auto}
 }
 
+/* ======================================================================================
+   The two designs (the owner's choice of 12 Dec 2026: «الاثنين معا ويمكن للمستخدم التبديل»):
+   «غرفة العمليات» (data-skin="ops"): deep navy, sky-blue lines, a fine grid and a frame over the map
+   «الفخامة الذهبية» (data-skin="gold"): black and champagne gold, hairlines, serif numbers
+   Each has a dark set (the default) and a light one. The verdict colours keep their meaning in both:
+   red confirmed, orange likely, yellow to be confirmed. The warm --heat marks heat in both.
+   ====================================================================================== */
+:root[data-skin="ops"]{
+  --bg:#05080d; --panel:#070c14; --surface:#0b1320; --surface-2:#111c2c; --surface-3:#19263b;
+  --line:#172539; --line-2:#26405f; --fg:#e6f1ff; --muted:#8fa2bd; --dim:#687a94;
+  --accent:#35e0ff; --on-accent:#02131b; --data:#35e0ff; --heat:#ff8a2a;
+  --sure:#ff3d57; --likely:#ff9a1f; --check:#ffd23f; --ok:#2ee6a0;
+  --on-sure:#fff; --on-likely:#1d1202; --on-check:#1d1602;
+  --sev-0:#3a4960; --sev-1:#6b7e9b; --sev-2:#a8b9d2; --sev-3:#eef5ff;
+  --glass:rgba(6,11,19,.9); --veil:rgba(2,5,9,.62);
+  --shadow:0 18px 44px rgba(0,0,0,.6); --shadow-s:0 2px 12px rgba(0,0,0,.45);
+  --r-s:2px; --r:2px; --r-l:3px;
+  --font-display:"Noto Kufi Arabic","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --font-lat:"IBM Plex Mono","IBM Plex Sans Arabic",ui-monospace,"SF Mono",Menlo,monospace;
+  --font-num:"IBM Plex Mono","IBM Plex Sans Arabic",ui-monospace,"SF Mono",Menlo,monospace;
+  --glow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent);
+  --cut:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+  color-scheme:dark;
+}
+:root[data-skin="ops"][data-theme="light"]{
+  --bg:#e8edf4; --panel:#f7f9fc; --surface:#ffffff; --surface-2:#eef3f9; --surface-3:#e0e8f2;
+  --line:#d2dce8; --line-2:#b4c4d8; --fg:#0a1422; --muted:#4a5a71; --dim:#69798f;
+  --accent:#0784a3; --on-accent:#fff; --data:#0784a3; --heat:#e5600a;
+  --sure:#d92d40; --likely:#d97a00; --check:#b58a00; --ok:#0f9a62; --on-sure:#fff; --on-likely:#fff; --on-check:#fff;
+  --sev-0:#a9b4c5; --sev-1:#7d8aa1; --sev-2:#4f5c75; --sev-3:#1b2334;
+  --glass:rgba(250,252,255,.93); --veil:rgba(10,20,34,.35);
+  --shadow:0 14px 36px rgba(10,20,34,.16); --shadow-s:0 2px 10px rgba(10,20,34,.12);
+  --glow:0 0 10px color-mix(in srgb,var(--accent) 30%,transparent); color-scheme:light;
+}
+@media (prefers-color-scheme: light){ :root[data-skin="ops"][data-theme="auto"]{
+  --bg:#e8edf4; --panel:#f7f9fc; --surface:#ffffff; --surface-2:#eef3f9; --surface-3:#e0e8f2;
+  --line:#d2dce8; --line-2:#b4c4d8; --fg:#0a1422; --muted:#4a5a71; --dim:#69798f;
+  --accent:#0784a3; --on-accent:#fff; --data:#0784a3; --heat:#e5600a;
+  --sure:#d92d40; --likely:#d97a00; --check:#b58a00; --ok:#0f9a62; --on-sure:#fff; --on-likely:#fff; --on-check:#fff;
+  --sev-0:#a9b4c5; --sev-1:#7d8aa1; --sev-2:#4f5c75; --sev-3:#1b2334;
+  --glass:rgba(250,252,255,.93); --veil:rgba(10,20,34,.35);
+  --shadow:0 14px 36px rgba(10,20,34,.16); --shadow-s:0 2px 10px rgba(10,20,34,.12);
+  --glow:0 0 10px color-mix(in srgb,var(--accent) 30%,transparent); color-scheme:light;
+} }
+:root[data-skin="gold"]{
+  --bg:#030303; --panel:#090807; --surface:#100f0c; --surface-2:#171510; --surface-3:#211e17;
+  --line:#28231a; --line-2:#4b4130; --fg:#f4efe6; --muted:#a89f90; --dim:#7d7568;
+  --accent:#c9a86a; --on-accent:#140d03; --data:#e3cc97; --heat:#e8913a; --gold:#c9a86a; --gold-2:#e8d3a2;
+  --sure:#e5484d; --likely:#e8913a; --check:#e4c34a; --ok:#5fc28f;
+  --on-sure:#fff; --on-likely:#1d1202; --on-check:#1d1602;
+  --sev-0:#4a4337; --sev-1:#7d7464; --sev-2:#b9ae99; --sev-3:#f6f0e4;
+  --glass:rgba(8,7,5,.9); --veil:rgba(0,0,0,.66);
+  --shadow:0 20px 50px rgba(0,0,0,.72); --shadow-s:0 2px 12px rgba(0,0,0,.5);
+  --r-s:1px; --r:2px; --r-l:2px;
+  --font-display:"Reem Kufi","Noto Kufi Arabic",system-ui,sans-serif;
+  --font-lat:"IBM Plex Mono","IBM Plex Sans Arabic",ui-monospace,"SF Mono",Menlo,monospace;
+  --font-num:"Cormorant Garamond","IBM Plex Sans Arabic","Times New Roman",serif;
+  --glow:0 0 16px rgba(201,168,106,.3);
+  --goldtext:linear-gradient(180deg,#f3e2b8,#b8955a);
+  color-scheme:dark;
+}
+:root[data-skin="gold"][data-theme="light"]{
+  --bg:#f2ece1; --panel:#fbf8f2; --surface:#fffdf9; --surface-2:#f4eee3; --surface-3:#eae1d0;
+  --line:#e2d7c3; --line-2:#cbbb9d; --fg:#1d1912; --muted:#685e4d; --dim:#8a7e69;
+  --accent:#9a7432; --on-accent:#fff; --data:#7d5f2a; --heat:#c96f00; --gold:#9a7432; --gold-2:#7d5f2a;
+  --sure:#c9302c; --likely:#c96f00; --check:#a07c00; --ok:#1d8a55; --on-sure:#fff; --on-likely:#fff; --on-check:#fff;
+  --sev-0:#c9bfae; --sev-1:#9a8f7c; --sev-2:#5f5646; --sev-3:#1d1912;
+  --glass:rgba(253,250,244,.93); --veil:rgba(30,24,14,.35);
+  --shadow:0 14px 36px rgba(40,30,10,.16); --shadow-s:0 2px 10px rgba(40,30,10,.12);
+  --glow:none; --goldtext:linear-gradient(180deg,#a8823c,#6e5223); color-scheme:light;
+}
+@media (prefers-color-scheme: light){ :root[data-skin="gold"][data-theme="auto"]{
+  --bg:#f2ece1; --panel:#fbf8f2; --surface:#fffdf9; --surface-2:#f4eee3; --surface-3:#eae1d0;
+  --line:#e2d7c3; --line-2:#cbbb9d; --fg:#1d1912; --muted:#685e4d; --dim:#8a7e69;
+  --accent:#9a7432; --on-accent:#fff; --data:#7d5f2a; --heat:#c96f00; --gold:#9a7432; --gold-2:#7d5f2a;
+  --sure:#c9302c; --likely:#c96f00; --check:#a07c00; --ok:#1d8a55; --on-sure:#fff; --on-likely:#fff; --on-check:#fff;
+  --sev-0:#c9bfae; --sev-1:#9a8f7c; --sev-2:#5f5646; --sev-3:#1d1912;
+  --glass:rgba(253,250,244,.93); --veil:rgba(30,24,14,.35);
+  --shadow:0 14px 36px rgba(40,30,10,.16); --shadow-s:0 2px 10px rgba(40,30,10,.12);
+  --glow:none; --goldtext:linear-gradient(180deg,#a8823c,#6e5223); color-scheme:light;
+} }
+
+/* ---------- shared by both designs ---------- */
+:root[data-skin] .kind .ic,:root[data-skin] details.flares>summary .ic{color:var(--heat)}
+:root[data-skin] .flare{border-color:var(--heat);background:color-mix(in srgb,var(--heat) 22%,transparent)}
+:root[data-skin] .stripe.flare-stripe{background:repeating-linear-gradient(45deg,var(--heat) 0 4px,transparent 4px 8px)}
+:root[data-skin] details.flares{border-color:color-mix(in srgb,var(--heat) 45%,var(--line));background:color-mix(in srgb,var(--heat) 5%,transparent)}
+:root[data-skin] :is(.btn,.tbtn,.seg,.card,.verdict,.fact,.banner,.note,.chipt,.menu,.pop,.suggest,.subcard,.newsub,.secret,.req,.field,.sel,
+  .timebar,.mapnote,.dailybar .day,.dailybar .btn,.zoom,video,.snap,details.flares,.tlnote,.toast,.secnav,.secnav a,.opt,.suggest button,.chip){border-radius:var(--r)}
+:root[data-skin] .card h3{font:600 15px/1.5 var(--font-ui)}
+:root[data-skin] .counts b,:root[data-skin] .dial b{font-family:var(--font-num);font-variant-numeric:lining-nums tabular-nums}
+:root[data-skin] .sect{display:none}
+:root[data-skin] .ftag{display:none}
+:root[data-skin] .hud{display:none}
+:root[data-skin] .leaflet-control-scale-line,:root[data-skin] .coordbar{font-family:var(--font-lat);border-radius:var(--r)}
+/* going to a searched place leaves no pin and no arrow: a ring that fades out once (the owner, 11 Dec 2026) */
+.goring{position:relative;width:0;height:0;pointer-events:none}
+.goring::before,.goring::after{content:"";position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;border:2px solid var(--accent);
+  box-shadow:0 0 14px color-mix(in srgb,var(--accent) 60%,transparent);animation:goring 1.5s ease-out forwards}
+.goring::after{animation-delay:.25s}
+@keyframes goring{from{opacity:.95;transform:scale(.35)}to{opacity:0;transform:scale(1.5)}}
+@media (prefers-reduced-motion: reduce){ .goring::before,.goring::after{animation-duration:.01s} }
+/* a searched place: a row to open, and a small «على الخريطة» beside it */
+.suggest .sgrow{display:flex;align-items:center;gap:4px}
+.suggest .sgrow>button:first-child{flex:1;min-width:0}
+.suggest .sgrow>.sgmap{flex:none;width:auto;padding:5px 9px;border:1px solid var(--line);font-size:12px;color:var(--muted);white-space:nowrap}
+.suggest .sgrow>.sgmap:hover{color:var(--fg);border-color:var(--line-2)}
+.suggest .sghead{padding:6px 8px 2px;font-size:11.5px;color:var(--dim)}
+.suggest .sgwait{padding:8px;font-size:13px;color:var(--muted)}
+
+/* ---------- phones: each section on its own, the search at the top, the sections in a bar at the bottom ---------- */
+@media (max-width:759px){
+  :root{--top-h:56px;--search-h:58px;--nav-h:60px}
+  body{--navb:calc(var(--nav-h) + env(safe-area-inset-bottom,0px));--full-h:calc(100vh - var(--top) - var(--navb) - 6px);--vis:min(40vh,380px)}
+  body.sheet-peek{--vis:96px}
+  #topbar{backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;gap:8px;background:linear-gradient(to bottom,var(--bg) 0,color-mix(in srgb,var(--bg) 92%,transparent) 100%)}
+  #topbar::after{content:"";position:absolute;z-index:-1;left:0;right:0;top:100%;height:calc(var(--search-h) + 14px);pointer-events:none;
+    background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 92%,transparent) 0,color-mix(in srgb,var(--bg) 70%,transparent) 62%,transparent 100%)}
+  .brand .pn,.brand .wm,#topbar .pill,#searchBtn{display:none!important}
+  .sect{display:flex!important;flex-direction:column;justify-content:center;min-width:0;flex:1;line-height:1.15}
+  .sect b{display:none;font:700 19px/1.2 var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sect small{display:flex;align-items:center;gap:7px;margin-top:3px;direction:ltr;justify-content:flex-end;font:500 10px/1.2 var(--font-lat);letter-spacing:1.6px;color:var(--muted);white-space:nowrap}
+  .sect small span{display:none}
+  .sect .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 8px currentColor;color:var(--ok)}
+  .sect .dot.warn{background:var(--likely);color:var(--likely)} .sect .dot.bad{background:var(--sure);color:var(--sure)}
+  body[data-sec="fires"] .sect [data-for="fires"],body[data-sec="imagery"] .sect [data-for="imagery"],body[data-sec="thermal"] .sect [data-for="thermal"],
+  body:not([data-sec]) .sect [data-for="fires"]{display:block}
+  .finder{display:flex!important;position:absolute;z-index:45;top:calc(100% + 4px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+    max-width:none;margin:0;height:46px}
+  .finder[hidden]{display:none!important}
+  .finder input{height:46px;font-size:16px;padding-block:0;padding-inline:42px 88px;box-shadow:var(--shadow)}
+  .finder>button{inset-inline-start:4px;inset-inline-end:auto;inset-block:4px;width:36px;color:var(--accent)}
+  .ftag{display:block!important;position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;
+    font:600 10px/1 var(--font-lat);letter-spacing:1.4px;color:var(--accent);padding:6px 8px;border:1px solid var(--line-2);direction:ltr}
+  .suggest{top:calc(100% + 6px);max-height:min(58vh,calc(100vh - var(--top) - var(--navb) - 20px))}
+  /* the sections: a bar at the bottom, like an app's own tabs */
+  #secNav{position:fixed;z-index:46;left:0;right:0;bottom:0;height:var(--navb);display:flex;gap:0;padding:0 6px env(safe-area-inset-bottom,0px);
+    border:0;border-top:1px solid var(--line);border-radius:0;background:var(--panel)}
+  #secNav a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 0 0;border-radius:0;
+    background:none!important;color:var(--dim);font:600 11.5px/1.2 var(--font-ui);position:relative}
+  #secNav a .ic{width:22px;height:22px;color:inherit}
+  #secNav a[aria-current="page"]{color:var(--fg)}
+  #secNav a[aria-current="page"] .ic{color:var(--accent)}
+  #secNav a[aria-current="page"]::before{content:"";position:absolute;top:-1px;inset-inline:22%;height:2px;background:var(--accent)}
+  /* the bottom sheet sits above the bar */
+  #panel{bottom:var(--navb)}
+  body.sheet-peek .peek{height:41px;padding:0 14px}
+  body.sheet-peek .dtop{height:80px}
+  .scroller{padding-bottom:calc(var(--hide) + 24px)}
+  .dbody{padding-bottom:calc(var(--hide) + 28px)}
+  .timebar{bottom:calc(var(--vis) + var(--navb) + 10px)}
+  .toast{bottom:calc(var(--vis) + var(--navb) + 14px)}
+  .mapctl,.maptop,.pop{top:calc(var(--top) + var(--strip) + 14px)}
+  .leaflet-bottom.leaflet-left{top:auto;bottom:calc(var(--vis) + var(--navb));transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
+  .leaflet-control-attribution{border-radius:0 6px 0 0}
+  .menu{top:calc(var(--head) + 6px)}
+  .strip{top:var(--top)}
+  /* the sections' workspaces in the sheet: what is below its fold can still be scrolled to */
+  #panel>#baHome,#panel>.th-home{padding-bottom:calc(var(--hide) + 24px)}
+}
+@supports (height:100dvh){ @media (max-width:759px){ body{--full-h:calc(100dvh - var(--top) - var(--navb) - 6px);--vis:min(40dvh,380px)} body.sheet-peek{--vis:96px} } }
+/* the heat section's workspace in the panel beside the map (wide screens) */
+#panel>.th-home{position:static;width:auto;max-height:none;flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;background:var(--panel);
+  backdrop-filter:none;-webkit-backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain}
+
+/* ======================================================================================
+   «غرفة العمليات»
+   ====================================================================================== */
+:root[data-skin="ops"] #topbar{background:color-mix(in srgb,var(--panel) 94%,transparent);border-bottom-color:var(--line-2)}
+:root[data-skin="ops"] .brand svg{width:34px;height:34px;padding:5px;border:1px solid var(--line-2);background:var(--surface);clip-path:var(--cut)}
+:root[data-skin="ops"] .brand .wm{font:600 13px/1 var(--font-lat);letter-spacing:2.6px}
+:root[data-skin="ops"] .brand .wm i{color:var(--accent)}
+:root[data-skin="ops"] .brand .pn{font:800 18px/1 var(--font-display)}
+:root[data-skin="ops"] .secnav{background:transparent;border-color:var(--line-2);padding:2px;gap:2px}
+:root[data-skin="ops"] .secnav a{font:600 13px/1.6 var(--font-ui)}
+:root[data-skin="ops"] .secnav a[aria-current="page"]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
+:root[data-skin="ops"] .pill{border-radius:var(--r);font-family:var(--font-ui)}
+:root[data-skin="ops"] .finder input{background:color-mix(in srgb,var(--surface) 92%,transparent);border-color:var(--line-2);border-radius:0;clip-path:var(--cut)}
+:root[data-skin="ops"] .finder input:focus{border-color:var(--accent);box-shadow:none}
+:root[data-skin="ops"] .finder>button{color:var(--accent)}
+:root[data-skin="ops"] .ftag::before{content:"LAT, LON"}
+:root[data-skin="ops"] .tbtn{background:var(--surface);border-color:var(--line-2);border-radius:0;clip-path:var(--cut)}
+:root[data-skin="ops"] .tbtn[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--fg);border-color:var(--accent)}
+:root[data-skin="ops"] .mbtn{border-radius:0;clip-path:var(--cut);border-color:var(--line-2);background:var(--glass)}
+:root[data-skin="ops"] .mbtn[aria-pressed="true"],:root[data-skin="ops"] .mbtn[aria-expanded="true"]{background:color-mix(in srgb,var(--accent) 18%,var(--panel));color:var(--accent);border-color:var(--accent)}
+:root[data-skin="ops"] .zoom{border-radius:0;border-color:var(--line-2)}
+:root[data-skin="ops"] .zoom .mbtn{clip-path:none}
+:root[data-skin="ops"] .btn{background:var(--surface);border-color:var(--line-2)}
+:root[data-skin="ops"] .btn:hover{border-color:var(--accent)}
+:root[data-skin="ops"] .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:var(--glow)}
+:root[data-skin="ops"] .btn[aria-pressed="true"],:root[data-skin="ops"] .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--fg);border-color:var(--accent)}
+:root[data-skin="ops"] #panel{background:var(--panel);border-left-color:var(--line-2)}
+:root[data-skin="ops"] .tabs{border-bottom-color:var(--line-2)}
+:root[data-skin="ops"] .tabs button[aria-selected="true"]::after{background:var(--accent);box-shadow:0 0 10px var(--accent);border-radius:0}
+:root[data-skin="ops"] .tabs .n{background:var(--accent);color:var(--on-accent)}
+:root[data-skin="ops"] .card{background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:var(--line);padding:11px 12px}
+:root[data-skin="ops"] button.card:hover{border-color:var(--line-2);background:var(--surface-2)}
+:root[data-skin="ops"] .card[aria-current="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+:root[data-skin="ops"] .stripe{border-radius:0;width:3px}
+:root[data-skin="ops"] .stripe.v-sure{box-shadow:0 0 10px color-mix(in srgb,var(--sure) 75%,transparent)}
+:root[data-skin="ops"] .stripe.v-likely{box-shadow:0 0 10px color-mix(in srgb,var(--likely) 70%,transparent)}
+:root[data-skin="ops"] .stripe.v-check{box-shadow:0 0 10px color-mix(in srgb,var(--check) 55%,transparent)}
+:root[data-skin="ops"] .card .strength{font:600 15px/1.3 var(--font-num)}
+:root[data-skin="ops"] .counts b{font:600 22px/1 var(--font-num)}
+:root[data-skin="ops"] .chipt{background:var(--surface);border-color:var(--line-2)}
+:root[data-skin="ops"] .chipt[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+:root[data-skin="ops"] .chipt[aria-pressed="true"]::before{background:var(--accent);border-color:var(--accent);box-shadow:0 0 6px var(--accent)}
+:root[data-skin="ops"] .chipt::before{border-radius:1px}
+:root[data-skin="ops"] .dbody h2{font:800 20px/1.45 var(--font-display)}
+:root[data-skin="ops"] .verdict,:root[data-skin="ops"] .fact{background:color-mix(in srgb,var(--surface) 90%,transparent);border-color:var(--line)}
+:root[data-skin="ops"] .verdict{border-inline-start:2px solid var(--accent)}
+:root[data-skin="ops"] .fact dt{font-size:11.5px;letter-spacing:.2px}
+:root[data-skin="ops"] .sec>h3::before{content:"";width:3px;height:14px;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}
+:root[data-skin="ops"] .menu,:root[data-skin="ops"] .pop,:root[data-skin="ops"] .suggest{border-color:var(--line-2);background:color-mix(in srgb,var(--panel) 96%,transparent)}
+:root[data-skin="ops"] .opt[aria-checked="true"] .mk{border-color:var(--accent);background:var(--accent);box-shadow:0 0 8px var(--accent)}
+:root[data-skin="ops"] .timebar,:root[data-skin="ops"] .mapnote,:root[data-skin="ops"] .dailybar .day{border-color:var(--line-2);border-radius:0}
+:root[data-skin="ops"] .timebar input[type=range]{accent-color:var(--accent)}
+:root[data-skin="ops"] .update{background:var(--accent);color:var(--on-accent)}
+/* the map: a navy picture, a fine grid, a frame and the centre's coordinates */
+:root[data-skin="ops"] #map.base-map .leaflet-tile-pane{filter:sepia(.3) hue-rotate(178deg) saturate(1.5) brightness(1.08) contrast(1.06)}
+:root[data-skin="ops"][data-theme="light"] #map.base-map .leaflet-tile-pane{filter:none}
+:root[data-skin="ops"] #mapWrap::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;opacity:.55;
+  background-image:linear-gradient(color-mix(in srgb,var(--accent) 9%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--accent) 9%,transparent) 1px,transparent 1px);
+  background-size:52px 52px}
+:root[data-skin="ops"] .hud{display:block;position:absolute;z-index:5;pointer-events:none;top:calc(var(--top) + var(--strip) + 8px);left:calc(max(8px,env(safe-area-inset-left,0px)) + 52px);
+  right:calc(var(--pw) + 8px);bottom:12px}
+:root[data-skin="ops"] .hud i{position:absolute;width:18px;height:18px;border:0 solid color-mix(in srgb,var(--accent) 80%,transparent)}
+:root[data-skin="ops"] .hud i:nth-child(1){top:0;right:0;border-top-width:1.5px;border-right-width:1.5px}
+:root[data-skin="ops"] .hud i:nth-child(2){top:0;left:0;border-top-width:1.5px;border-left-width:1.5px}
+:root[data-skin="ops"] .hud i:nth-child(3){bottom:0;right:0;border-bottom-width:1.5px;border-right-width:1.5px}
+:root[data-skin="ops"] .hud i:nth-child(4){bottom:0;left:0;border-bottom-width:1.5px;border-left-width:1.5px}
+:root[data-skin="ops"] .hud span{position:absolute;font:500 10.5px/1 var(--font-lat);letter-spacing:.8px;color:color-mix(in srgb,var(--accent) 85%,transparent);direction:ltr;
+  text-shadow:0 0 4px var(--bg),0 0 8px var(--bg)}
+:root[data-skin="ops"] .hud .hud-lat{top:8px;right:26px}
+:root[data-skin="ops"] .hud .hud-lon{bottom:8px;right:26px}
+body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
+@media (max-width:759px){
+  :root[data-skin="ops"] .hud{left:8px;right:8px;top:calc(var(--top) + var(--strip) + 4px);bottom:calc(var(--vis) + var(--navb) + 8px);transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
+  :root[data-skin="ops"] body.sheet-full .hud{display:none}
+  :root[data-skin="ops"] #topbar{background:linear-gradient(to bottom,var(--bg),color-mix(in srgb,var(--bg) 94%,transparent))}
+  :root[data-skin="ops"] .brand svg{width:42px;height:42px;padding:6px}
+  :root[data-skin="ops"] .sect b{font:800 19px/1.2 var(--font-display);letter-spacing:.2px}
+  :root[data-skin="ops"] .sect small{color:var(--muted)}
+  :root[data-skin="ops"] .sect .dot{background:var(--accent);color:var(--accent)}
+  :root[data-skin="ops"] .sect .dot.warn{background:var(--likely);color:var(--likely)} :root[data-skin="ops"] .sect .dot.bad{background:var(--sure);color:var(--sure)}
+  :root[data-skin="ops"] .tbtn{width:42px;height:42px;background:var(--surface)}
+  :root[data-skin="ops"] #secNav{background:var(--bg);border-top-color:var(--line-2)}
+  :root[data-skin="ops"] #secNav a[aria-current="page"]::before{box-shadow:0 0 12px var(--accent)}
+  :root[data-skin="ops"] #secNav a[aria-current="page"] .ic{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 60%,transparent))}
+  :root[data-skin="ops"] #panel{border-radius:0;border-top:1px solid var(--line-2);box-shadow:0 -1px 0 color-mix(in srgb,var(--accent) 22%,transparent),0 -14px 34px rgba(0,0,0,.5)}
+  :root[data-skin="ops"] .grab i{border-radius:0;width:44px;height:3px;background:var(--line-2)}
+}
+/* the marks on the map glow */
+:root[data-skin="ops"] .fire:not(.spot){border:1.5px solid rgba(255,255,255,.9);box-shadow:0 0 0 2px rgba(0,0,0,.55),0 0 14px 2px currentColor}
+:root[data-skin="ops"] .fire.picked{box-shadow:0 0 0 2.5px #fff,0 0 0 5.5px var(--accent),0 0 22px 6px color-mix(in srgb,var(--accent) 60%,transparent)}
+:root[data-skin="ops"] .mw{font-family:var(--font-lat);border-radius:0;background:rgba(4,8,14,.92)}
+:root[data-skin="ops"] .plant{border-color:var(--accent);color:var(--accent)}
+/* sign-in */
+:root[data-skin="ops"] .gate form{border-radius:0;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);border-color:var(--line-2)}
+:root[data-skin="ops"] .gate input,:root[data-skin="ops"] .gate #lBtn{border-radius:0}
+:root[data-skin="ops"] .gate #lBtn{box-shadow:var(--glow)}
+:root[data-skin="ops"] .gate .mark b,:root[data-skin="ops"] .gate .mark span{font-family:var(--font-lat)}
+
+/* ======================================================================================
+   «الفخامة الذهبية»
+   ====================================================================================== */
+:root[data-skin="gold"] #topbar{background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line)}
+:root[data-skin="gold"] .brand svg{filter:sepia(1) saturate(.75) hue-rotate(-12deg) brightness(1.05)}
+:root[data-skin="gold"] .brand .wm{font:500 12.5px/1 var(--font-lat);letter-spacing:4px;color:var(--gold)}
+:root[data-skin="gold"] .brand .wm b{font-weight:500}
+:root[data-skin="gold"] .brand .wm i{color:var(--gold-2);border-color:var(--line-2)}
+:root[data-skin="gold"] .brand .pn{font:600 22px/1 var(--font-display);background:var(--goldtext);-webkit-background-clip:text;background-clip:text;color:transparent;border-color:var(--line-2)}
+:root[data-skin="gold"] .secnav{background:transparent;border:0;padding:0;gap:6px}
+:root[data-skin="gold"] .secnav a{font:500 13.5px/1.6 var(--font-ui);color:var(--muted);border-radius:0;padding:5px 12px;border-bottom:1px solid transparent}
+:root[data-skin="gold"] .secnav a:hover{background:transparent;color:var(--fg)}
+:root[data-skin="gold"] .secnav a[aria-current="page"]{background:transparent;color:var(--gold-2);border-bottom-color:var(--gold)}
+:root[data-skin="gold"] .secnav a[aria-current="page"] .ic{color:var(--gold)}
+:root[data-skin="gold"] .pill{border-radius:0;background:transparent;border-color:var(--line)}
+:root[data-skin="gold"] .finder input{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,transparent),color-mix(in srgb,var(--bg) 92%,transparent));
+  border:1px solid var(--line-2);border-radius:1px}
+:root[data-skin="gold"] .finder input:focus{border-color:var(--gold);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 40%,transparent)}
+:root[data-skin="gold"] .finder>button{color:var(--gold)}
+:root[data-skin="gold"] .finder::before,:root[data-skin="gold"] .finder::after{content:"";position:absolute;z-index:2;width:10px;height:10px;pointer-events:none;border:0 solid var(--gold)}
+:root[data-skin="gold"] .finder::before{top:-2px;right:-2px;border-top-width:1.5px;border-right-width:1.5px}
+:root[data-skin="gold"] .finder::after{bottom:-2px;left:-2px;border-bottom-width:1.5px;border-left-width:1.5px}
+:root[data-skin="gold"] .finder:has(.suggest:not([hidden]))::after{display:none}
+:root[data-skin="gold"] .ftag::before{content:"GPS"}
+:root[data-skin="gold"] .ftag{border:0!important;border-inline-start:1px solid var(--line-2)!important;color:var(--gold)!important;letter-spacing:2.5px!important}
+:root[data-skin="gold"] .tbtn{border-radius:50%;width:38px;min-width:38px;padding:0;background:color-mix(in srgb,var(--bg) 60%,transparent);border-color:var(--line-2);color:var(--gold-2)}
+:root[data-skin="gold"] .tbtn .lbl{display:none}
+:root[data-skin="gold"] .tbtn[aria-expanded="true"]{background:var(--gold);color:var(--on-accent);border-color:var(--gold)}
+:root[data-skin="gold"] .mbtn{border-radius:50%;border-color:var(--line-2);background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--gold-2)}
+:root[data-skin="gold"] .mbtn[aria-pressed="true"],:root[data-skin="gold"] .mbtn[aria-expanded="true"]{background:var(--gold);color:var(--on-accent);border-color:var(--gold)}
+:root[data-skin="gold"] .zoom{border-radius:20px;border-color:var(--line-2)}
+:root[data-skin="gold"] .zoom .mbtn{border-radius:0}
+:root[data-skin="gold"] .btn{background:transparent;border-color:var(--line-2);color:var(--fg)}
+:root[data-skin="gold"] .btn:hover{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 8%,transparent)}
+:root[data-skin="gold"] .btn.primary{background:linear-gradient(180deg,#e6cd94,#b8955a);border-color:#c9a86a;color:#140d03;font-weight:600}
+:root[data-skin="gold"][data-theme="light"] .btn.primary{background:linear-gradient(180deg,#b08a45,#8a6628);border-color:#8a6628;color:#fff}
+:root[data-skin="gold"] .btn[aria-pressed="true"],:root[data-skin="gold"] .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 16%,transparent);color:var(--gold-2);border-color:var(--gold)}
+:root[data-skin="gold"] #panel{background:var(--panel);border-left-color:var(--line)}
+:root[data-skin="gold"] .tabs{border-bottom-color:var(--line)}
+:root[data-skin="gold"] .tabs button{letter-spacing:.2px}
+:root[data-skin="gold"] .tabs button[aria-selected="true"]{color:var(--gold-2)}
+:root[data-skin="gold"] .tabs button[aria-selected="true"]::after{background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:0;height:1.5px}
+:root[data-skin="gold"] .tabs .n{background:var(--gold);color:var(--on-accent)}
+:root[data-skin="gold"] .list{gap:0}
+:root[data-skin="gold"] .card{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 2px}
+:root[data-skin="gold"] button.card:hover{background:color-mix(in srgb,var(--gold) 5%,transparent)}
+:root[data-skin="gold"] .card[aria-current="true"]{background:color-mix(in srgb,var(--gold) 8%,transparent);box-shadow:inset -2px 0 0 var(--gold)}
+:root[data-skin="gold"] .stripe{border-radius:0;width:2px;justify-self:center}
+:root[data-skin="gold"] .card .strength{font:600 16.5px/1.2 var(--font-num);font-variant-numeric:lining-nums;color:var(--fg)}
+:root[data-skin="gold"] .card h3{font:600 15.5px/1.5 var(--font-ui)}
+:root[data-skin="gold"] .counts b{font:600 30px/1 var(--font-num);font-variant-numeric:lining-nums;color:var(--fg)}
+:root[data-skin="gold"] .counts{color:var(--muted)}
+:root[data-skin="gold"] .chipt{background:transparent;border-color:var(--line-2);border-radius:0}
+:root[data-skin="gold"] .chipt[aria-pressed="true"]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);color:var(--gold-2)}
+:root[data-skin="gold"] .chipt::before{border-radius:0;transform:rotate(45deg) scale(.8)}
+:root[data-skin="gold"] .chipt[aria-pressed="true"]::before{background:var(--gold);border-color:var(--gold)}
+:root[data-skin="gold"] .dbody h2{font:600 22px/1.45 var(--font-display)}
+:root[data-skin="gold"] .verdict,:root[data-skin="gold"] .fact{background:transparent;border-color:var(--line)}
+:root[data-skin="gold"] .verdict{border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);border-inline:0;border-radius:0}
+:root[data-skin="gold"] .sec>h3{font:600 16px/1.6 var(--font-display);padding-bottom:6px;border-bottom:1px solid var(--line)}
+:root[data-skin="gold"] .sec>h3::before{content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--gold);flex:none}
+:root[data-skin="gold"] .dial b{font:600 24px/1 var(--font-num)}
+:root[data-skin="gold"] .menu,:root[data-skin="gold"] .pop,:root[data-skin="gold"] .suggest{border-color:var(--line-2);background:color-mix(in srgb,var(--panel) 97%,transparent)}
+:root[data-skin="gold"] .menu h4,:root[data-skin="gold"] .pop h4{color:var(--gold);letter-spacing:.3px}
+:root[data-skin="gold"] .opt[aria-checked="true"] .mk{border-color:var(--gold);background:var(--gold)}
+:root[data-skin="gold"] .timebar,:root[data-skin="gold"] .mapnote,:root[data-skin="gold"] .dailybar .day{border-color:var(--line-2);border-radius:1px}
+:root[data-skin="gold"] .timebar input[type=range]{accent-color:var(--gold)}
+:root[data-skin="gold"] .update{background:var(--gold);color:var(--on-accent)}
+:root[data-skin="gold"] .clear,:root[data-skin="gold"] .mapnote button,:root[data-skin="gold"] .tlnote button{color:var(--gold-2)}
+/* the map: warm and deep, its edges fading to black */
+:root[data-skin="gold"] #map.base-map .leaflet-tile-pane{filter:sepia(.42) saturate(.9) brightness(.92) contrast(1.08)}
+:root[data-skin="gold"][data-theme="light"] #map.base-map .leaflet-tile-pane{filter:sepia(.25) saturate(.9)}
+:root[data-skin="gold"] #mapWrap::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(135% 100% at 50% 45%,transparent 58%,rgba(0,0,0,.5) 100%)}
+:root[data-skin="gold"][data-theme="light"] #mapWrap::after{display:none}
+:root[data-skin="gold"] .fire:not(.spot){border:1.5px solid #f7ecd2;box-shadow:0 0 0 1.5px rgba(0,0,0,.6),0 0 14px 2px currentColor}
+:root[data-skin="gold"] .fire.picked{box-shadow:0 0 0 2.5px #f7ecd2,0 0 0 5px var(--gold),0 0 22px 6px rgba(201,168,106,.55)}
+:root[data-skin="gold"] .mw{font-family:var(--font-lat);border-radius:0;background:rgba(6,5,3,.92)}
+:root[data-skin="gold"] .plant{border-color:var(--gold);color:var(--gold)}
+:root[data-skin="gold"] .plant::after{background:var(--gold)}
+@media (max-width:759px){
+  :root[data-skin="gold"] #topbar{background:linear-gradient(to bottom,var(--bg),color-mix(in srgb,var(--bg) 92%,transparent));border:0;justify-content:space-between}
+  :root[data-skin="gold"] .brand{position:absolute;inset-inline-start:max(12px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 10px)}
+  :root[data-skin="gold"] .brand svg{display:none}
+  :root[data-skin="gold"] .sect{position:absolute;inset-inline:64px;top:calc(env(safe-area-inset-top,0px) + 6px);align-items:center;text-align:center}
+  :root[data-skin="gold"] .sect b{font:600 24px/1.15 var(--font-display);background:var(--goldtext);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:1px}
+  :root[data-skin="gold"] .sect small{justify-content:center;color:var(--gold);letter-spacing:4px;font-size:9.5px;margin-top:2px}
+  :root[data-skin="gold"] .sect small::after{content:"";position:absolute;bottom:-7px;left:50%;width:96px;margin-left:-48px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  :root[data-skin="gold"] .sect small{position:relative}
+  :root[data-skin="gold"] .sect .dot{width:5px;height:5px;border-radius:0;transform:rotate(45deg);background:var(--gold);color:var(--gold);box-shadow:none}
+  :root[data-skin="gold"] .sect .dot.warn{background:var(--likely)} :root[data-skin="gold"] .sect .dot.bad{background:var(--sure)}
+  :root[data-skin="gold"] #toolsBtn{margin-inline-start:auto}
+  :root[data-skin="gold"] .tbtn{width:40px;min-width:40px;height:40px}
+  :root[data-skin="gold"] #secNav{background:var(--bg);border-top-color:var(--line)}
+  :root[data-skin="gold"] #secNav a{font:500 11.5px/1.2 var(--font-ui)}
+  :root[data-skin="gold"] #secNav a[aria-current="page"]{color:var(--gold-2)}
+  :root[data-skin="gold"] #secNav a[aria-current="page"] .ic{color:var(--gold)}
+  :root[data-skin="gold"] #secNav a[aria-current="page"]::before{inset-inline:30%;height:1.5px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  :root[data-skin="gold"] #panel{border-radius:0;border-top:1px solid var(--line-2);box-shadow:0 -18px 40px rgba(0,0,0,.6)}
+  :root[data-skin="gold"] .grab i{border-radius:0;width:36px;height:1.5px;background:var(--gold)}
+  :root[data-skin="gold"] .finder input{padding-inline:42px 70px}
+}
+:root[data-skin="gold"] .gate{background:radial-gradient(800px 480px at 50% -10%,rgba(201,168,106,.14),transparent 62%),var(--bg)}
+:root[data-skin="gold"] .gate::before{display:none}
+:root[data-skin="gold"] .gate form{border-radius:0;border-color:var(--line-2);background:color-mix(in srgb,var(--panel) 94%,transparent)}
+:root[data-skin="gold"] .gate h1{font:600 34px/1.3 var(--font-display);background:var(--goldtext);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-skin="gold"] .gate .mark img{filter:sepia(1) saturate(.75) hue-rotate(-12deg) drop-shadow(0 0 18px rgba(201,168,106,.4))}
+:root[data-skin="gold"] .gate .mark b,:root[data-skin="gold"] .gate .mark span{font:500 18px/1 var(--font-lat);letter-spacing:5px;color:var(--gold)}
+:root[data-skin="gold"] .gate .mark span{color:var(--gold-2);border-color:var(--line-2)}
+:root[data-skin="gold"] .gate input{border-radius:0;font-family:var(--font-lat)}
+:root[data-skin="gold"] .gate input:focus{border-color:var(--gold);box-shadow:0 0 0 1px rgba(201,168,106,.4)}
+:root[data-skin="gold"] .gate #lBtn{border-radius:0;background:linear-gradient(180deg,#e6cd94,#b8955a);color:#140d03;font-family:var(--font-display)}
+
 /* ---------- the printed report («تقرير الحدث») ---------- */
 #report{display:none}
 @media print{
@@ -944,6 +1324,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
     <div class="pop" id="layersMenu" hidden role="dialog" aria-label="طبقات الخريطة"></div>
     <div class="pop" id="legend" hidden role="dialog" aria-label="مفتاح الرموز"></div>
     <div class="timebar" id="timeBar" hidden role="group" aria-label="العرض الزمني"></div>
+    <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="hud-lat" id="hudLat"></span><span class="hud-lon" id="hudLon"></span></div>
   </div>
 
   <header id="topbar">
@@ -952,6 +1333,10 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
       <span class="wm" aria-hidden="true"><b>ALFAQAAR</b><i>FIRMS</i></span>
       <span class="pn">رصد</span>
     </a>
+    <div class="sect" aria-hidden="true">
+      <b data-for="fires">رصد</b><b data-for="imagery">صور الأقمار</b><b data-for="thermal">الصور الحرارية</b>
+      <small><i class="dot" id="liveDot"></i><span data-for="fires">ALFAQAAR · FIRMS</span><span data-for="imagery">SENTINEL-2 · LANDSAT</span><span data-for="thermal">METEOSAT-12 · 10 MIN</span></small>
+    </div>
     <nav class="secnav" id="secNav" aria-label="أقسام المنصة">
       <a href="./" data-sec="fires" aria-current="page"><svg class="ic"><use href="#i-fire"/></svg><span>الحرائق</span></a>
       <a href="#ba" data-sec="imagery" hidden><svg class="ic"><use href="#i-sat"/></svg><span>صور الأقمار</span></a>
@@ -959,8 +1344,9 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
     </nav>
     <button class="pill" id="status" type="button" aria-label="حالة الفحص والمصادر"><span class="dot"></span><span>جارٍ التحميل…</span></button>
     <form class="finder" id="finder" role="search" hidden>
-      <input id="finderQ" type="search" enterkeyhint="search" autocomplete="off" aria-label="ابحث عن حدث أو أي موقع" aria-controls="suggest" placeholder="ابحث: حدث، مكان، أو إحداثيات">
+      <input id="finderQ" type="search" enterkeyhint="search" autocomplete="off" aria-label="ابحث عن حدث أو أي موقع" aria-controls="suggest" placeholder="ابحث عن حدث، مدينة أو إحداثية">
       <button type="submit" aria-label="بحث"><svg class="ic"><use href="#i-search"/></svg></button>
+      <span class="ftag" aria-hidden="true"></span>
       <div class="suggest" id="suggest" hidden role="listbox" aria-label="نتائج"></div>
     </form>
     <select class="sel" id="regionTop" data-f="region" aria-label="المنطقة"></select>
@@ -1058,7 +1444,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=37"></script>
+<script src="access.js?v=38"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -1171,7 +1557,7 @@ const TILES = {
   sat:  [ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}",
          ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", "Esri, Maxar, Earthstar"]
 };
-const isLight = () => { const t = document.documentElement.dataset.theme; return t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches; };
+const isLight = () => { const t = document.documentElement.dataset.theme; return t === "light" || (t === "auto" && matchMedia("(prefers-color-scheme: light)").matches); };
 const wide = () => matchMedia("(min-width: 760px)").matches;       // the panel is docked at the side; below this it is a bottom sheet
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function initMap(){
@@ -1201,8 +1587,18 @@ function initMap(){
   });
   S.map.on("mouseout", () => { coord.getContainer().hidden = true; });
   S.map.on("popupopen", () => { if (!wide() && !S.sel) sheetTo("peek"); });     // a pin's card needs the map: the sheet steps aside
-  zoomLabels();
-  matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", setBase);
+  S.map.on("moveend", hudCoords);
+  zoomLabels(); hudCoords();
+  matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => { setBase(); paintMeta(); });
+}
+// the corners of the map's frame («غرفة العمليات») carry the centre's latitude and longitude, in degrees and minutes
+const dm = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60); return `${v < 0 ? neg : pos} ${d}°${String(m).padStart(2, "0")}′`; };
+function hudCoords(){
+  if (!S.map) return;
+  const p = mapPad(), size = S.map.getSize(), lat = $("#hudLat"), lon = $("#hudLon");
+  const c = S.map.containerPointToLatLng([(p.left + size.x - p.right) / 2, (p.top + size.y - p.bottom) / 2]);
+  if (lat) lat.textContent = dm(c.lat, "N", "S");
+  if (lon) lon.textContent = dm(L.Util.wrapNum(c.lng, [-180, 180], true), "E", "W");
 }
 // NASA's picture of the whole region, one per satellite per day (GIBS, free, no key): 250 m per
 // point, so it shows the scene and large smoke, not single facilities. Terra passes in the
@@ -1301,6 +1697,7 @@ function setBase(){
       L.tileLayer(labels, {maxZoom:z, maxNativeZoom:S.sat ? 19 : 17, opacity:.9, zIndex:3})
     ]).addTo(S.map);
   }
+  S.map.getContainer().classList.toggle("base-map", !S.sat && !S.daily);
   renderDaily(); renderLayers();
 }
 function pickBase(name){      // "map", "sat", or one of NASA's pictures: "daily", "false", "night"
@@ -1354,7 +1751,11 @@ function legendHTML(){
 function mapPad(){
   const top = ($("#topbar").offsetHeight || 52) + 10, body = document.body.classList;
   if (wide()) return {top, left: 58, right: body.contains("panel-off") ? 14 : $("#panel").offsetWidth + 6, bottom: body.contains("tl-on") ? 104 : 30};
-  return {top: top + 18, left: 54, right: 10, bottom: (body.contains("sheet-peek") ? 98 : Math.min(innerHeight * .46, 430)) + (body.contains("tl-on") ? 84 : 6)};
+  // phones: the search under the bar at the top, the sheet and the bar of sections at the bottom (as the CSS places them)
+  const finder = $("#finder"), box = finder && !finder.hidden && finder.getBoundingClientRect ? finder.getBoundingClientRect() : null;
+  const nav = $("#secNav").offsetHeight || 0;
+  return {top: Math.max(top, box && box.height ? box.bottom + 10 : 0) + 18, left: 54, right: 10,
+    bottom: (body.contains("sheet-peek") ? 96 : Math.min(innerHeight * .40, 380)) + nav + (body.contains("tl-on") ? 84 : 6)};
 }
 function popPad(){        // for a card opened on the map: it is moved into the free part
   const p = mapPad();
@@ -1540,6 +1941,8 @@ function renderStatus(){
   const st = statusInfo();
   $("#learning").hidden = !(S.meta || {}).learning;
   $("#status").innerHTML = `<span class="dot ${st.cls}"></span><span title="${esc(st.details.join(" · "))}">${st.text}</span>`;
+  const live = $("#liveDot");
+  if (live) { live.className = "dot " + (st.cls || ""); live.title = st.text.replace(/<[^>]+>/g, ""); }
 }
 // the regions: a menu in the top bar (and in the feed's filter row on phones)
 function renderChips(){
@@ -1815,7 +2218,9 @@ function setSection(sec){
   if (sec === "imagery" && baseName() === "map") { S.baseBack = "map"; pickBase("sat"); }
   else if (sec !== "imagery" && S.baseBack) { if (baseName() === "sat") pickBase(S.baseBack); S.baseBack = null; }
   if (sec === "imagery") { $("#sheet").hidden = true; exitFocus(); sheetTo("half"); }
-  if (sec === "thermal") { $("#sheet").hidden = true; exitFocus(); sheetTo("peek"); }
+  if (sec === "thermal") { $("#sheet").hidden = true; exitFocus(); sheetTo("half"); }     // its workspace is in the sheet, as the satellite pictures' is
+  const q = $("#finderQ");
+  if (q) { q.placeholder = FIND_HINT[sec] || FIND_HINT.fires; $("#suggest").hidden = true; S.found = null; }
 }
 function setRoute(hash, push=true){
   const url = location.pathname + (hash ? "#" + encodeURIComponent(hash) : "");
@@ -3099,16 +3504,29 @@ function setStrip(){      // one thin line under the top bar: no connection, or 
   flag("has-strip", off || stale || !$("#update").hidden);
 }
 function setTheme(name){      // "auto" follows the device, "dark" and "light" are the user's own choice
-  UI.theme = name; saveUI();
-  if (name === "dark" || name === "light") document.documentElement.dataset.theme = name; else delete document.documentElement.dataset.theme;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = isLight() ? "#f6f8fb" : "#070b12";
+  UI.theme = name === "light" || name === "auto" ? name : "dark"; saveUI();
+  document.documentElement.dataset.theme = UI.theme;
+  paintMeta();
   $("#toolsMenu").innerHTML = toolsHTML();
   setBase();
   S.arcSig = S.watchSig = null; drawArchive(); drawWatch();
 }
+// the two designs, the owner's choice of 12 Dec 2026: «غرفة العمليات» (ops) and «الفخامة الذهبية» (gold)
+const SKINS = [["ops", "غرفة العمليات", "كحلي وأزرق، شبكة وإحداثيات"], ["gold", "الفخامة الذهبية", "أسود وذهبي، خطوط رفيعة"]];
+const skinOf = () => document.documentElement.dataset.skin === "gold" ? "gold" : "ops";
+function setSkin(name){
+  UI.skin = name === "gold" ? "gold" : "ops"; saveUI();
+  document.documentElement.dataset.skin = UI.skin;
+  paintMeta();
+  $("#toolsMenu").innerHTML = toolsHTML();
+  S.arcSig = S.watchSig = null; drawArchive(); drawWatch();
+}
+function paintMeta(){          // the phone's own bar takes the colour of the page
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = isLight() ? (skinOf() === "gold" ? "#fbf8f2" : "#f7f9fc") : (skinOf() === "gold" ? "#030303" : "#05080d");
+}
 function toolsHTML(){
-  const theme = UI.theme === "dark" || UI.theme === "light" ? UI.theme : "auto";
+  const theme = UI.theme === "light" || UI.theme === "auto" ? UI.theme : "dark", skin = skinOf();
   const item = (tool, ic, text, sub) => `<button class="opt" type="button" role="menuitem" data-tool="${tool}">${icon(ic)}<span>${text}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
   return `<h4>الأدوات</h4>
     ${hasBA() ? item("ba", "compare", "قبل وبعد · صور الأقمار", "قارن صورتين لأي موقع، كل نقطة 10 أمتار") : ""}
@@ -3116,8 +3534,10 @@ function toolsHTML(){
     ${item("watch", "star", "راقب موقعاً", "اختره من الخريطة واعرف ما يُرصد حوله")}
     ${item("layers", "layers", "طبقات الخريطة", "الخلفية وصور ناسا")}
     ${item("legend", "list", "مفتاح الرموز")}
-    <hr><h4>المظهر</h4>
-    <div class="seg" role="group" aria-label="المظهر">${[["auto", "تلقائي"], ["dark", "داكن"], ["light", "فاتح"]].map(([k, t]) =>
+    <hr><h4>التصميم</h4>
+    ${SKINS.map(([k, t, sub]) => `<button class="opt skin-${k}" type="button" role="menuitemradio" data-skin-set="${k}" aria-checked="${skin === k}"><span class="mk"></span><span>${t}<small>${sub}</small></span></button>`).join("")}
+    <h4>الألوان</h4>
+    <div class="seg" role="group" aria-label="الألوان">${[["dark", "داكن"], ["light", "فاتح"], ["auto", "حسب الجهاز"]].map(([k, t]) =>
       `<button type="button" data-theme-set="${k}" aria-pressed="${theme === k}">${t}</button>`).join("")}</div>`;
 }
 function syncExpanded(){
@@ -3192,23 +3612,100 @@ function suggestions(q, items = S.items, places = placesList()){
   }
   return out;
 }
-function renderSuggest(){
-  const q = $("#finderQ").value.trim(), box = $("#suggest"), list = suggestions(q), here = parseCoords(q);
+/* ---------- the search at the top: one field, answered by the section it is in (12 Dec 2026) ----------
+   «الحرائق»: events, my places, coordinates, and any place by name: the map goes there.
+   «صور الأقمار» and «الصور الحرارية»: typed coordinates open the place's pictures (Enter) or take the
+   map there; a name lists the places found, each to open or to see on the map. A place's name is
+   asked of OpenStreetMap only when the search is sent (its rules forbid asking at every letter).
+   Going to a place leaves no pin and no arrow on the map (the owner, 11 Dec 2026): one ring fades out. */
+const secOf = () => (document.body.dataset || {}).sec || "fires";
+const FIND_HINT = {fires: "ابحث عن حدث، مدينة أو إحداثية", imagery: "ابحث عن مدينة أو إحداثية", thermal: "ابحث عن مدينة أو إحداثية"};
+const OPEN_WORDS = {imagery: ["اعرض صور الأقمار لهذا الموقع", "صور الأقمار"], thermal: ["اعرض الصور الحرارية لهذا الموقع", "الصور الحرارية"]};
+const sgRow = (k, ic, title, sub) => `<button type="button" role="option" data-sg="${k}">${ic}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
+const llText = p => `<bdi dir="ltr">${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</bdi>`;
+function renderSuggest(found){
+  const q = $("#finderQ").value.trim(), box = $("#suggest"), sec = secOf(), here = parseCoords(q);
+  const list = suggestions(q);
   S.suggest = list;
+  if (found === undefined) S.found = null;
   if (!q) { box.hidden = true; return; }
-  box.innerHTML = list.map((s, i) => s.kind === "place"
-      ? `<button type="button" role="option" data-sg="${i}">${icon("star")}<span><b>${bidi(s.name)}</b><small>من مواقعي</small></span></button>`
-      : `<button type="button" role="option" data-sg="${i}"><i class="pip ${V[s.it.verdict] || ""}"></i><span><b>${bidi(s.it.headline)}</b><small>${bidi(s.it.where || "")} · ${ago(s.it.last)}</small></span></button>`).join("")
-    + (here ? `<button type="button" role="option" data-sg="here">${icon("pin")}<span><b>اذهب إلى هذه الإحداثيات</b><small>على الخريطة</small></span></button>` : "")
-    + (hasBA() ? `<button type="button" role="option" data-sg="find">${icon("search")}<span><b>ابحث عن «${esc(q)}» كموقع</b><small>أي مكان بالاسم أو الإحداثيات، مع صور قبل وبعد</small></span></button>` : "");
-  box.hidden = !box.innerHTML;
+  const rows = [];
+  if (here) {
+    if (OPEN_WORDS[sec]) rows.push(sgRow("open", icon("pin"), OPEN_WORDS[sec][0], llText(here)));
+    rows.push(sgRow("here", icon("fit"), "اذهب إلى هذه الإحداثيات", "على الخريطة، بلا علامة"));
+  }
+  list.forEach((s, i) => rows.push(s.kind === "place"
+    ? sgRow(i, icon("star"), bidi(s.name), "من مواقعي" + (OPEN_WORDS[sec] ? " · " + OPEN_WORDS[sec][1] : ""))
+    : sgRow(i, `<i class="pip ${V[s.it.verdict] || ""}"></i>`, bidi(s.it.headline), `${bidi(s.it.where || "")} · ${ago(s.it.last)}${OPEN_WORDS[sec] ? " · " + OPEN_WORDS[sec][1] : ""}`)));
+  if (!here) {
+    if (found === "wait") rows.push(`<div class="sgwait" role="status">جارٍ البحث عن «${esc(q)}»…</div>`);
+    else if (found === "fail") rows.push(`<div class="sgwait" role="status">تعذّر البحث بالاسم الآن. اكتب الإحداثيات، أو اختر الموقع من الخريطة.</div>`);
+    else if (Array.isArray(found)) {
+      rows.push(found.length ? `<div class="sghead">أماكن بهذا الاسم</div>` : `<div class="sgwait" role="status">لا مكان بهذا الاسم. جرّب اسماً آخر أو الإحداثيات.</div>`);
+      found.forEach((p, i) => rows.push(OPEN_WORDS[sec]
+        ? `<div class="sgrow">${sgRow("p" + i, icon("pin"), bidi(p.name), OPEN_WORDS[sec][1] + " · " + llText(p))}<button class="sgmap" type="button" data-sgmap="${i}">على الخريطة</button></div>`
+        : sgRow("p" + i, icon("pin"), bidi(p.name), llText(p))));
+    } else if (q.length >= 2) rows.push(sgRow("find", icon("search"), `ابحث عن «${esc(q)}» كمكان`, "مدينة، منشأة، أو أي موقع بالاسم"));
+  }
+  box.innerHTML = rows.join("");
+  box.hidden = !rows.length;
 }
-function gotoPoint(lat, lon){
+async function findPlaces(q){
+  q = String(q || "").trim();
+  if (q.length < 2) return;
+  const run = S.findRun = (S.findRun || 0) + 1, sec = secOf();
+  renderSuggest("wait");
+  let found = null;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ar&q=" + encodeURIComponent(q), {signal: ctl.signal});
+    clearTimeout(timer);
+    if (r.ok) found = (await r.json()).map(x => ({lat: +x.lat, lon: +x.lon, name: String(x.display_name || "").split(/[،,]\s*/).slice(0, 3).join("، ")}))
+      .filter(p => isFinite(p.lat) && isFinite(p.lon) && Math.abs(p.lat) <= 75);
+  } catch (e) { found = null; }
+  if (run !== S.findRun || secOf() !== sec || $("#finderQ").value.trim() !== q) return;      // another search, or another section, since
+  S.found = found || [];
+  renderSuggest(found || "fail");
+}
+function closeSuggest(){
+  $("#suggest").hidden = true; flag("search-on", false);
+  const q = $("#finderQ"); if (q.blur) q.blur();       // the phone's keyboard steps aside for the map
+}
+// the map goes to the place, in the section it was asked from: no pin, no arrow
+function goPlace(p){
+  const sec = secOf();
+  if (sec === "imagery" && hasBA() && BA.show) BA.show(p.lat, p.lon, p.name || "");
+  else if (sec === "thermal" && hasTH() && TH.show) TH.show(p.lat, p.lon, p.name || "");
+  else gotoPoint(p.lat, p.lon);
+}
+// the place's own pictures in the satellite and heat sections; in the fires the map goes there
+function openPlace(p){
+  const sec = secOf();
+  if (sec === "imagery" && hasBA() && BA.open) BA.open(p);
+  else if (sec === "thermal" && hasTH() && TH.open) TH.open(p);
+  else goPlace(p);
+}
+function openEvent(it){
+  const sec = secOf();
+  if (sec === "imagery" && hasBA()) BA.go("ba:i:" + it.id);
+  else if (sec === "thermal" && hasTH()) TH.go("th:i:" + it.id);
+  else go(it.id);
+}
+// one ring that fades out where the map went, then nothing is left on the map
+function flashPoint(lat, lon, wait = 0){
+  if (!S.map || !window.L) return;
+  setTimeout(() => {
+    if (!S.map) return;
+    const m = L.marker([lat, lon], {icon: L.divIcon({className: "", iconSize: [0, 0], html: '<div class="goring"></div>'}), interactive: false, keyboard: false, zIndexOffset: 5000}).addTo(S.map);
+    setTimeout(() => { if (S.map) S.map.removeLayer(m); }, 1900);
+  }, wait);
+}
+function gotoPoint(lat, lon, zoom){
   if (!S.map) return;
   if ((NAV.trail[NAV.i] || "") !== "") setRoute("");
   if (!wide()) sheetTo("peek");
-  centreOn(lat, lon, Math.max(S.map.getZoom(), 10), true);
-  mapMenu({latlng: L.latLng(lat, lon)});
+  centreOn(lat, lon, zoom || Math.max(S.map.getZoom(), 11), true);
+  flashPoint(lat, lon, calm() ? 0 : 850);
 }
 /* the manager's actions */
 function showSecret(r, sub, name){
@@ -3298,7 +3795,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=37", "beforeafter.js?v=37", "thermal.js?v=37"];
+const TOOLS = ["imagery.js?v=38", "beforeafter.js?v=38", "thermal.js?v=38"];
 function loadTools(){
   if ((hasBA() && hasTH()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -3347,6 +3844,7 @@ function startApp(){
   if (UI.panel === "off") { flag("panel-off", true); $("#panelToggle").setAttribute("aria-expanded", "false"); }
   $("#legend").innerHTML = legendHTML();
   $("#toolsMenu").innerHTML = toolsHTML();
+  paintMeta();
   renderTabs();
   initMap(); load();
   drawWatch(); watchBadge();
@@ -3417,6 +3915,8 @@ document.addEventListener("click", e => {
   if (t.closest("[data-close]")){ closeMenus(); syncExpanded(); return; }
   const theme = t.closest("[data-theme-set]");
   if (theme){ setTheme(theme.dataset.themeSet); return; }
+  const skin = t.closest("[data-skin-set]");
+  if (skin){ setSkin(skin.dataset.skinSet); return; }
   const tool = t.closest("[data-tool]");
   if (tool){
     const k = tool.dataset.tool;
@@ -3429,14 +3929,19 @@ document.addEventListener("click", e => {
     syncExpanded();
     return;
   }
+  const sgm = t.closest("[data-sgmap]");
+  if (sgm){ const p = (S.found || [])[+sgm.dataset.sgmap]; closeSuggest(); if (p) goPlace(p); return; }
   const sg = t.closest("[data-sg]");
   if (sg){
-    const k = sg.dataset.sg, q = $("#finderQ").value, s = (S.suggest || [])[+k];
-    $("#suggest").hidden = true; flag("search-on", false);
-    if (k === "find") { if ($("#finder").requestSubmit) $("#finder").requestSubmit(); else BA.find(q); }
-    else if (k === "here") { const c = parseCoords(q); if (c) gotoPoint(c.lat, c.lon); }
-    else if (s && s.kind === "incident") go(s.it.id);
-    else if (s) gotoPoint(s.lat, s.lon);
+    const k = sg.dataset.sg, q = $("#finderQ").value, here = parseCoords(q);
+    if (k === "find") { findPlaces(q); return; }            // the list stays open and fills with the places found
+    closeSuggest();
+    const place = k[0] === "p" ? (S.found || [])[+k.slice(1)] : null, s = k[0] === "p" ? null : (S.suggest || [])[+k];
+    if (k === "here") { if (here) goPlace(here); }
+    else if (k === "open") { if (here) openPlace(here); }
+    else if (place) openPlace(place);
+    else if (s && s.kind === "incident") openEvent(s.it);
+    else if (s) openPlace(s);
     return;
   }
   const doIt = t.closest("[data-do]");
@@ -3498,10 +4003,12 @@ document.addEventListener("submit", e => {
   else if (t.id === "newSub"){ e.preventDefault(); createSub(); }
   else if (t.matches("form[data-edit]")){ e.preventDefault(); saveEdit(t); }
   else if (t.id === "arcForm") e.preventDefault();
-  else if (t.id === "finder"){        // beforeafter.js answers the search; without it, the map still goes to coordinates
+  else if (t.id === "finder"){        // Enter: coordinates open the section's own view of the place, a name is looked up
     e.preventDefault();
-    $("#suggest").hidden = true; flag("search-on", false);
-    if (!hasBA()){ const c = parseCoords($("#finderQ").value), s = suggestions($("#finderQ").value)[0]; if (c) gotoPoint(c.lat, c.lon); else if (s && s.kind === "incident") go(s.it.id); else toast("لا نتائج"); }
+    const q = $("#finderQ").value.trim(), here = parseCoords(q);
+    if (!q) return;
+    if (here) { closeSuggest(); openPlace(here); }
+    else findPlaces(q);
   }
 });
 document.addEventListener("toggle", e => {       // the group of busy flares remembers whether it is open
@@ -3660,7 +4167,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 37;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 38;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
