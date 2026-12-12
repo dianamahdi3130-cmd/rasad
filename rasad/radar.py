@@ -19,6 +19,7 @@ import logging
 import math
 import os
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -236,15 +237,29 @@ def to_db(img):
 
 # ---------- the ships ----------
 
+def nanmedian(a, axis):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(a, axis=axis)
+
+
 def block_median(db, b):
     """The median of each b x b block (no data left out), and the share of the block with data."""
     H, W = db.shape
     Hb, Wb = H // b, W // b
     a = db[:Hb * b, :Wb * b].reshape(Hb, b, Wb, b).transpose(0, 2, 1, 3).reshape(Hb, Wb, b * b)
-    with np.errstate(all="ignore"):
-        med = np.nanmedian(a, axis=2)
+    med = nanmedian(a, axis=2)
     share = np.isfinite(a).mean(axis=2)
     return med, share
+
+
+def around(med, r):
+    """The median of the (2r+1) x (2r+1) blocks around each block: the water's own level, which a ship
+    of a few hundred metres cannot lift (a long ship can fill most of one 200 m block)."""
+    Hb, Wb = med.shape
+    p = np.pad(med, r, mode="edge")
+    stack = np.stack([p[dy:dy + Hb, dx:dx + Wb] for dy in range(2 * r + 1) for dx in range(2 * r + 1)], axis=2)
+    return nanmedian(stack, axis=2)
 
 
 def grow(mask, r):
@@ -257,12 +272,12 @@ def grow(mask, r):
     return out
 
 
-def land_blocks(med, share, prior=None, rise_db=6.0):
-    """Blocks of land: much brighter than the picture's open water over hundreds of metres, or land in
-    the 1 km mask; grown by two blocks so that the bright coast never counts as ships."""
-    ok = (share > 0.5) & np.isfinite(med)
-    water = float(np.nanpercentile(med[ok], 30)) if ok.any() else -20.0
-    land = ok & (med > water + rise_db)
+def land_blocks(level, share, prior=None, rise_db=6.0):
+    """Blocks of land: much brighter than the picture's open water over a kilometre (`level`, from
+    `around`), or land in the 1 km mask; grown by two blocks so that the bright coast never counts."""
+    ok = (share > 0.5) & np.isfinite(level)
+    water = float(np.nanpercentile(level[ok], 30)) if ok.any() else -20.0
+    land = ok & (level > water + rise_db)
     if prior is not None:
         land |= prior
     return grow(land, 2), water
@@ -274,6 +289,7 @@ def detect(img, g, cfg=None, prior=None):
     db = to_db(img)
     b = int(c["block_px"])
     med, share = block_median(db, b)
+    med = around(med, 2)                       # 1 km of water around each block
     land, water = land_blocks(med, share, prior, c["land_rise_db"])
     H, W = db.shape
     # the water level and the land, back to pixels
@@ -314,13 +330,13 @@ def detect(img, g, cfg=None, prior=None):
     return ships, facts
 
 
-def land_prior(g):
-    """The 1 km land mask on the picture's 200 m blocks (global-land-mask), or None without it."""
+def land_prior(g, b=None):
+    """The 1 km land mask on the picture's blocks (global-land-mask), or None without it."""
     try:
         from global_land_mask import globe
     except Exception:
         return None
-    b = DEFAULTS["block_px"]
+    b = int(b or DEFAULTS["block_px"])
     Hb, Wb = g["H"] // b, g["W"] // b
     rows = (np.arange(Hb) + 0.5) * b
     cols = (np.arange(Wb) + 0.5) * b
@@ -340,10 +356,23 @@ def seen_before(ships, history, km=0.15):
 
 # ---------- pictures for people ----------
 
-def display_jpeg(img, path, scale=2, quality=82):
+def shrink(img, scale):
+    """`scale` times fewer pixels: the water averaged (its speckle calmed, and a lighter file), a bright
+    spot kept as bright as it is (a ship must not fade into the water)."""
+    a = img.astype(np.float32)
+    h, w = a.shape[0] // scale, a.shape[1] // scale
+    a = a[:h * scale, :w * scale].reshape(h, scale, w, scale)
+    valid = a > 0
+    n = valid.sum(axis=(1, 3))
+    mean = np.where(n > 0, (a * valid).sum(axis=(1, 3)) / np.maximum(n, 1), 0)
+    top = a.max(axis=(1, 3))
+    return np.where(top > 200, top, mean)
+
+
+def display_jpeg(img, path, scale=2, quality=78):
     """The picture as the app shows it: grey, water dark, ships white; `scale` times fewer pixels."""
     from PIL import Image
-    a = img[::scale, ::scale].astype(np.float32)
+    a = shrink(img, scale)
     v = np.where(a > 0, np.clip((a - 40) * 255.0 / 180.0, 0, 255), 0).astype(np.uint8)
     Image.fromarray(v, "L").save(path, "JPEG", quality=quality, optimize=True)
 
@@ -429,7 +458,7 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
         log.warning("publication dates: %s", e)
     g = grid(bbox, metres, int(c["tile_px"]))
     log.info("frame %d x %d px at %d m, %d tiles", g["W"], g["H"], metres, len(g["tiles"]))
-    prior = land_prior(g)
+    prior = land_prior(g, c["block_px"])
     report["looked"] = []
     for p in passes[-most_passes:]:
         t0, t1 = p["first"] - dt.timedelta(minutes=2), p["last"] + dt.timedelta(minutes=2)
@@ -454,3 +483,150 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
         report["looked"].append({"pass": p["time"], "facts": facts, "ships": len(ships)})
     save_json(outp / "report.json", report)
     return 0
+
+
+# ---------- in the monitor: a worker beside the checks, the app only ----------
+# The worker keeps its own memory in <state>/radar.json (the passes it handled and their ships, so
+# that a spot seen in the same place on earlier passes is told: a platform, a rock, an anchored ship)
+# and writes what the app shows to .rasad-radar/ (a picture and the ships of each pass, and an index).
+# The check copies those files into the site (publish_files): workers never write the site themselves.
+STAGE = Path(".rasad-radar")
+KEEP_PASSES = 10          # in the app
+LOOK_BACK_H = 48          # passes this recent are fetched when first seen
+
+
+def load_memory(state_dir):
+    try:
+        mem = json.loads((Path(state_dir) / "radar.json").read_text(encoding="utf-8"))
+        return mem if isinstance(mem, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_memory(state_dir, mem):
+    save_json(Path(state_dir) / "radar.json", mem, compact=True)
+
+
+def pass_summary(p, facts, ships, files):
+    return {"id": p["id"], "time": p["time"], "platform": p["platform"], "orbit": p["orbit"],
+            "slices": len(p["slices"]), "ships": len(ships), "facts": facts, **files}
+
+
+def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
+    """One look: the newest pass over the strait not handled yet (or with more pictures than when it
+    was handled) is fetched, its ships found, and its files written for the app. True if one was done."""
+    creds = credentials()
+    if not creds:
+        return False
+    c = dict(DEFAULTS, **(cfg or {}))
+    now = now or dt.datetime.now(UTC)
+    session = session or make_session()
+    token = Token(session, creds)
+    mem = load_memory(state_dir)
+    done = {p["id"]: p for p in mem.get("passes", [])}
+    passes = group_passes(catalog(session, token, c["bbox"], now - dt.timedelta(hours=LOOK_BACK_H), now))
+    def due(p):        # never read, more of it published since, or failed fewer than three times
+        q = done.get(p["id"])
+        if not q:
+            return True
+        if len(p["slices"]) > q.get("slices", 0):
+            return True
+        return bool(q.get("failed")) and q["failed"] < 3 and not q.get("image")
+    todo = [p for p in passes if due(p)]
+    if not todo:
+        return False
+    p = todo[-1]                                     # the newest first: it is what the app needs
+    g = grid(c["bbox"], c["metres"], int(c["tile_px"]))
+    try:
+        img = fetch_picture(session, token, g, p["first"] - dt.timedelta(minutes=2), p["last"] + dt.timedelta(minutes=2))
+    except RadarError:
+        # kept as tried, so that a pass the server will not draw is not asked for every 20 minutes
+        old = done.get(p["id"], {})
+        tried = {"id": p["id"], "time": p["time"], "platform": p["platform"], "orbit": p["orbit"],
+                 "slices": old.get("slices", 0) if old.get("image") else len(p["slices"]),
+                 "failed": int(old.get("failed", 0)) + 1}
+        if old.get("image"):
+            tried = dict(old, failed=tried["failed"])
+        mem["passes"] = sorted([q for q in mem.get("passes", []) if q["id"] != p["id"]] + [tried], key=lambda q: q["time"])[-KEEP_PASSES:]
+        save_memory(state_dir, mem)
+        raise
+    ships, facts = detect(img, g, c, land_prior(g, c["block_px"]))
+    history = [[tuple(s) for s in q.get("spots", [])] for q in mem.get("passes", []) if q["id"] != p["id"]]
+    seen_before(ships, history)
+    stage = Path(stage)
+    stage.mkdir(parents=True, exist_ok=True)
+    pic = f"{p['id']}.jpg"
+    display_jpeg(img, stage / pic)
+    lat0, lon0 = unmerc(g["x0"], g["y1"] - g["H"] * g["step"])
+    lat1, lon1 = unmerc(g["x0"] + g["W"] * g["step"], g["y1"])
+    files = {"image": pic, "data": f"{p['id']}.json", "bounds": [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]]}
+    for s in ships:
+        s.pop("row", None), s.pop("col", None)
+    save_json(stage / files["data"], {"pass": p["time"], "platform": p["platform"], "orbit": p["orbit"],
+                                      "facts": facts, "bounds": files["bounds"], "ships": ships}, compact=True)
+    entry = pass_summary(p, facts, ships, files)
+    entry["spots"] = [[s["lat"], s["lon"]] for s in ships]
+    entry["done_at"] = iso(now)
+    keep = [q for q in mem.get("passes", []) if q["id"] != p["id"]] + [entry]
+    keep.sort(key=lambda q: q["time"])
+    mem["passes"] = keep[-KEEP_PASSES:]
+    save_memory(state_dir, mem)
+    write_index(stage, mem)
+    log.info("radar: pass %s (%s %s) — %d ships, water %.1f dB, data %.0f%%", p["time"], p["platform"],
+             p["orbit"], len(ships), facts["water_db"], facts["data_share"] * 100)
+    return True
+
+
+def write_index(stage, mem):
+    rows = [{k: v for k, v in q.items() if k not in ("spots", "done_at", "failed")}
+            for q in reversed(mem.get("passes", [])) if q.get("image")]
+    save_json(Path(stage) / "index.json", {"generated": iso(dt.datetime.now(UTC)), "bbox": DEFAULTS["bbox"],
+                                           "note": "الرادار يرى السفن ولا يرى النار أو الدخان أو اسم السفينة",
+                                           "passes": rows}, compact=True)
+
+
+def worker(state_dir, interval_min=20, max_minutes=330, stage=STAGE):
+    """Every `interval_min` minutes, one step; quiet without the keys; never stops the loop."""
+    if not credentials():
+        log.info("radar worker: no CDSE keys, nothing to do")
+        return 0
+    end = time.time() + max_minutes * 60
+    while time.time() < end:
+        t0 = time.time()
+        try:
+            while step(state_dir, stage) and time.time() < end:   # a backlog is read one pass after another
+                pass
+        except Exception as e:  # noqa: BLE001 - the next look tries again
+            log.warning("radar worker: %s", e)
+        time.sleep(max(30.0, interval_min * 60 - (time.time() - t0)))
+    return 0
+
+
+def publish_files(site_dir, stage=STAGE):
+    """The check copies the worker's files into the site (<site>/radar/) and drops those of passes no
+    longer listed. Nothing happens before the worker has written an index."""
+    stage, out = Path(stage), Path(site_dir) / "radar"
+    src = stage / "index.json"
+    if not src.exists():
+        return 0
+    try:
+        index = json.loads(src.read_text(encoding="utf-8"))
+    except Exception:
+        return 0
+    out.mkdir(parents=True, exist_ok=True)
+    want = {"index.json"}
+    copied = 0
+    for q in index.get("passes", []):
+        for name in (q.get("image"), q.get("data")):
+            if not name:
+                continue
+            want.add(name)
+            a, b = stage / name, out / name
+            if a.exists() and (not b.exists() or a.stat().st_mtime > b.stat().st_mtime):
+                b.write_bytes(a.read_bytes())
+                copied += 1
+    (out / "index.json").write_bytes(src.read_bytes())
+    for f in out.iterdir():
+        if f.is_file() and f.name not in want:
+            f.unlink()
+    return copied

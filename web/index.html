@@ -159,6 +159,16 @@ input[type=date].field{font-size:14px;padding:6px 8px;color-scheme:inherit}
 .leaflet-popup-content-wrapper{border-radius:var(--r);border:1px solid var(--line)}
 .leaflet-popup-content{margin:12px 14px;font:13.5px/1.6 var(--font-ui)}
 .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+/* the Hormuz radar's card (drawRadar): which pass is on the map, older and newer passes */
+.radar-card{position:absolute;z-index:6;left:calc(max(12px,env(safe-area-inset-left,0px)) + 52px);bottom:40px;max-width:min(430px,calc(100% - 130px));
+  display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:var(--r);background:var(--glass);color:var(--fg);
+  border:1px solid var(--line);box-shadow:var(--shadow-s);font-size:12.5px;line-height:1.55;direction:rtl}
+.radar-card b{font-size:13px}
+.radar-card small{color:var(--muted)}
+.radar-card .rc-nav{display:flex;gap:6px;margin-top:3px}
+.radar-card .rc-nav button{font:inherit;padding:3px 12px;border-radius:var(--r-s);border:1px solid var(--line-2);background:transparent;color:inherit;cursor:pointer}
+.radar-card .rc-nav button:disabled{opacity:.4;cursor:default}
+body.picking .radar-card,body.adding .radar-card,body.tl-on .radar-card{display:none}
 .mapctl{position:absolute;z-index:10;left:max(12px,env(safe-area-inset-left,0px));top:calc(var(--top) + var(--strip) + 12px);display:flex;flex-direction:column;gap:8px}
 .mbtn{width:40px;height:40px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--glass);color:var(--fg);
   box-shadow:var(--shadow-s);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:0;position:relative}
@@ -388,10 +398,14 @@ body.panel-off #panelToggle .ic{transform:rotate(90deg)}
   .dview{order:1}
   .dbody{padding-bottom:calc(var(--hide) + 28px + env(safe-area-inset-bottom,0px))}
   .mapctl,.maptop,.pop{top:calc(var(--top) + var(--strip) + 26px)}
+  /* a small window opens over the sheet and ends above the bar of sections, so all of it can be reached */
+  .pop{z-index:35;max-height:calc(100% - var(--top) - var(--strip) - 26px - var(--navb) - 16px)}
   .maptop{max-width:calc(100vw - 72px)}
   .leaflet-bottom.leaflet-left{bottom:auto;top:calc(var(--top) + var(--strip))}
   .leaflet-control-attribution{border-radius:0 0 6px 0}
   .timebar{left:10px;right:10px;bottom:calc(var(--vis) + 10px);transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
+  .radar-card{left:10px;right:10px;max-width:none;bottom:calc(var(--vis) + var(--navb) + 10px)}
+  body.sheet-full .radar-card{display:none}
   body.sheet-full .timebar{display:none}
   .toast{bottom:calc(var(--vis) + 14px)}
 }
@@ -1306,6 +1320,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="app">
   <div id="mapWrap">
     <div id="map" role="region" aria-label="الخريطة"></div>
+    <div class="radar-card" id="radarCard" hidden role="status" aria-live="polite"></div>
     <div class="mapctl" id="mapCtl" role="toolbar" aria-label="أدوات الخريطة">
       <button class="mbtn" id="layersBtn" type="button" aria-expanded="false" aria-controls="layersMenu" aria-label="طبقات الخريطة" title="طبقات الخريطة"><svg class="ic"><use href="#i-layers"/></svg></button>
       <button class="mbtn" id="legendBtn" type="button" aria-expanded="false" aria-controls="legend" aria-label="مفتاح الرموز" title="مفتاح الرموز"><svg class="ic"><use href="#i-list"/></svg></button>
@@ -1444,7 +1459,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=42"></script>
+<script src="access.js?v=43"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -1565,6 +1580,7 @@ function initMap(){
   S.map = L.map("map", {zoomControl:false, attributionControl:false, worldCopyJump:true}).setView([26.5, 50], 5);
   L.control.attribution({position:"bottomleft", prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'}).addTo(S.map);
   setBase();
+  S.radarLayer = L.layerGroup().addTo(S.map);        // the Hormuz radar picture and its ships (off until asked for)
   S.seaLayer = L.layerGroup().addTo(S.map);          // outlines of the seas the night finder watches (off until asked for)
   S.watchLayer = L.layerGroup().addTo(S.map);        // rings around watched places, under everything tappable
   S.layer = L.layerGroup().addTo(S.map);             // everything tappable: beforeafter.js lifts this whole group while a place is picked
@@ -1723,7 +1739,9 @@ function renderLayers(){
     <h4>علامات رصد</h4>
     <button class="opt box" type="button" role="checkbox" data-ui="flares" ${on(UI.flares !== false)}><span class="mk"></span><span>شعلات أنشط من المعتاد<small>في التطبيق · لا تُرسل إلى القناة</small></span></button>
     <button class="opt box" type="button" role="checkbox" data-ui="rings" ${on(UI.rings !== false)}><span class="mk"></span><span>حلقات مواقعي<small>المواقع التي تراقبها</small></span></button>
-    <button class="opt box" type="button" role="checkbox" data-ui="sea" ${on(UI.sea === true)}><span class="mk"></span><span>تغطية كاشف البحر<small>البحار التي يفحصها كاشف رصد ليلاً</small></span></button>`;
+    <button class="opt box" type="button" role="checkbox" data-ui="sea" ${on(UI.sea === true)}><span class="mk"></span><span>تغطية كاشف البحر<small>البحار التي يفحصها كاشف رصد ليلاً</small></span></button>
+    <h4>رادار هرمز</h4>
+    <button class="opt box" type="button" role="checkbox" data-ui="radar" ${on(UI.radar === true)}><span class="mk"></span><span>صورة الرادار والسفن في المضيق<small><bdi dir="ltr">Sentinel-1</bdi> · يرى السفن ولا يرى النار · في التطبيق فقط</small></span></button>`;
 }
 function legendHTML(){
   const mark = (cls, size = 16) => `<div class="fire ${cls}" style="width:${size}px;height:${size}px"></div>`;
@@ -1900,7 +1918,7 @@ async function load(){
     }
     if (S.locked) return;
     S.failed = 0;
-    renderChips(); render(); renderStatus(); renderTab(); watchBadge(); drawSea(); setStrip();
+    renderChips(); render(); renderStatus(); renderTab(); watchBadge(); drawSea(); drawRadar(); setStrip();
     if (!S.loaded) route();
     else keepFresh();   // keep the open incident fresh
     S.loaded = true;
@@ -3240,6 +3258,67 @@ function drawSea(){          // the seas the night finder watches (meta.sea_watc
   const colour = getComputedStyle(document.documentElement).getPropertyValue("--data").trim() || "#40d6ec";
   for (const b of boxes) L.rectangle([[b.bbox[1], b.bbox[0]], [b.bbox[3], b.bbox[2]]], {color: colour, weight:1, opacity:.7, fill:false, interactive:false}).addTo(S.seaLayer);
 }
+/* ---------- the Hormuz radar (rasad/radar.py): Sentinel-1's newest passes over the strait, the app only ---------- */
+// A picture of the strait every day or two, near 05:15 and 17:15 Baghdad, published one to four hours later;
+// ships are bright points on the dark water. The radar shows no fire, no smoke and no name: the card says so.
+const RADAR = {index: null, at: 0, pick: 0, data: {}, sig: ""};
+async function radarGet(name){
+  return S.mode === "private" ? access().fetch(name, {cache:"no-store"}) : fetch(name, {cache:"no-store"});
+}
+async function radarIndex(){
+  if (RADAR.index && Date.now() - RADAR.at < 10 * 60e3) return RADAR.index;
+  try { const r = await radarGet("radar/index.json?t=" + Date.now()); RADAR.index = r.ok ? await r.json() : {passes: []}; }
+  catch { RADAR.index = RADAR.index || {passes: []}; }
+  RADAR.at = Date.now();
+  return RADAR.index;
+}
+async function radarShips(p){
+  if (RADAR.data[p.id]) return RADAR.data[p.id];
+  try { const r = await radarGet("radar/" + p.data); RADAR.data[p.id] = r.ok ? ((await r.json()).ships || []) : []; }
+  catch { RADAR.data[p.id] = []; }
+  return RADAR.data[p.id];
+}
+const radarSat = p => String(p.platform || "Sentinel-1").replace(/sentinel-(\w+)/i, (m, x) => "Sentinel-" + x.toUpperCase());
+const radarWhen = p => `${dayAr(p.time)} ${clock(p.time)} بغداد`;
+function radarShipHTML(s, p){
+  const before = +s.seen_before || 0;
+  return `<b>هدف في صورة الرادار</b><br>طوله التقريبي ${s.len_m} م<br>
+    ${before ? `ظهر في الموضع نفسه في ${plural(before, "مرور سابق", "مرورين سابقين", "مرورات سابقة", "مروراً سابقاً")}: قد يكون منصة أو صخرة أو سفينة راسية<br>` : ""}
+    <span dir="ltr">${(+s.lat).toFixed(4)}, ${(+s.lon).toFixed(4)}</span><br><small>${bidi(radarSat(p))} · ${radarWhen(p)}</small>`;
+}
+function renderRadarCard(p, n){
+  const card = $("#radarCard");
+  if (!card) return;
+  card.hidden = false;
+  if (!p){ setHTML(card, `<b>رادار هرمز</b><span>لا توجد صورة رادار بعد. تظهر هنا بعد ساعات من مرور القمر.</span>`); return; }
+  setHTML(card, `<b>رادار هرمز · ${plural(+p.ships || 0, "هدف واحد", "هدفان", "أهداف", "هدفاً")}</b>
+    <span>${bidi(radarSat(p))} · ${radarWhen(p)}</span>
+    <span class="rc-nav"><button type="button" data-radar="older"${RADAR.pick >= n - 1 ? " disabled" : ""}>‹ أقدم</button><button type="button" data-radar="newer"${RADAR.pick <= 0 ? " disabled" : ""}>أحدث ›</button></span>
+    <small>صورة رادار: ترى السفن، ولا ترى النار أو الدخان أو اسم السفينة.</small>`);
+}
+async function drawRadar(){
+  if (!S.map || !S.radarLayer) return;
+  const card = $("#radarCard");
+  if (UI.radar !== true){ S.radarLayer.clearLayers(); RADAR.sig = ""; if (card) card.hidden = true; return; }
+  const index = await radarIndex();
+  if (UI.radar !== true) return;                    // switched off while it was read
+  const passes = (Array.isArray(index.passes) ? index.passes : []).filter(p => p && p.image && Array.isArray(p.bounds) && p.bounds.length === 2);
+  RADAR.pick = Math.min(Math.max(0, RADAR.pick), Math.max(0, passes.length - 1));
+  const p = passes[RADAR.pick];
+  renderRadarCard(p, passes.length);
+  const sig = p ? p.id : "none";
+  if (sig === RADAR.sig) return;
+  RADAR.sig = sig; S.radarLayer.clearLayers();
+  if (!p) return;
+  L.imageOverlay("radar/" + p.image, p.bounds, {opacity: .9, interactive: false, className: "radar-img"}).addTo(S.radarLayer);
+  const ships = await radarShips(p);
+  if (RADAR.sig !== sig || UI.radar !== true) return;
+  for (const s of ships){
+    if (!Number.isFinite(+s.lat) || !Number.isFinite(+s.lon)) continue;
+    L.circleMarker([+s.lat, +s.lon], {radius: 7, weight: 2, fill: false, color: (+s.seen_before || 0) > 0 ? "#9fb0c8" : "#ffd60a"})
+      .bindPopup(radarShipHTML(s, p)).addTo(S.radarLayer);
+  }
+}
 function savePlace(name, lat, lon, km){
   const list = lsGet("firms-places", []), all = Array.isArray(list) ? list : [];
   const me = {name: String(name).trim().slice(0, 80), lat: +lat.toFixed(5), lon: +lon.toFixed(5), half: 2, seen: Date.now()};
@@ -3795,7 +3874,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=42", "beforeafter.js?v=42", "thermal.js?v=42"];
+const TOOLS = ["imagery.js?v=43", "beforeafter.js?v=43", "thermal.js?v=43"];
 function loadTools(){
   if ((hasBA() && hasTH()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -3861,6 +3940,8 @@ document.addEventListener("click", e => {
   if (!t.closest(".menu,.pop,#toolsBtn,#acctBtn,#layersBtn,#legendBtn,#finder,#searchBtn") && closeMenus()) syncExpanded();   // a tap outside closes the small windows
   const flare = t.closest("[data-flare]");
   if (flare){ showFlare(flare.dataset.flare); return; }
+  const rbtn = t.closest("[data-radar]");             // the radar card: an older or a newer pass
+  if (rbtn && !rbtn.disabled){ RADAR.pick += rbtn.dataset.radar === "older" ? 1 : -1; drawRadar(); return; }
   const card = t.closest("[data-id]");
   if (card && card.dataset.id){ go(card.dataset.id); return; }
   if (t.closest("#impBtn")){ S.important = !S.important; render(); return; }
@@ -3908,8 +3989,8 @@ document.addEventListener("click", e => {
   const ui = t.closest("[data-ui]");
   if (ui){
     const k = ui.dataset.ui;
-    UI[k] = k === "sea" ? UI[k] !== true : UI[k] === false;        // the coverage outlines start off, the others start on
-    saveUI(); renderLayers(); S.flareSig = S.watchSig = null; drawMarkers(); drawWatch(); drawSea();
+    UI[k] = k === "sea" || k === "radar" ? UI[k] !== true : UI[k] === false;        // the coverage outlines and the radar start off, the others on
+    saveUI(); renderLayers(); S.flareSig = S.watchSig = null; drawMarkers(); drawWatch(); drawSea(); drawRadar();
     return;
   }
   if (t.closest("[data-close]")){ closeMenus(); syncExpanded(); return; }
@@ -4167,7 +4248,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 42;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 43;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {

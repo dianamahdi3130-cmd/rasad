@@ -31,15 +31,16 @@ closed=""
 media_pid=""
 picture_pid=""
 satpic_pid=""
+radar_pid=""
 geo_pid=""
 last_geo=-600
 
 cleanup_workers() {
   local pid
-  for pid in "$media_pid" "$picture_pid" "$satpic_pid" "$geo_pid"; do
+  for pid in "$media_pid" "$picture_pid" "$satpic_pid" "$radar_pid" "$geo_pid"; do
     [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
   done
-  for pid in "$media_pid" "$picture_pid" "$satpic_pid" "$geo_pid"; do
+  for pid in "$media_pid" "$picture_pid" "$satpic_pid" "$radar_pid" "$geo_pid"; do
     [ -n "$pid" ] && wait "$pid" 2>/dev/null || true
   done
 }
@@ -81,6 +82,19 @@ start_satpic_worker() {
   satpic_pid=$!
 }
 start_satpic_worker
+
+# The Hormuz radar (Sentinel-1, the app only): every 20 minutes it asks the Copernicus Data Space
+# for a new pass over the strait; the check copies its files into the site. Quiet without its keys.
+start_radar_worker() {
+  local left=$(( (end - SECONDS) / 60 ))
+  [ "$left" -gt 0 ] || return 0
+  [ -n "${CDSE_CLIENT_ID:-}" ] && [ -n "${CDSE_CLIENT_SECRET:-}" ] || return 0
+  timeout --signal=TERM --kill-after=5s "$((left * 60))s" \
+    python -m rasad --state _state --site _site radar-worker --interval 20 --max-minutes "$left" \
+    >> .rasad-radar-worker.log 2>&1 &
+  radar_pid=$!
+}
+start_radar_worker
 
 # a finished video (.rasad-media/<job>/result.json) that a post waits for (listed by the check in
 # .rasad-media/awaited): true once per job. `hurried` holds the jobs and sea pictures that already
@@ -143,6 +157,12 @@ while [ "$SECONDS" -lt "$end" ]; do
     tail -n 5 .rasad-satpic-worker.log 2>/dev/null || true
     wait "$satpic_pid" 2>/dev/null || true
     start_satpic_worker
+  fi
+  if [ -n "$radar_pid" ] && ! kill -0 "$radar_pid" 2>/dev/null; then
+    echo "the radar worker stopped; starting it again (last lines of its log:)"
+    tail -n 5 .rasad-radar-worker.log 2>/dev/null || true
+    wait "$radar_pid" 2>/dev/null || true
+    start_radar_worker
   fi
 
   # Slow Overpass queries never delay publishing or the next satellite check.

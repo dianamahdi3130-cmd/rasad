@@ -229,7 +229,8 @@ test("the app adds its tool scripts itself, with one version shared by the page 
   const shell = /const SHELL = \[([^\]]*)\]/.exec(sw)[1];
   for (const file of ["imagery.js", "beforeafter.js", "thermal.js", "access.js"]) assert.ok(!shell.includes(file), file + " is not pre-cached with the shell");
   assert.match(sw, /LATER\.map\(file => c\.add\(file\)\.catch\(/, "each is tried on its own, and a failure stops nothing");
-  assert.match(sw, /includes\("\/api\/"\) \|\| url\.pathname\.includes\("\/clips\/"\)\) return;/, "the door's answers and the clips are never kept");
+  assert.match(sw, /includes\("\/api\/"\) \|\| url\.pathname\.includes\("\/clips\/"\) \|\| url\.pathname\.includes\("\/radar\/"\)\) return;/,
+    "the door's answers, the clips and the radar pictures are never kept");
   // the page knows its own version, to tell when the site has a newer one (an installed app stays open for days)
   assert.ok(html.includes(`const APP_V = ${version};`), "APP_V in index.html is the same number");
   const newer = new Function("APP_V", "return " + /function newerVersion\(swText\)\{[^\n]*\}/.exec(html)[0])(+version);

@@ -119,6 +119,10 @@ def main(argv=None):
     p.add_argument("--interval", type=float, default=60, help="seconds between looks at the queue")
     p.add_argument("--max-minutes", type=float, default=340, help="worker lifetime in minutes")
     p.add_argument("--once", action="store_true", help="do at most one picture")
+    p = sub.add_parser("radar-worker", help="the Hormuz radar (Sentinel-1) in the background: the app only")
+    p.add_argument("--interval", type=float, default=20, help="minutes between looks for a new pass")
+    p.add_argument("--max-minutes", type=float, default=330, help="worker lifetime in minutes")
+    p.add_argument("--once", action="store_true", help="one look, then stop")
     p = sub.add_parser("timelapse", help="every clear Sentinel-2 pass of a place as a film (by hand)")
     p.add_argument("--lat", type=float, required=True)
     p.add_argument("--lon", type=float, required=True)
@@ -267,6 +271,12 @@ def main(argv=None):
         from .satpic import run_worker
         run_worker(cfg, args.interval, args.max_minutes, args.once)
         return
+    if args.cmd == "radar-worker":
+        from . import radar
+        if args.once:
+            radar.step(cfg["_state_dir"])
+            return
+        return radar.worker(cfg["_state_dir"], args.interval, args.max_minutes)
     if args.cmd == "timelapse":
         from .satpic import timelapse
         marks = []

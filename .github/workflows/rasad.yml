@@ -106,6 +106,9 @@ jobs:
           FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # the Hormuz radar (Sentinel-1 from the Copernicus Data Space), the app only
+          CDSE_CLIENT_ID: ${{ secrets.CDSE_CLIENT_ID }}
+          CDSE_CLIENT_SECRET: ${{ secrets.CDSE_CLIENT_SECRET }}
           RASAD_EVERY_SECONDS: "150"
           RASAD_LOOP_MINUTES: "335"
           RASAD_GEO_BUDGET: "150"
