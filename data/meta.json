@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T01:41:52Z",
- "scan_started": "2026-12-12T01:41:38Z",
- "scan_finished": "2026-12-12T01:41:52Z",
- "scan_duration_s": 14.3,
+ "generated": "2026-12-12T01:52:55Z",
+ "scan_started": "2026-12-12T01:52:17Z",
+ "scan_finished": "2026-12-12T01:52:55Z",
+ "scan_duration_s": 38.3,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 7,
+ "detections_this_run": 15,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2026-12-12T01:30:00Z",
-   "checked": 16,
+   "checked": 6,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,11 +306,11 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-12T01:20:00Z",
-   "checked": 0,
+   "latest": "2026-12-12T01:45:00Z",
+   "checked": 6,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 5,
+   "read": 1,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-12T00:56:22Z",
+   "latest": "2026-12-12T01:30:31Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -360,16 +360,16 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 2,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 2,
-   "pending": 222,
+   "detections": 0,
+   "pending": 215,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-11T09:30:00Z",
+   "latest": null,
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T01:20:00Z",
+   "last": "2026-12-12T01:30:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
@@ -475,14 +475,14 @@
    "id": "flare-9172d003eb",
    "lat": 25.1858,
    "lon": 49.312,
-   "label": "محطة كهرباء (غاز) (Uthmaniyah Power Plant)",
+   "label": "محطة كهرباء (غاز) (Faras Power Plant)",
    "first": "2026-12-09T15:00:00Z",
    "last": "2026-12-10T22:50:00Z",
    "peak": 177.6,
    "typical": 15.9,
    "pictures": 17,
    "strong": 17,
-   "text": "اشتعلت الشعلة في محطة كهرباء (غاز) (⁨Uthmaniyah Power Plant⁩‏) أكثر من المعتاد: رمز حريق في 17 صورة خلال 3 ساعات، منها 17 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "text": "اشتعلت الشعلة في محطة كهرباء (غاز) (⁨Faras Power Plant⁩‏) أكثر من المعتاد: رمز حريق في 17 صورة خلال 3 ساعات، منها 17 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-9172d003eb-1ab77980d853.mp4",
    "snap": "clips/flare-9172d003eb-1ab77980d853.jpg",
    "clip_note": null
