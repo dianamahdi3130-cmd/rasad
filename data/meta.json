@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T00:01:57Z",
- "scan_started": "2026-12-12T00:01:31Z",
- "scan_finished": "2026-12-12T00:01:57Z",
- "scan_duration_s": 26.0,
- "scan_partial": false,
+ "generated": "2026-12-12T00:11:00Z",
+ "scan_started": "2026-12-12T00:10:01Z",
+ "scan_finished": "2026-12-12T00:11:00Z",
+ "scan_duration_s": 59.5,
+ "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 6,
+ "detections_this_run": 5,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,26 +297,26 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-11T23:45:00Z",
-   "checked": 8,
+   "latest": "2026-12-12T00:00:00Z",
+   "checked": 0,
    "missing": 0,
-   "pending": 0,
+   "pending": 16,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-11T23:40:00Z",
-   "checked": 0,
-   "missing": 0,
-   "pending": 0,
-   "pending_recent": 0,
-   "scan_complete": true,
+   "latest": "2026-12-11T23:50:00Z",
+   "checked": 20,
+   "missing": 20,
+   "pending": 28,
+   "pending_recent": 16,
+   "scan_complete": false,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 23,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-11T23:23:54Z",
+   "latest": "2026-12-11T23:48:05Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 2,
-   "pending": 288,
+   "detections": 5,
+   "pending": 281,
    "targets": 4,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-11T00:20:00Z",
+   "latest": "2026-12-11T01:00:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
