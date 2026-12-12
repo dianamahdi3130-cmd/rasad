@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T00:38:58Z",
- "scan_started": "2026-12-12T00:38:16Z",
- "scan_finished": "2026-12-12T00:38:58Z",
- "scan_duration_s": 42.6,
+ "generated": "2026-12-12T00:40:28Z",
+ "scan_started": "2026-12-12T00:39:45Z",
+ "scan_finished": "2026-12-12T00:40:28Z",
+ "scan_duration_s": 43.4,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 39,
+ "detections_this_run": 35,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,6 +294,18 @@
   }
  ],
  "sources": {
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2026-12-12T00:20:00Z",
+   "checked": 12,
+   "missing": 0,
+   "pending": 0,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": false
+  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
@@ -303,20 +315,8 @@
    "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": false
-  },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2026-12-12T00:20:00Z",
-   "checked": 20,
-   "missing": 0,
-   "pending": 12,
-   "pending_recent": 0,
-   "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 5,
-   "pending": 264,
+   "detections": 3,
+   "pending": 262,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-11T03:40:00Z",
+   "latest": "2026-12-12T00:10:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },

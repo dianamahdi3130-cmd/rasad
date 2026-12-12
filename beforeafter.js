@@ -613,7 +613,7 @@ BA.hide = function () {
 };
 BA.isOpen = () => !!(sheet() && !sheet().hidden) || !!(home() && !home().hidden);
 BA.busy = () => picking || BA.isOpen();
-BA.leave = function () { stopPick(); BA.hide(); };          // the app moved to another screen
+BA.leave = function () { stopPick(); BA.hide(); here = null; };          // the app moved to another screen
 BA.escape = function () { if (picking) BA.cancelPick(); else BA.back(); };
 BA.back = function () { setRoute(from || ""); };
 // from the app: remember where the user was, then open
@@ -895,7 +895,7 @@ function onHomeClick(e) {
   from = "ba";
   setRoute(routeOf({lat, lon: lng, half: 2}));
 }
-function showChooser(results, note) {
+function showChooser() {
   BA.hide();
   const s = home() || sheet(), saved = places(), recent = store.get(KEYS.recent, []).filter(r => !saved.some(p => samePlace(p, r)));
   const seen = viewBox();
@@ -905,25 +905,23 @@ function showChooser(results, note) {
       <span class="ba-kicker">${ICON.map}<span>مساحة العمل</span></span>
       <b class="ba-title">صور الأقمار الصناعية</b>
       <span class="ba-srcs"><bdi dir="ltr">Sentinel-2 · 10 m</bdi><bdi dir="ltr">Landsat 8/9 · 30 m</bdi></span>
-      <p class="ba-tap">${ICON.pin}<span>اضغط على أي نقطة في الخريطة لعرض صورها، أو اختر طريقة أخرى.</span></p>
+      ${here ? hereCard() : `<p class="ba-tap">${ICON.pin}<span>اضغط على أي نقطة في الخريطة لعرض صورها، أو اختر طريقة أخرى.</span></p>`}
     </div>` : `<div class="ba-top"><button class="ba-btn" type="button" data-act="back">${ICON.back}<span>رجوع</span></button>
       <div class="ba-head"><b class="ba-title">صور الأقمار · قبل وبعد</b></div></div>`}
     <div class="ba-main ba-plain"><div class="ba-pick">
+      ${docked ? "" : hereCard()}
       <p class="ba-note">تصفّح صور القمر الأوروبي <bdi dir="ltr">Sentinel-2</bdi> لأي موقع وأي تاريخ، وقارن صورة قبل الحدث بصورة بعده: تظهر آثار الحريق والاسوداد والتغيّر في المباني الكبيرة، والدخان واللهب لحظة الالتقاط.</p>
       <div class="ba-ways">
         <button class="ba-way" type="button" data-act="pick">${ICON.pin}<b>اختر موقعاً من الخريطة</b><small>اضغط على النقطة: مربع 4 كم حولها</small></button>
         <button class="ba-way" type="button" data-act="draw">${ICON.draw}<b>ارسم منطقة</b><small>مستطيل حول ما تريد، حتى 80 كم</small></button>
         <button class="ba-way" type="button" data-act="here">${ICON.here}<b>صوّر ما أراه</b><small>${esc(viewText(seen) || "المنطقة الظاهرة في الخريطة الآن")}</small></button>
       </div>
-      <form class="ba-search" id="baSearch"><input id="baQuery" type="search" enterkeyhint="search" placeholder="اسم مكان، أو إحداثيات مثل 26.23, 50.83" autocomplete="off"><button class="ba-btn" type="submit">بحث</button></form>
-      <div id="baResults">${note ? `<p class="ba-note">${esc(note)}</p>` : ""}${(results || []).map((p, i) => placeRow(p, i, "found")).join("")}</div>
       ${saved.length ? `<h3>المواقع المحفوظة (قائمة المراقبة)</h3>${saved.map((p, i) => placeRow(p, i, "saved")).join("")}` : ""}
       ${recent.length ? `<h3>فتحتها مؤخراً</h3>${recent.map((p, i) => placeRow(p, i, "recent")).join("")}` : ""}
       <div class="ba-help"><b>ما الذي يظهر؟</b> كل نقطة في الصورة 10 أمتار على الأرض، ويمر القمر كل يومين إلى خمسة أيام. تظهر التغيّرات الكبيرة (خزانات، حظائر طائرات، مساحات محترقة)، ولا يظهر مبنى صغير أو مركبة واحدة. الصور تُظهر التغيّر المرصود ولا تحدد سببه.</div>
     </div></div></div>`;
   if (s === home()) homeOpen(true); else s.hidden = false;
   s.scrollTop = 0;
-  el("#baSearch").addEventListener("submit", e => { e.preventDefault(); search(el("#baQuery").value); });
   watch(saved);
 }
 // The saved places are a watch list: each one shows the date of its newest pass, marked when it
@@ -942,24 +940,16 @@ async function watch(saved) {
     } catch (e) { /* the row simply stays without a date */ }
   }));
 }
-async function search(text) {
-  const here = parsePlace(text);
-  if (here) { setRoute(routeOf({...here, half: 2})); return; }
-  const q = String(text || "").trim();
-  if (q.length < 2) return;
-  el("#baResults").innerHTML = `<p class="ba-note">جارٍ البحث…</p>`;
-  let found = null;
-  try {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
-    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=ar&q=" + encodeURIComponent(q), {signal: ctl.signal});
-    clearTimeout(timer);
-    if (r.ok) found = (await r.json()).map(x => ({lat: +x.lat, lon: +x.lon, name: String(x.display_name || "").split(/[،,]\s*/).slice(0, 3).join("، ")}))
-      .filter(p => isFinite(p.lat) && isFinite(p.lon) && Math.abs(p.lat) <= 75);
-  } catch (e) { found = null; }
-  if (!BA.isOpen() || V) return;
-  if (!found) showChooser([], "تعذّر البحث الآن. اختر الموقع من الخريطة أو اكتب الإحداثيات.");
-  else showChooser(found, found.length ? "" : "لا نتائج. جرّب اسماً آخر أو اختر الموقع من الخريطة.");
-  el("#baQuery").value = q;
+// The place the map went to from the search at the top (BA.show): first in the workspace, to open
+// its pictures or draw an area around it. Nothing is put on the map for it (the owner, 11 Dec 2026).
+let here = null;
+function hereCard() {
+  if (!here) return "";
+  const ll = `${here.lat.toFixed(4)}, ${here.lon.toFixed(4)}`;
+  return `<div class="ba-here"><span class="ba-kicker">${ICON.pin}<span>الموقع على الخريطة</span></span>
+      <b>${here.name ? ltr(here.name) : `<bdi dir="ltr">${ll}</bdi>`}</b>${here.name ? `<small dir="ltr">${ll}</small>` : ""}
+      <div class="ba-hereacts"><button class="ba-btn primary" type="button" data-act="open" data-lat="${here.lat}" data-lon="${here.lon}" data-half="2" data-name="${esc(here.name || "")}">اعرض صور هذا المكان</button>
+      <button class="ba-btn" type="button" data-act="draw">ارسم منطقة حوله</button></div></div>`;
 }
 
 /* ------------------------------------------------------------------ the viewer */
@@ -3035,7 +3025,7 @@ function onClick(e) {
   if (act === "draw") return BA.startPick("area");
   if (act === "here") return BA.here();
   if (act === "open") return setRoute(routeOf({lat: +t.dataset.lat, lon: +t.dataset.lon, half: +t.dataset.half || 2, name: t.dataset.name}));
-  if (act === "show") return BA.pin(+t.dataset.lat, +t.dataset.lon, t.dataset.name);
+  if (act === "show") return BA.show(+t.dataset.lat, +t.dataset.lon, t.dataset.name);
   if (act === "forget") { const list = places(); list.splice(+t.dataset.i, 1); store.set(KEYS.places, list); return showChooser(); }
   if (!v) return;
   if (act === "look") setShow(t.dataset.look);
@@ -3103,43 +3093,31 @@ function regrid() {
   renderMeasure(); renderPixel();
   loadPair();
 }
-// The search field at the top of the app: any place, with or without a fire. Coordinates open the
-// comparison at once; a name lists what was found, each to compare or to see on the map.
-BA.find = function (text) {
-  const q = String(text || "").trim();
-  if (!q) return;
-  const cur = decodeURIComponent(location.hash.slice(1));
-  if (!cur.startsWith("ba")) from = cur;
-  setRoute("ba");
-  const box = el("#baQuery");
-  if (box) box.value = q;
-  search(q);
+// From the search at the top of the app (index.html): a place's pictures at once…
+BA.open = function (p) {
+  if (!p || !isFinite(+p.lat) || !isFinite(+p.lon)) return;
+  BA.go(routeOf({lat: +p.lat, lon: +p.lon, half: +p.half || 2, name: p.name || ""}));
 };
-// show a place on the app's own map, with a pin that offers the comparison
-let pinLayer = null;
-BA.pin = function (lat, lon, name) {
-  from = "";
-  setRoute("");
-  if (!S.map || !root.L) return;
-  if (!pinLayer) pinLayer = root.L.layerGroup().addTo(S.map);
-  pinLayer.clearLayers();
-  const card = document.createElement("div");
-  card.className = "ba-pin";
-  card.innerHTML = `<b>${ltr(name || `${lat.toFixed(4)}, ${lon.toFixed(4)}`)}</b><small dir="ltr">${lat.toFixed(4)}, ${lon.toFixed(4)}</small>
-    <button class="btn ba-btn primary" type="button">صور الأقمار: قبل وبعد</button>`;
-  card.querySelector("button").onclick = () => BA.go(routeOf({lat, lon, half: 2, name: name || ""}));
-  root.L.marker([lat, lon]).addTo(pinLayer).bindPopup(card, {closeButton: false}).openPopup();
-  S.map.setView([lat, lon], 13, {animate: false});
+// …or the map goes there, in this section: no pin and no arrow on the map (the owner, 11 Dec 2026), the
+// workspace offers the place first, and a tap on the map still opens any point's pictures.
+BA.show = function (lat, lon, name, zoom) {
+  if (!isFinite(+lat) || !isFinite(+lon)) return;
+  here = {lat: +lat, lon: +lon, name: name || ""};
+  const cur = decodeURIComponent(location.hash.slice(1));
+  if (cur !== "ba") BA.go("ba"); else showChooser();
+  if (S.map && S.map.setView) {
+    if (typeof centreOn === "function") centreOn(here.lat, here.lon, zoom || 14, false);
+    else S.map.setView([here.lat, here.lon], zoom || 14, {animate: false});
+  }
+  if (typeof flashPoint === "function") flashPoint(here.lat, here.lon, 150);
 };
 // Sentinel-2 sees 10 m per point at best. For the finer detail of a place (buildings, tanks,
 // vehicles) the app's map has Esri's high-detail picture (about 0.5 m in most of the region, a mosaic
 // of older dates, its date not given): the place opens there, pinned, as near as the picture goes.
 BA.hires = function (v) {
   const n = v.grid ? v.grid.size : 0, [lat, lon] = n ? I.gridPoint(v.grid, v.cx * n, v.cy * n) : [v.lat, v.lon];
-  const name = v.title || "";
-  BA.pin(lat, lon, name);
   if (typeof pickBase === "function") pickBase("sat");
-  if (S.map) S.map.setView([lat, lon], 18, {animate: false});
+  BA.show(lat, lon, v.title || "", 18);
   toast("صورة عالية التفاصيل (نحو نصف متر) من خريطة Esri، تاريخها غير محدد وقد تكون أقدم من صور القمر الأوروبي");
 };
 BA.init = function () {
@@ -3153,10 +3131,7 @@ BA.init = function () {
     document.head.appendChild(style);
   }
   const finder = el("#finder");
-  if (finder) {
-    finder.hidden = false;
-    finder.addEventListener("submit", e => { e.preventDefault(); const q = el("#finderQ"); BA.find(q.value); if (q.blur) q.blur(); });
-  }
+  if (finder) finder.hidden = false;           // the app's search answers in this section too (index.html → renderSuggest)
   s.addEventListener("click", onClick);
   s.addEventListener("keydown", e => {                // the date cards are buttons for the keyboard too
     if ((e.key === "Enter" || e.key === " ") && e.target && e.target.dataset && e.target.dataset.act === "side") { e.preventDefault(); onClick(e); }
@@ -3175,7 +3150,7 @@ BA.init = function () {
 // Everything this screen needs, in the page's own colours (its CSS variables, dark and light), so
 // it does not depend on rules in index.html. The picture's surroundings are always dark.
 const STYLE = `
-.ba-app,.ba-picktools,.ba-pin,.ba-filmname{--b:var(--bg,#0a101c);--s:var(--surface,#111a2b);--s2:var(--surface-2,#18233a);--l:var(--line,#24314c);--f:var(--fg,#e8edf6);--m:var(--muted,#93a0b8);--a:var(--accent,#ff7a1a);--g0:var(--ok,#3ddc97);--g1:var(--check,#f2c94c);--g2:var(--sure,#ff4d4f);--w:var(--likely,#ff9f1c);--ui:var(--font-ui,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif);--dp:var(--font-display,var(--font-ui,system-ui,sans-serif))}
+.ba-app,.ba-picktools,.ba-filmname{--b:var(--bg,#0a101c);--s:var(--surface,#111a2b);--s2:var(--surface-2,#18233a);--l:var(--line,#24314c);--f:var(--fg,#e8edf6);--m:var(--muted,#93a0b8);--a:var(--accent,#ff7a1a);--g0:var(--ok,#3ddc97);--g1:var(--check,#f2c94c);--g2:var(--sure,#ff4d4f);--w:var(--likely,#ff9f1c);--ui:var(--font-ui,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif);--dp:var(--font-display,var(--font-ui,system-ui,sans-serif))}
 #baSheet{padding-bottom:0;overflow:hidden}
 .ba-filmname{display:flex;flex-direction:column;gap:10px;width:min(520px,92vw);margin:0 auto;text-align:start;direction:rtl;font:15px/1.6 var(--font-ui,system-ui)}
 .ba-filmname label{font-weight:700}
@@ -3225,7 +3200,7 @@ const STYLE = `
 .ba-docked .ba-way{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"i b" "i s";align-content:center;row-gap:0;padding:12px 14px;
   transition:border-color .15s,background .15s}
 .ba-docked .ba-way:hover{border-color:color-mix(in srgb,var(--a) 55%,var(--l));background:color-mix(in srgb,var(--a) 6%,var(--s))}
-.ba-docked .ba-pick>.ba-note:first-child{display:none}
+.ba-docked .ba-pick>.ba-note:first-child,.ba-docked .ba-here+.ba-note{display:none}
 .ba-hero{position:relative;padding:20px 16px 16px;margin-bottom:14px;border-bottom:1px solid var(--l);
   background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--a) 16%,transparent),transparent 60%),linear-gradient(180deg,var(--s),transparent)}
 .ba-kicker{display:inline-flex;align-items:center;gap:6px;color:var(--a);font-size:12px;font-weight:700;letter-spacing:.4px}
@@ -3400,8 +3375,11 @@ body.ba-home .leaflet-container{cursor:crosshair}
 .ba-way b{grid-area:b;font:700 15.5px/1.4 var(--dp)}
 .ba-way small{grid-area:s;color:var(--m);font-size:12.5px;line-height:1.5}
 .ba-app .ba-pick h3{font:700 16px/1.5 var(--dp);margin:18px 0 8px}
-.ba-app .ba-search{display:flex;gap:8px;margin:12px 0}
-.ba-app .ba-search input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--f);background:var(--s);border:1px solid var(--l);border-radius:10px;padding:10px 12px}
+.ba-here{display:flex;flex-direction:column;gap:4px;margin:12px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--a) 50%,var(--l));border-radius:14px;
+  background:color-mix(in srgb,var(--a) 7%,var(--s))}
+.ba-here b{font:700 16px/1.45 var(--dp);overflow-wrap:anywhere}
+.ba-here small{color:var(--m);font-size:12.5px;unicode-bidi:isolate;text-align:start}
+.ba-hereacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .ba-app .ba-place{display:flex;align-items:center;gap:8px;background:var(--s);border:1px solid var(--l);border-radius:12px;padding:4px 10px 4px 4px;margin-bottom:8px}
 .ba-app .ba-place .t{flex:1;min-width:0;border:0;background:none;text-align:start;padding:6px 4px}
 .ba-app .ba-place b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3409,8 +3387,6 @@ body.ba-home .leaflet-container{cursor:crosshair}
 .ba-app .ba-place .new{display:block;color:var(--m);font-size:12.5px}
 .ba-app .ba-place .new.fresh{color:var(--g0);font-weight:600}
 .ba-place .ba-btn{min-height:36px;padding:4px 9px;font-size:12.5px}
-.ba-pin{display:flex;flex-direction:column;gap:6px;direction:rtl;min-width:170px;font:14px var(--ui)}
-.ba-pin small{color:#667}
 /* on the map while choosing */
 .ba-picktools{position:fixed;z-index:1600;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:8px;direction:rtl;padding:12px max(14px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:var(--b);color:var(--f);border-top:1px solid var(--l);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.35);font:15px/1.5 var(--ui)}
 .ba-pt-row{display:flex;align-items:center;gap:8px}
