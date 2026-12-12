@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T00:42:41Z",
- "scan_started": "2026-12-12T00:42:15Z",
- "scan_finished": "2026-12-12T00:42:41Z",
- "scan_duration_s": 26.3,
+ "generated": "2026-12-12T00:53:46Z",
+ "scan_started": "2026-12-12T00:53:28Z",
+ "scan_finished": "2026-12-12T00:53:46Z",
+ "scan_duration_s": 18.4,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 8,
+ "detections_this_run": 62,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2026-12-12T00:30:00Z",
-   "checked": 16,
+   "checked": 12,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,11 +306,11 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-12T00:20:00Z",
-   "checked": 0,
+   "latest": "2026-12-12T00:45:00Z",
+   "checked": 6,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,14 +339,14 @@
    "latest": null
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
-   "pixels": 0,
+   "read": 26,
+   "over": 2,
+   "pixels": 50,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-11T23:52:21Z",
+   "latest": "2026-12-12T00:08:00Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
-   "detections": 0
+   "detections": 50
   },
   "firms": {
    "attempted": 4,
@@ -360,16 +360,16 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 0,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 3,
-   "pending": 261,
+   "pending": 253,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-12T00:20:00Z",
+   "latest": "2026-12-12T00:30:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T00:20:00Z",
+   "last": "2026-12-12T00:30:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
