@@ -119,6 +119,10 @@ def main(argv=None):
     p.add_argument("--interval", type=float, default=60, help="seconds between looks at the queue")
     p.add_argument("--max-minutes", type=float, default=340, help="worker lifetime in minutes")
     p.add_argument("--once", action="store_true", help="do at most one picture")
+    p = sub.add_parser("radar-worker", help="the Hormuz radar (Sentinel-1) in the background: the app only")
+    p.add_argument("--interval", type=float, default=20, help="minutes between looks for a new pass")
+    p.add_argument("--max-minutes", type=float, default=330, help="worker lifetime in minutes")
+    p.add_argument("--once", action="store_true", help="one look, then stop")
     p = sub.add_parser("timelapse", help="every clear Sentinel-2 pass of a place as a film (by hand)")
     p.add_argument("--lat", type=float, required=True)
     p.add_argument("--lon", type=float, required=True)
@@ -195,6 +199,13 @@ def main(argv=None):
     p.add_argument("--end", required=True)
     p.add_argument("--half-km", type=float, default=6.0)
     p.add_argument("--out", default="probe-out")
+    p = sub.add_parser("radar", help="Hormuz radar (Sentinel-1): the passes over a box, their delay, and the ships in the newest")
+    p.add_argument("--start", required=True)
+    p.add_argument("--end", required=True)
+    p.add_argument("--bbox", help="west,south,east,north (default: the Strait of Hormuz)")
+    p.add_argument("--metres", type=int, help="ground metres per pixel (default 20)")
+    p.add_argument("--passes", type=int, default=2, help="how many of the newest passes to fetch")
+    p.add_argument("--out", default="probe-out/radar")
     p = sub.add_parser("follow", help="diagnosis: replay following a posted sea fire after its last sighting")
     p.add_argument("--lat", type=float, required=True, help="the fire's last sighting")
     p.add_argument("--lon", type=float, required=True)
@@ -260,6 +271,12 @@ def main(argv=None):
         from .satpic import run_worker
         run_worker(cfg, args.interval, args.max_minutes, args.once)
         return
+    if args.cmd == "radar-worker":
+        from . import radar
+        if args.once:
+            radar.step(cfg["_state_dir"])
+            return
+        return radar.worker(cfg["_state_dir"], args.interval, args.max_minutes)
     if args.cmd == "timelapse":
         from .satpic import timelapse
         marks = []
@@ -301,6 +318,10 @@ def main(argv=None):
         from .probe import s2_look
         s2_look(cfg, args.lat, args.lon, parse_time(args.start), parse_time(args.end), args.half_km, args.out)
         return
+    if args.cmd == "radar":
+        from .radar import look
+        bbox = [float(v) for v in args.bbox.split(",")] if args.bbox else None
+        return look(parse_time(args.start), parse_time(args.end), bbox, args.metres, args.out, args.passes)
     if args.cmd == "follow":
         from . import follow
         from .seawatch import Pictures

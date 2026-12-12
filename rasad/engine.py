@@ -20,7 +20,7 @@ from .clip import NotVisible, make_clip
 from .geodb import Geo
 from . import seawatch
 from . import backfill, geocollect, mediaqueue, earlyalerts
-from . import acquisitions, archive, assess, chains, flares, follow, noaafire, onset, patterns, reading, repairs, satpic, smoke
+from . import acquisitions, archive, assess, chains, flares, follow, noaafire, onset, patterns, radar, reading, repairs, satpic, smoke
 from .notify import deliver, telegram_ready, tg_send
 from .sources import detect_geo_layer, fetch_frp, firms_fetch, region_tiles, union_bbox
 from .updates import intensity_update_due, peak_reading
@@ -1817,6 +1817,10 @@ def publish(cfg, S, status, now, learning, n_dets, *, finished=None, duration=No
         drop = {id(i) for i in low}
         items = [i for i in items if id(i) not in drop]
     save_json(site / "data" / "incidents.json", {"generated": iso(finished), "items": items}, compact=True)
+    try:   # the Hormuz radar worker's pictures and ships (the app only): copied into the site
+        radar.publish_files(site)
+    except Exception as e:  # noqa: BLE001 - a picture for the app must never stop a check
+        log.warning("radar files: %s", e)
     # silent, for the app only: plants whose flare burns far busier than usual (flares.py)
     busy = flares.items(S.state, now, {**flares.DEFAULTS, **cfg.get("flares", {})})
     save_json(site / "data" / "meta.json", {
