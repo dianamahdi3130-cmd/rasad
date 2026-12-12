@@ -651,7 +651,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v39"/); assert.match(html, /const APP_V = 39;/);
+  assert.match(sw, /const CACHE = "firms-v40"/); assert.match(html, /const APP_V = 40;/);
   // the picture and video window scrolls when its form is taller than a phone (12 Dec 2026)
   assert.match(html, /\.shot\{[^}]*overflow-y:auto/); assert.match(html, /\.shot>:last-child\{margin-bottom:auto\}/);
   // the three sizes of the phone's sheet are states of the page, not page reloads

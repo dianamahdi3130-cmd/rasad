@@ -3276,7 +3276,7 @@ body.ba-home .leaflet-container{cursor:crosshair}
 @keyframes ba-spin{to{transform:rotate(360deg)}}
 @keyframes ba-pulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.ba-spin,.ba-day .dot{animation:none!important}}
-.ba-tools{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:6px}
+.ba-tools{position:absolute;left:30px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:6px}
 .ba-app .ba-tool{width:40px;height:40px;display:grid;place-items:center;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(5,8,13,.72);color:#fff}
 .ba-tool[aria-pressed="true"]{background:#fff;color:#10151f;border-color:#fff}
 .ba-zoom{display:none}
