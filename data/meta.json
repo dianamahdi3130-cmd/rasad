@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T01:32:37Z",
- "scan_started": "2026-12-12T01:31:57Z",
- "scan_finished": "2026-12-12T01:32:37Z",
- "scan_duration_s": 40.5,
+ "generated": "2026-12-12T01:41:52Z",
+ "scan_started": "2026-12-12T01:41:38Z",
+ "scan_finished": "2026-12-12T01:41:52Z",
+ "scan_duration_s": 14.3,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 8,
+ "detections_this_run": 7,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -309,14 +309,14 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T01:10:00Z",
-   "checked": 4,
+   "latest": "2026-12-12T01:20:00Z",
+   "checked": 0,
    "missing": 0,
-   "pending": 10,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 0,
+   "read": 5,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-12T00:43:34Z",
+   "latest": "2026-12-12T00:56:22Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 3,
-   "pending": 228,
+   "detections": 2,
+   "pending": 222,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2026-12-12T01:10:00Z",
+   "latest": "2026-12-11T09:30:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-10T09:00:00Z",
-   "last": "2026-12-12T01:10:00Z",
+   "last": "2026-12-12T01:20:00Z",
    "peak": 79.5,
    "typical": 6.94,
    "pictures": 18,
