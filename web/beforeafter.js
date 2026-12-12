@@ -427,13 +427,13 @@ const BLINK_STEP = 1.0;                                   // seconds a picture s
 function refSteps(n, o = {}) {
   const k = FILM_SPEED[o.speed] || 1, move = o.wipe === "fade" ? "fade" : "sweep";
   const steps = [["ref", 3.2 * k, -1]];
+  // the marks draw themselves in as soon as the newest picture is whole (the owner, 12 Dec 2026: «المربع
+  // يظهر بالاخير لماذا»); the blink comes after them, the marks on the newest's turns only
   for (let i = 0; i < n; i++) {
     steps.push([move, 1.4 * k, i]);
     if (i < n - 1) steps.push(["hold", 1.8 * k, i]);
-    else {
-      if (o.blink && n > 1) steps.push(["hold", 0.8 * k, i], ["blink", 4 * BLINK_STEP * k, i]);
-      steps.push(["mark", 1.0, i], ["hold", 3.5 * k, i]);
-    }
+    else if (o.blink && n > 1) steps.push(["mark", 1.0, i], ["hold", 1.2 * k, i], ["blink", 4 * BLINK_STEP * k, i], ["rest", 2.3 * k, i]);
+    else steps.push(["mark", 1.0, i], ["hold", 3.5 * k, i]);
   }
   return steps;
 }
@@ -2753,7 +2753,8 @@ function drawRefFilm(g, look, state) {
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
     g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(x - 1, pic.y, 2, pic.h); g.restore();
   }
-  if (i === last && i >= 0 && (phase === "mark" || (phase === "hold" && state.after))) {
+  const marked = phase === "mark" || (state.after && (phase === "hold" || phase === "rest" || (phase === "blink" && shown === last)));
+  if (i === last && i >= 0 && marked) {
     const ease = x => 1 - (1 - x) ** 3;
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
     filmMarks(g, S, sx, sy, look.Q, phase === "mark" ? ease(share) : 1, phase === "hold" ? Math.min(1, share * length / 0.9) : 0, o.mark, k);
@@ -2795,7 +2796,8 @@ function drawRefFilm(g, look, state) {
     const R = pic.x + pic.w - 36;
     if (o.title && look.title) text(look.title, R, top + 98, `800 ${fr.W > 1080 ? 40 : 34}px ${look.display}`, white);
     if (o.coords) text(look.where, R, top + 138, `600 20px ${look.display}`, dim, "right", "ltr");
-    if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 120, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
+    // the row of steps lower in the band: the date over its dot no longer runs into a long title (the owner, 12 Dec 2026)
+    if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 150, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
   }
   if (fr.panel) panel(g, look, fr.panel, shown, day);
   // the credit the pictures' licences ask for, small
