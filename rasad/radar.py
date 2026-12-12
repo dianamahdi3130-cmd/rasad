@@ -49,6 +49,18 @@ function evaluatePixel(s) {
   return [Math.max(1, Math.min(255, Math.round(1 + (db + 30) * 254 / 40)))];
 }"""
 
+# Both polarisations (the owner's «ملونة قدر الإمكان», 12 Dec 2026): VV as above in the first band, VH from -35
+# to +5 dB in the second, and VV - VH from 0 to 20 dB in the third. The colours are made here (colorize), not
+# there, so that they can be tuned on kept pictures without asking the server again.
+EVALSCRIPT_DUAL = """//VERSION=3
+function setup() { return { input: ["VV", "VH", "dataMask"], output: { bands: 3, sampleType: "UINT8" } }; }
+function enc(v, lo, hi) { return Math.max(1, Math.min(255, Math.round(1 + (v - lo) * 254 / (hi - lo)))); }
+function evaluatePixel(s) {
+  if (!s.dataMask) return [0, 0, 0];
+  var vv = 10 * Math.log(Math.max(s.VV, 1e-6)) / Math.LN10, vh = 10 * Math.log(Math.max(s.VH, 1e-6)) / Math.LN10;
+  return [enc(vv, -30, 10), enc(vh, -35, 5), enc(vv - vh, 0, 20)];
+}"""
+
 DEFAULTS = {
     "bbox": HORMUZ,
     "metres": 20,          # ground metres per pixel of the picture the ships are found in
@@ -202,9 +214,17 @@ def grid(bbox, metres, tile_px):
     return {"x0": x0, "y1": y1, "step": step, "W": W, "H": H, "tiles": tiles, "metres": metres}
 
 
-def fetch_picture(session, token, g, t_from, t_to, budget_s=240, timeout=90):
-    """The VV picture of the frame for one pass, tile by tile: uint8 (0 = no data)."""
-    img = np.zeros((g["H"], g["W"]), dtype=np.uint8)
+def dual(p):
+    """Has the pass both polarisations (nearly always over the strait: «DV»)?"""
+    pol = p.get("pol") if isinstance(p, dict) else p
+    text = " ".join(pol) if isinstance(pol, (list, tuple)) else str(pol or "")
+    return "VH" in text.upper() or "DV" in text.upper()
+
+
+def fetch_picture(session, token, g, t_from, t_to, budget_s=240, timeout=90, both=False):
+    """The picture of the frame for one pass, tile by tile: uint8, 0 = no data; H x W (VV) or, with
+    `both`, H x W x 3 (VV, VH, VV - VH)."""
+    img = np.zeros((g["H"], g["W"], 3) if both else (g["H"], g["W"]), dtype=np.uint8)
     until = time.time() + budget_s
     for k, tile in enumerate(g["tiles"]):
         if time.time() > until:
@@ -218,15 +238,19 @@ def fetch_picture(session, token, g, t_from, t_to, budget_s=240, timeout=90):
                                                    "demInstance": "COPERNICUS_30"}}]},
                 "output": {"width": tile["w"], "height": tile["h"],
                            "responses": [{"identifier": "default", "format": {"type": "image/png"}}]},
-                "evalscript": EVALSCRIPT}
+                "evalscript": EVALSCRIPT_DUAL if both else EVALSCRIPT}
         r = session.post(PROCESS, json=body, headers=token.header(),
                          timeout=min(timeout, max(5, until - time.time())))
         if r.status_code != 200:
             raise RadarError(f"picture refused ({r.status_code} {short_reason(r)})")
         from PIL import Image
-        a = np.asarray(Image.open(io.BytesIO(r.content)).convert("L"))
+        a = np.asarray(Image.open(io.BytesIO(r.content)).convert("RGB" if both else "L"))
         img[tile["r0"]:tile["r0"] + a.shape[0], tile["c0"]:tile["c0"] + a.shape[1]] = a
     return img
+
+
+def vv_band(img):
+    return img if img.ndim == 2 else img[..., 0]
 
 
 def to_db(img):
@@ -286,6 +310,7 @@ def land_blocks(level, share, prior=None, rise_db=6.0):
 def detect(img, g, cfg=None, prior=None):
     """Ships in one picture: [{lat, lon, len_m, peak_db, px}] and the facts of the picture."""
     c = dict(DEFAULTS, **(cfg or {}))
+    img = vv_band(img)
     db = to_db(img)
     b = int(c["block_px"])
     med, share = block_median(db, b)
@@ -358,58 +383,129 @@ def seen_before(ships, history, km=0.15):
 
 def shrink(img, scale):
     """`scale` times fewer pixels: the water averaged (its speckle calmed, and a lighter file), a bright
-    spot kept as bright as it is (a ship must not fade into the water)."""
+    spot kept as bright as it is (a ship must not fade into the water). One band or three (VV first)."""
     a = img.astype(np.float32)
+    flat = a.ndim == 2
+    if flat:
+        a = a[..., None]
     h, w = a.shape[0] // scale, a.shape[1] // scale
-    a = a[:h * scale, :w * scale].reshape(h, scale, w, scale)
-    valid = a > 0
-    n = valid.sum(axis=(1, 3))
-    mean = np.where(n > 0, (a * valid).sum(axis=(1, 3)) / np.maximum(n, 1), 0)
-    top = a.max(axis=(1, 3))
-    return np.where(top > 200, top, mean)
+    a = a[:h * scale, :w * scale].reshape(h, scale, w, scale, -1).transpose(0, 2, 1, 3, 4).reshape(h, w, scale * scale, -1)
+    vv = a[..., 0]
+    valid = vv > 0
+    n = valid.sum(axis=2)
+    mean = np.where(n[..., None] > 0, (a * valid[..., None]).sum(axis=2) / np.maximum(n, 1)[..., None], 0)
+    top = np.take_along_axis(a, vv.argmax(axis=2)[..., None, None], axis=2)[:, :, 0, :]
+    out = np.where((top[..., 0] > 200)[..., None], top, mean)
+    return out[..., 0] if flat else out
 
 
-def display_jpeg(img, path, scale=2, quality=78):
-    """The picture as the app shows it: grey, water dark, ships white; `scale` times fewer pixels."""
+# the colours of the radar pictures: water a deep navy, ships and metal white to gold, land in the colours
+# its two polarisations give it (bare rock and towns warm, plants and rough ground green). With VV alone,
+# one ramp from the water's navy through teal to gold and white.
+RAMP = [(0.0, (4, 12, 30)), (0.30, (10, 42, 82)), (0.55, (28, 112, 140)), (0.75, (120, 190, 170)),
+        (0.88, (250, 205, 90)), (1.0, (255, 252, 235))]
+
+
+def ramp(t):
+    t = np.clip(t, 0, 1)
+    out = np.zeros(t.shape + (3,), dtype=np.float32)
+    for (t0, c0), (t1, c1) in zip(RAMP, RAMP[1:]):
+        m = (t >= t0) & (t <= t1)
+        f = ((t - t0) / (t1 - t0))[m][:, None]
+        out[m] = np.array(c0, np.float32) * (1 - f) + np.array(c1, np.float32) * f
+    return out
+
+
+def colorize(img):
+    """The picture's numbers (one band: VV; three: VV, VH, VV - VH) as colours, H x W x 3 uint8."""
+    a = img.astype(np.float32)
+    if a.ndim == 2:
+        valid = a > 0
+        vv = DB_LOW + (a - 1) * DB_STEP
+        rgb = ramp((vv + 24) / 30)
+    else:
+        valid = a[..., 0] > 0
+        vv = -30 + (a[..., 0] - 1) * 40 / 254
+        vh = -35 + (a[..., 1] - 1) * 40 / 254
+        d = (a[..., 2] - 1) * 20 / 254
+        r = np.clip((vv + 21) / 19, 0, 1)
+        g = np.clip((vh + 29) / 19, 0, 1)
+        b = np.clip((d - 3) / 11, 0, 1)
+        lit = np.maximum(r, g)
+        base = ramp(np.clip((vv + 24) / 30, 0, 0.6))            # the water's navy and teal under everything
+        mix = np.clip((lit - 0.15) / 0.5, 0, 1)[..., None]       # where it is bright, the two polarisations' colours
+        col = np.stack([r, 0.55 * g + 0.45 * r * g, 0.5 * b + 0.35 * g], axis=-1) * 255
+        rgb = base * (1 - mix) + col * mix
+        hot = np.clip((vv + 2) / 8, 0, 1)[..., None]             # a ship's strong echo: gold to white
+        rgb = rgb * (1 - hot) + ramp(0.88 + 0.12 * hot[..., 0]) * hot
+    rgb[~valid] = 0
+    return np.clip(rgb, 0, 255).astype(np.uint8)
+
+
+def color_jpeg(img, path, quality=82):
     from PIL import Image
-    a = shrink(img, scale)
-    v = np.where(a > 0, np.clip((a - 40) * 255.0 / 180.0, 0, 255), 0).astype(np.uint8)
-    Image.fromarray(v, "L").save(path, "JPEG", quality=quality, optimize=True)
+    Image.fromarray(colorize(img), "RGB").save(path, "JPEG", quality=quality, optimize=True)
+
+
+def display_jpeg(img, path, scale=2, quality=80):
+    """The picture as the app shows it, in colour, `scale` times fewer pixels."""
+    color_jpeg(shrink(img, scale), path, quality)
+
+
+def raw_png(img, path, scale=2):
+    """The picture's own numbers, `scale` times fewer pixels, without loss: to tune the colours later."""
+    from PIL import Image
+    a = np.clip(np.round(shrink(img, scale)), 0, 255).astype(np.uint8)
+    Image.fromarray(a, "RGB" if a.ndim == 3 else "L").save(path, "PNG", optimize=True)
+
+
+# ---------- close-ups: 10 m around the ships worth a look ----------
+
+def frame_bounds(g):
+    lat0, lon0 = unmerc(g["x0"], g["y1"] - g["H"] * g["step"])
+    lat1, lon1 = unmerc(g["x0"] + g["W"] * g["step"], g["y1"])
+    return [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]]
+
+
+def chip_frame(lat, lon, half_m=800, metres=10):
+    """A square of 2 x half_m metres around a point, at `metres` a pixel (the radar's finest: 10 m)."""
+    x, y = merc(lat, lon)
+    k = 1 / math.cos(math.radians(lat))                # map metres per ground metre here
+    hm, n = half_m * k, int(round(2 * half_m / metres))
+    return {"x0": x - hm, "y1": y + hm, "step": metres * k, "W": n, "H": n, "metres": metres,
+            "tiles": [{"c0": 0, "r0": 0, "w": n, "h": n, "bbox": [x - hm, y - hm, x + hm, y + hm]}]}
+
+
+def close_ups(session, token, ships, t_from, t_to, both=True, most=60, budget_s=180):
+    """{index: (picture, bounds)} for the ships worth a look: not those seen in the same place before, the
+    longest and brightest first, at most `most`, within the time budget."""
+    pick = sorted(range(len(ships)), key=lambda k: ((ships[k].get("seen_before") or 0) > 0,
+                                                    -ships[k]["len_m"], -ships[k]["peak_db"]))[:most]
+    out, until = {}, time.time() + budget_s
+    for k in pick:
+        if time.time() > until:
+            break
+        g = chip_frame(ships[k]["lat"], ships[k]["lon"])
+        try:
+            img = fetch_picture(session, token, g, t_from, t_to, budget_s=max(5, until - time.time()), timeout=40, both=both)
+        except Exception as e:  # noqa: BLE001 - one close-up missing leaves the others
+            log.warning("radar close-up %d: %s", k + 1, e)
+            continue
+        out[k] = (img, frame_bounds(g))
+    return out
 
 
 def marked_jpeg(img, ships, path, scale=2):
     from PIL import Image, ImageDraw
-    a = img[::scale, ::scale].astype(np.float32)
-    v = np.where(a > 0, np.clip((a - 40) * 255.0 / 180.0, 0, 255), 0).astype(np.uint8)
-    im = Image.fromarray(v, "L").convert("RGB")
+    im = Image.fromarray(colorize(shrink(img, scale)), "RGB")
     d = ImageDraw.Draw(im)
     for k, s in enumerate(ships, 1):
+        if "col" not in s:
+            continue
         x, y = s["col"] / scale, s["row"] / scale
         d.ellipse([x - 9, y - 9, x + 9, y + 9], outline=(255, 210, 0), width=2)
         d.text((x + 11, y - 7), str(k), fill=(255, 210, 0))
     im.save(path, "JPEG", quality=85)
-
-
-def chips_sheet(img, ships, path, half=32, per_row=10, most=60):
-    """A sheet of 1.3 km pictures around each ship, in their order (numbered as on the marked picture)."""
-    from PIL import Image, ImageDraw
-    pick = ships[:most]
-    if not pick:
-        return
-    rows = (len(pick) + per_row - 1) // per_row
-    sheet = Image.new("RGB", (per_row * (2 * half + 4), rows * (2 * half + 16)), (8, 10, 14))
-    d = ImageDraw.Draw(sheet)
-    for k, s in enumerate(pick):
-        r0, c0 = s["row"] - half, s["col"] - half
-        cut = np.zeros((2 * half, 2 * half), dtype=np.uint8)
-        rr0, cc0 = max(0, r0), max(0, c0)
-        rr1, cc1 = min(img.shape[0], r0 + 2 * half), min(img.shape[1], c0 + 2 * half)
-        cut[rr0 - r0:rr1 - r0, cc0 - c0:cc1 - c0] = img[rr0:rr1, cc0:cc1]
-        v = np.where(cut > 0, np.clip((cut.astype(np.float32) - 40) * 255.0 / 180.0, 0, 255), 0).astype(np.uint8)
-        x, y = (k % per_row) * (2 * half + 4), (k // per_row) * (2 * half + 16)
-        sheet.paste(Image.fromarray(v, "L").convert("RGB"), (x, y + 12))
-        d.text((x + 2, y), f"{k + 1}", fill=(255, 210, 0))
-    sheet.save(path, "PNG", optimize=True)
 
 
 # ---------- by hand: what the radar saw over a box and a period ----------
@@ -463,8 +559,9 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
     for p in passes[-most_passes:]:
         t0, t1 = p["first"] - dt.timedelta(minutes=2), p["last"] + dt.timedelta(minutes=2)
         t_start = time.time()
+        both = dual(p)
         try:
-            img = fetch_picture(session, token, g, t0, t1)
+            img = fetch_picture(session, token, g, t0, t1, both=both)
         except Exception as e:
             log.error("pass %s: %s", p["time"], e)
             report["looked"].append({"pass": p["time"], "error": str(e)})
@@ -475,9 +572,15 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
                  facts["land_share"] * 100, len(ships))
         for k, s in enumerate(ships[:40], 1):
             log.info("   %2d  %.5f, %.5f  %4d m  peak %5.1f dB  %d px", k, s["lat"], s["lon"], s["len_m"], s["peak_db"], s["px"])
-        display_jpeg(img, outp / f"{p['id']}_vv.jpg")
+        display_jpeg(img, outp / f"{p['id']}_color.jpg")
+        raw_png(img, outp / f"{p['id']}_raw40.png")
         marked_jpeg(img, ships, outp / f"{p['id']}_marked.jpg")
-        chips_sheet(img, ships, outp / f"{p['id']}_ships.png")
+        ups = close_ups(session, token, ships, t0, t1, both, most=int(c.get("close_ups", 24)))
+        for k, (cimg, cb) in sorted(ups.items()):
+            color_jpeg(cimg, outp / f"{p['id']}_ship{k + 1}.jpg", quality=88)
+            raw_png(cimg, outp / f"{p['id']}_ship{k + 1}_raw.png", scale=1)
+            ships[k]["chip"], ships[k]["chip_bounds"] = f"{p['id']}_ship{k + 1}.jpg", cb
+        log.info("pass %s: %d close-ups at 10 m (both polarisations: %s)", p["time"], len(ups), both)
         save_json(outp / f"{p['id']}_ships.json", {"pass": p["time"], "platform": p["platform"],
                                                     "orbit": p["orbit"], "facts": facts, "ships": ships})
         report["looked"].append({"pass": p["time"], "facts": facts, "ships": len(ships)})
@@ -537,8 +640,10 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
         return False
     p = todo[-1]                                     # the newest first: it is what the app needs
     g = grid(c["bbox"], c["metres"], int(c["tile_px"]))
+    t0, t1 = p["first"] - dt.timedelta(minutes=2), p["last"] + dt.timedelta(minutes=2)
+    both = dual(p)
     try:
-        img = fetch_picture(session, token, g, p["first"] - dt.timedelta(minutes=2), p["last"] + dt.timedelta(minutes=2))
+        img = fetch_picture(session, token, g, t0, t1, both=both)
     except RadarError:
         # kept as tried, so that a pass the server will not draw is not asked for every 20 minutes
         old = done.get(p["id"], {})
@@ -560,6 +665,13 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
     lat0, lon0 = unmerc(g["x0"], g["y1"] - g["H"] * g["step"])
     lat1, lon1 = unmerc(g["x0"] + g["W"] * g["step"], g["y1"])
     files = {"image": pic, "data": f"{p['id']}.json", "bounds": [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]]}
+    names = [pic, files["data"]]
+    for k, (cimg, cb) in sorted(close_ups(session, token, ships, t0, t1, both, most=int(c.get("close_ups", 60))).items()):
+        name = f"{p['id']}_{k + 1}.jpg"
+        color_jpeg(cimg, stage / name, quality=86)
+        ships[k]["chip"], ships[k]["chip_bounds"] = name, cb
+        names.append(name)
+    files["files"] = names
     for s in ships:
         s.pop("row", None), s.pop("col", None)
     save_json(stage / files["data"], {"pass": p["time"], "platform": p["platform"], "orbit": p["orbit"],
@@ -617,7 +729,7 @@ def publish_files(site_dir, stage=STAGE):
     want = {"index.json"}
     copied = 0
     for q in index.get("passes", []):
-        for name in (q.get("image"), q.get("data")):
+        for name in (q.get("files") or [q.get("image"), q.get("data")]):
             if not name:
                 continue
             want.add(name)
