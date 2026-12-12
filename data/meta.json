@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-12T10:39:57Z",
- "scan_started": "2026-12-12T10:39:36Z",
- "scan_finished": "2026-12-12T10:39:57Z",
- "scan_duration_s": 20.4,
+ "generated": "2026-12-12T10:50:15Z",
+ "scan_started": "2026-12-12T10:49:40Z",
+ "scan_finished": "2026-12-12T10:50:15Z",
+ "scan_duration_s": 35.6,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 0,
+ "detections_this_run": 94,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,10 +297,10 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-12T10:20:00Z",
+   "latest": "2026-12-12T10:30:00Z",
    "checked": 18,
    "missing": 18,
-   "pending": 78,
+   "pending": 64,
    "pending_recent": 16,
    "scan_complete": false,
    "clock_cached": false,
@@ -312,7 +312,7 @@
    "latest": "2026-12-12T10:30:00Z",
    "checked": 2,
    "missing": 2,
-   "pending": 2,
+   "pending": 5,
    "pending_recent": 2,
    "scan_complete": false,
    "clock_cached": true,
@@ -326,27 +326,27 @@
   "seawatch_day": {
    "enabled": true,
    "experimental": true,
-   "checked": 0,
-   "missing": 4,
-   "waiting": 22,
+   "checked": 2,
+   "missing": 2,
+   "waiting": 24,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-12T08:50:00Z",
-   "last_attempt": "2026-12-12T10:30:00Z",
+   "last_checked": "2026-12-12T10:30:00Z",
+   "last_attempt": "2026-12-12T10:40:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-12T08:50:00Z"
+   "latest": "2026-12-12T10:30:00Z"
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
-   "pixels": 0,
+   "read": 17,
+   "over": 4,
+   "pixels": 95,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-12T09:58:20Z",
+   "latest": "2026-12-12T10:04:02Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
-   "detections": 0
+   "detections": 95
   },
   "firms": {
    "attempted": 4,
@@ -355,7 +355,7 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-12T01:26:00Z"
+   "latest": "2026-12-12T08:47:00Z"
   },
   "recovery": {
    "enabled": true,
@@ -365,7 +365,7 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 32,
+   "pending": 34,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
