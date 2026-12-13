@@ -19,7 +19,7 @@ const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "pa
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
   "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase",
   "setSkin", "setTheme", "isLight", "toolsHTML", "renderSuggest", "findPlaces", "goPlace", "openPlace", "gotoPoint", "flashPoint", "secOf",
-  "renderLayers", "hasRD", "FIND_HINT"];
+  "renderLayers", "hasRD", "FIND_HINT", "openEvent"];
 
 function page(extra = {}) {
   const elements = new Map(), body = new Set(), storage = new Map(Object.entries(extra.storage || {}));
@@ -615,17 +615,19 @@ test("the search at the top answers in the section it is in, and going to a plac
   assert.match(box.innerHTML, /أماكن بهذا الاسم/);
   assert.match(box.innerHTML, /data-sg="p0"[^>]*>.*رأس تنورة، المنطقة الشرقية، السعودية/s, "a long address is cut to its first three parts");
   assert.doesNotMatch(box.innerHTML, /data-sgmap/);
-  // «صور الأقمار»: coordinates open the place's pictures or take the map there; each place found offers both
+  // «صور الأقمار»: the search only takes the map there, and the place is chosen on the map (the owner, 13 Dec 2026)
   app.setSection("imagery");
   assert.equal(q.placeholder, "ابحث عن مدينة أو إحداثية");
   q.value = "16.6477, 42.9142"; app.renderSuggest();
-  assert.match(box.innerHTML, /data-sg="open"[^>]*>.*اعرض صور الأقمار لهذا الموقع/s);
-  assert.match(box.innerHTML, /data-sg="here"/);
+  assert.doesNotMatch(box.innerHTML, /data-sg="open"|اعرض صور الأقمار/, "no row opens the pictures");
+  assert.match(box.innerHTML, /data-sg="here"[^>]*>.*اذهب إلى هذه الإحداثيات/s);
   app.openPlace({lat: 16.6477, lon: 42.9142}); app.goPlace({lat: 16.6477, lon: 42.9142});
-  assert.deepEqual(plain(calls.splice(0)), [["BA.open", 16.6477, 42.9142], ["BA.show", 16.6477, 42.9142]]);
+  assert.deepEqual(plain(calls.splice(0)), [["BA.show", 16.6477, 42.9142], ["BA.show", 16.6477, 42.9142]], "Enter and a row both only move the map");
+  app.openEvent(app.S.items[0]);
+  assert.equal(calls.splice(0)[0][0], "BA.show", "an event found takes the map to it too");
   q.value = "رأس تنورة"; await app.findPlaces("رأس تنورة");
-  assert.match(box.innerHTML, /data-sg="p0"[^>]*>.*صور الأقمار/s);
-  assert.match(box.innerHTML, /data-sgmap="0">على الخريطة/);
+  assert.match(box.innerHTML, /data-sg="p0"[^>]*>.*رأس تنورة/s);
+  assert.doesNotMatch(box.innerHTML, /data-sgmap|صور الأقمار/, "a place found is one row: the map goes there");
   // «الصور الحرارية»: the same with its own pictures
   app.setSection("thermal");
   q.value = "26.5, 56.5"; app.renderSuggest();
@@ -652,7 +654,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v45"/); assert.match(html, /const APP_V = 45;/);
+  assert.match(sw, /const CACHE = "firms-v46"/); assert.match(html, /const APP_V = 46;/);
   // the picture and video window scrolls when its form is taller than a phone (12 Dec 2026)
   assert.match(html, /\.shot\{[^}]*overflow-y:auto/); assert.match(html, /\.shot>:last-child\{margin-bottom:auto\}/);
   // the three sizes of the phone's sheet are states of the page, not page reloads
