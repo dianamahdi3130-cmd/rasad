@@ -135,7 +135,7 @@ test("the reference film: the high-detail picture whole, then each chosen date o
   const one = H.filmPlan("ref");
   assert.equal(one.mode, "ref");
   assert.ok(Math.abs(one.duration - 9.1) < 1e-9, "3.2 + 1.4 + 1.0 + 3.5 s");
-  assert.deepEqual(one.at(0), {phase: "ref", split: 0, share: 0, i: -1, length: 3.2, after: false}, "the high-detail picture first, whole");
+  assert.deepEqual(one.at(0), {phase: "ref", split: 0, share: 0, i: -1, length: 3.2, after: false, back: false}, "the high-detail picture first, whole");
   assert.equal(one.at(3).phase, "ref");
   assert.equal(one.at(3.9).phase, "sweep"); assert.ok(Math.abs(one.at(3.9).split - 0.5) < 1e-9, "half way at the middle of the sweep");
   assert.deepEqual([one.at(5.1).phase, one.at(5.1).i, one.at(5.1).split], ["mark", 0, 1], "then the marks draw themselves on the picture");
@@ -910,8 +910,9 @@ test("marks with a few words beside them, and the reference film: its form, its 
   assert.ok([...turns.values()].every(tn => tn.pics.has("pic2") ? tn.red : !tn.red), "the marks blink with the newest picture");
   assert.ok(P.calls.filter(c => c.what === "logo").length > 20 && P.calls.filter(c => c.what === "logo").every(c => c.at[2] === 150), "the logo drifts over the picture, faint; none stands in the panel (the owner adds his own)");
   for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.some(t => t.includes(bad)), bad);
+  assert.ok(said.includes("ALFAQAAR313") && said.includes("GEOINT"), "the channel's name the owner chose for these films (13 Dec 2026)");
   // the wide picture: all of the video, the date tag on it and the lower band; the square: 1080 x 1080
-  const Wd = film("wide"), Sq = film("square", {date: false, title: false, coords: false, steps: false, north: false, scale: false, logo: false});
+  const Wd = film("wide"), Sq = film("square", {date: false, title: false, coords: false, steps: false, north: false, scale: false, logo: false, brand: false});
   assert.deepEqual(Wd.of("ref:-1").find(c => c.what === "fill").at, [0, 0, 1920, 1080]);
   const wsaid = Wd.calls.filter(c => c.what === "text").map(c => c.text);
   for (const part of [Wd.look.title, Wd.look.where, ...dates]) assert.ok(wsaid.includes(part), "wide: " + part);
@@ -945,6 +946,97 @@ test("marks with a few words beside them, and the reference film: its form, its 
   assert.ok(asked.some(u => zoomOf(u) === first - 1), "the next zoom out");
   p.context.Image = class { set src(u) {} };
   assert.equal(await F.refNow(30), null, "no answer in time: no picture, and the film says so");
+  p.context.BA.leave();
+});
+
+test("the reference film goes in to the marks on the high-detail picture and back out, a close-up of them in a corner (the owner's template of 13 Dec 2026)", async () => {
+  const p = page(makeArchive({lat: 26, lon: 50, passes: [{date: ago(40)}, {date: ago(20)}, {date: ago(6)}]}), {recorder: true});
+  p.context.setRoute("ba:26.00000,50.00000,1");
+  await p.loaded();
+  const F = p.context.BA._film;
+  assert.equal(F.marksBox(), null); assert.equal(F.closeWindow(), null, "no marks, no move in");
+  // a small mark near the middle of the 2 km box
+  p.act("tool", {tool: "mark"});
+  const stage = p.el("#baStage"), finger = (type, x, y) => stage.fire(type, {type, pointerId: 3, clientX: x, clientY: y, target: {closest: () => null}});
+  finger("pointerdown", 182, 170); finger("pointermove", 208, 202); finger("pointerup", 208, 202);
+  const m = F.marksBox(), win = F.closeWindow();
+  assert.ok(m && m.side > 0.06 && m.side < 0.1 && Math.abs(m.cx - 0.5) < 0.05, "the mark's box on the area: " + JSON.stringify(m));
+  assert.ok(win && win[0] < m.x0 && win[2] > m.x1 && win[1] < m.y0 && win[3] > m.y1 && win[2] - win[0] < 0.6, "the closer picture covers the mark and its ground: " + win);
+  // the plan: a moment on the view as framed, in, the mark drawn and its pulse, back out; then the dates as before
+  const plan = H.filmPlan("ref", 2, {zoomIn: true, blink: true}), seen = [];
+  for (let t = 0; t <= plan.duration; t += 0.02) { const st = plan.at(t), key = st.phase + ":" + st.i; if (seen[seen.length - 1] !== key) seen.push(key); }
+  assert.deepEqual(seen, ["ref:-1", "push:-1", "refmark:-1", "refhold:-1", "pull:-1", "sweep:0", "hold:0", "sweep:1", "mark:1", "hold:1", "blink:1", "rest:1"]);
+  assert.ok(Math.abs(plan.duration - (0.6 + 3.4 + 1.0 + 1.0 + 1.6 + 1.4 + 1.8 + 1.4 + 1.0 + 1.2 + 4.0 + 2.3)) < 1e-9, String(plan.duration));
+  assert.equal(plan.at(7.0).back, false); assert.equal(plan.at(8.0).back, true, "once back out, the close-up stays");
+  assert.equal(plan.at(5).split, 0, "the high-detail picture all the way in and out");
+  // the dates of the film, as the form chooses them
+  p.act("film"); p.el("#filmKindRef").onclick(); p.el("#filmGo").onclick();
+  await p.until("the high-detail picture's failure, said", () => /تعذّر تحميل الصورة عالية الدقة/.test(p.el("#shot").innerHTML));
+  p.el("#shotClose").onclick();
+  const passes = [...F.filmPasses()], pics = F.filmPictures(await F.filmScenes(passes));
+  assert.equal(pics.length, 2);
+  // stand-ins for the map's pictures: the usual one over the view, the closer one over the mark's place
+  const usual = {width: 2048, height: 2048, win: [0, 0, 1, 1], srcW: 2048}, close = {width: 1024, height: 1024, win, srcW: 1024};
+  const logo = {width: 300, height: 174};
+  const film = (o, ref = usual, near = close) => {
+    const look = {...F.refLook(ref, pics, passes, o, near), logo}, plan2 = H.filmPlan("ref", 2, {...o, zoomIn: !!look.push}), calls = [];
+    const pen = new Proxy({}, {get: (t, k) => k in t ? t[k]
+      : k === "drawImage" ? (img, ...at) => calls.push({what: img === logo ? "logo" : img === pics[0] ? "pic0" : img === pics[1] ? "pic1" : img === ref ? "ref" : img === near ? "close" : "image", alpha: t.globalAlpha, at, when: t.when})
+      : k === "stroke" || k === "strokeRect" ? (...at) => calls.push({what: "stroke", color: t.strokeStyle, alpha: t.globalAlpha, at, when: t.when})
+      : k === "fillText" ? s => calls.push({what: "text", text: String(s), when: t.when})
+      : k === "measureText" ? s => ({width: String(s).length * 9}) : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {},
+      set: (t, k, v) => { t[k] = v; return true; }});
+    const sample = {};
+    for (let tt = 0; tt <= plan2.duration; tt += 0.05) {
+      const st = plan2.at(tt), key = st.phase + ":" + st.i;
+      if (sample[key] == null || (st.phase === "push" && tt - sample[key] > 3)) { pen.when = sample[key] == null ? key : key + ":late"; F.drawRefFilm(pen, look, {...st, t: tt}); if (sample[key] == null) sample[key] = tt; }
+    }
+    return {look, calls, plan: plan2, of: when => calls.filter(c => c.when === when)};
+  };
+  const o = {...F.filmLook(), layout: "square", mark: "corners"};
+  assert.deepEqual([o.push, o.inset, o.brand], [true, true, true], "on at first");
+  const A = film(o), push = A.look.push;
+  assert.ok(push && push.zoom > 1.25 && push.zoom <= 6 && Math.abs(push.cx - m.cx) < 1e-9, "the camera goes in to the mark: " + JSON.stringify(push && {zoom: push.zoom, cx: push.cx}));
+  assert.deepEqual([push.inset.x, push.inset.y, push.inset.s], [26, 104, 292], "the close-up below the north arrow, clear of the mark");
+  assert.ok(push.inset.span > m.side * 2 && push.inset.span < 0.8, "the close-up shows the mark with room around it");
+  const width = (R, when, what) => Math.max(...R.of(when).filter(c => c.what === what).map(c => c.at[2]));
+  assert.ok(Math.abs(width(A, "refhold:-1", "ref") / width(A, "ref:-1", "ref") - push.zoom) < 1e-6, "close: the picture enlarged by the camera's zoom");
+  assert.ok(A.of("refhold:-1").some(c => c.what === "close"), "close, the closer picture of the mark is over the usual one");
+  assert.ok(!A.of("ref:-1").some(c => c.what === "close"), "on the view as framed, the usual picture alone");
+  const red = c => c.what === "stroke" && /^#ff3b30$/i.test(String(c.color));
+  assert.ok(!A.of("ref:-1").some(red) && !A.of("push:-1").some(red), "no mark on the way in");
+  assert.ok(A.of("refmark:-1").some(red) && A.of("refhold:-1").some(red) && A.of("pull:-1").some(red), "the mark drawn close, and kept on the way back out");
+  assert.ok(!A.of("hold:0").some(red), "gone once the first date is on: the mark waits for the newest picture");
+  assert.ok(A.of("mark:1").some(red) && A.of("rest:1").some(red), "and is drawn on the newest");
+  // the close-up: from the way back out to the end, both pictures in its square, framed, with its line to the mark
+  const inBox = c => c.at[0] < 26 + 292 && c.at[0] + c.at[2] > 26 && c.at[1] < 104 + 292 && c.at[1] + c.at[3] > 104;
+  for (const when of ["hold:0", "sweep:1", "hold:1", "blink:1", "rest:1"]) assert.ok(A.of(when).some(c => c.what === "close"), when + ": the close-up stays");
+  assert.ok(!A.of("refhold:-1").some(c => c.what === "stroke" && /255,255,255/.test(String(c.color))), "no close-up while the camera is close");
+  const frame = A.of("hold:0").find(c => c.what === "stroke" && c.color === "rgba(255,255,255,.95)");
+  assert.ok(frame && Math.abs(frame.at[0] - 26) < 1e-6 && Math.abs(frame.at[2] - 292) < 1e-6, "framed white, in its corner");
+  assert.ok(A.of("hold:0").some(c => c.what === "stroke" && c.color === "rgba(255,255,255,.92)"), "the line from it to the mark");
+  const said = A.calls.filter(c => c.what === "text").map(c => c.text);
+  assert.ok(said.includes("ALFAQAAR313") && said.includes("GEOINT"), "the channel's name");
+  for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.some(t => t.includes(bad)), bad);
+  // switched off: no move in, no close-up, no name; the film is the one before
+  const B = film({...o, push: false, brand: false});
+  assert.equal(B.look.push, null); assert.equal(B.plan.duration, H.filmPlan("ref", 2, o).duration);
+  assert.ok(!B.calls.some(c => c.what === "close") && !B.calls.some(c => c.what === "text" && /ALFAQAAR313|GEOINT/.test(c.text)));
+  const C = film({...o, inset: false});
+  assert.ok(C.look.push && !C.look.push.inset && !C.of("hold:0").some(c => c.what === "close"), "the move in without the close-up");
+  // the map's picture too coarse to go in (a pixel would be enlarged more than five times), and no closer one
+  const coarse = {width: 300, height: 300, win: [0, 0, 1, 1], srcW: 300};
+  assert.equal(film(o, coarse, null).look.push, null, "no move in when the picture cannot hold it");
+  // without the closer picture the camera goes in only as far as the usual one allows
+  const D = film(o, usual, null);
+  assert.ok(D.look.push && D.look.push.zoom <= 5 * 2048 / 1920 + 1e-9, "as close as the usual picture allows: " + (D.look.push && D.look.push.zoom));
+  // the camera's way: from the view as framed to the mark in the middle
+  const v0 = F.camAt({zoom: 1, cx: 0.5, cy: 0.5}, push, 0), v1 = F.camAt({zoom: 1, cx: 0.5, cy: 0.5}, push, 1);
+  assert.deepEqual([v0.zoom, v0.cx, v0.cy], [1, 0.5, 0.5]);
+  assert.ok(Math.abs(v1.zoom - push.zoom) < 1e-9 && Math.abs(v1.cx - push.cx) < 1e-9 && Math.abs(v1.cy - push.cy) < 1e-9);
+  // the mark gone: the film is the one before
+  p.act("mclear");
+  assert.equal(F.marksBox(), null); assert.equal(film(o).look.push, null);
   p.context.BA.leave();
 });
 
