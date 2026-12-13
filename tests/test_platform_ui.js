@@ -19,7 +19,7 @@ const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "pa
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
   "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase",
   "setSkin", "setTheme", "isLight", "toolsHTML", "renderSuggest", "findPlaces", "goPlace", "openPlace", "gotoPoint", "flashPoint", "secOf",
-  "RADAR", "drawRadar", "drawRadarChips", "renderRadarCard", "radarShipHTML", "renderLayers"];
+  "renderLayers", "hasRD", "FIND_HINT"];
 
 function page(extra = {}) {
   const elements = new Map(), body = new Set(), storage = new Map(Object.entries(extra.storage || {}));
@@ -652,62 +652,29 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v44"/); assert.match(html, /const APP_V = 44;/);
+  assert.match(sw, /const CACHE = "firms-v45"/); assert.match(html, /const APP_V = 45;/);
   // the picture and video window scrolls when its form is taller than a phone (12 Dec 2026)
   assert.match(html, /\.shot\{[^}]*overflow-y:auto/); assert.match(html, /\.shot>:last-child\{margin-bottom:auto\}/);
   // the three sizes of the phone's sheet are states of the page, not page reloads
   for (const state of ["sheet-peek", "sheet-half", "sheet-full"]) assert.ok(html.includes(state), state);
 });
 
-/* ---------- the Hormuz radar (rasad/radar.py), the app only ---------- */
-test("the Hormuz radar: off until asked for; then the newest pass, its ships, and a card that says what radar cannot see", async () => {
-  const index = {passes: [
-    {id: "20261212T1416", time: "2026-12-12T14:16:02Z", platform: "sentinel-1d", orbit: "ascending", ships: 2, image: "20261212T1416.jpg", data: "20261212T1416.json", bounds: [[25.9, 55.8], [26.95, 57.0]]},
-    {id: "20261211T1423", time: "2026-12-11T14:23:50Z", platform: "sentinel-1c", orbit: "ascending", ships: 1, image: "20261211T1423.jpg", data: "20261211T1423.json", bounds: [[25.9, 55.8], [26.95, 57.0]]}]};
-  const ships = {"20261212T1416.json": {ships: [{lat: 26.4067, lon: 56.4272, len_m: 260, peak_db: 10, seen_before: 0, chip: "20261212T1416_1.jpg", chip_bounds: [[26.3995, 56.4192], [26.4139, 56.4352]]},
-    {lat: 26.2811, lon: 56.5278, len_m: 100, peak_db: 7.5, seen_before: 2}]},
-    "20261211T1423.json": {ships: [{lat: 26.0, lon: 55.9, len_m: 320, peak_db: 10, seen_before: 0}]}};
-  const asked = [];
-  const fetch = async url => { asked.push(url); const name = String(url).replace(/^radar\//, "").replace(/\?.*$/, "");
-    return {ok: true, json: async () => name === "index.json" ? index : ships[name]}; };
-  const drawn = [];
-  const layer = {clearLayers() { drawn.length = 0; }};
-  const L = {imageOverlay: (url, bounds, o) => ({addTo() { drawn.push({what: "image", url, bounds}); }}),
-    circleMarker: (ll, o) => { const m = {ll, o, bindPopup(h) { m.html = h; return m; }, addTo() { drawn.push({what: "ship", ll, color: o.color, html: m.html}); }}; return m; }};
-  const {app, elements} = page({globals: {fetch, L}});
-  let zoom = 10;
-  const chips = [], chipLayer = {clearLayers() { chips.length = 0; }};
-  const Lc = {imageOverlay: (url, bounds, o) => ({addTo(g) { (g === chipLayer ? chips : drawn).push({what: g === chipLayer ? "chip" : "image", url, bounds}); }}),
-    circleMarker: L.circleMarker};
-  Object.assign(L, Lc);
-  app.S.map = {getZoom: () => zoom}; app.S.radarLayer = layer; app.S.radarChips = chipLayer;
-  await app.drawRadar();
-  assert.equal(asked.length, 0, "nothing is read while the layer is off");
-  assert.equal(elements.get("#radarCard")?.hidden ?? true, true);
-  app.UI.radar = true;
-  await app.drawRadar();
-  assert.deepEqual(drawn.filter(d => d.what === "image").map(d => d.url), ["radar/20261212T1416.jpg"], "the newest pass first");
-  const marks = drawn.filter(d => d.what === "ship");
-  assert.equal(marks.length, 2);
-  assert.match(marks[1].html, /قد يكون منصة أو صخرة أو سفينة راسية/, "a spot seen before in the same place says what it may be");
-  assert.match(marks[0].html, /<img src="radar\/20261212T1416_1\.jpg"[^>]*width="220"/, "a ship's card shows its 10 m close-up");
-  assert.match(marks[0].html, /500 m/, "with a distance bar");
-  assert.ok(!/<img/.test(marks[1].html), "and none where there is no close-up");
-  assert.equal(chips.length, 0, "the close-ups wait for a closer map");
-  zoom = 13; app.drawRadarChips();
-  assert.deepEqual(chips.map(c => c.url), ["radar/20261212T1416_1.jpg"], "laid on the map from zoom 12");
-  zoom = 9; app.drawRadarChips();
-  assert.equal(chips.length, 0, "and taken away again further out");
-  assert.notEqual(marks[0].color, marks[1].color, "and is drawn apart");
-  const card = elements.get("#radarCard").innerHTML;
-  for (const part of ["رادار هرمز", "هدفان", "Sentinel-1D", "بغداد", "ولا ترى النار أو الدخان أو اسم السفينة", "الماء أزرق داكن"]) assert.ok(card.includes(part), part);
-  assert.match(card, /data-radar="newer" disabled/, "the newest has no newer one");
-  for (const bad of ["أُصيبت", "إصابة", "هجوم", "استهداف", "ضربة"]) assert.ok(!card.includes(bad) && !marks.some(m => m.html.includes(bad)), bad);
-  app.RADAR.pick = 1; await app.drawRadar();
-  assert.deepEqual(drawn.filter(d => d.what === "image").map(d => d.url), ["radar/20261211T1423.jpg"], "an older pass");
-  assert.match(elements.get("#radarCard").innerHTML, /data-radar="older" disabled/);
-  app.UI.radar = false; await app.drawRadar();
-  assert.equal(drawn.length, 0); assert.equal(elements.get("#radarCard").hidden, true);
+/* ---------- the Hormuz radar (rasad/radar.py): its own section since 13 Dec 2026 (web/radar.js) ---------- */
+test("the Hormuz radar is a section of its own: a link, a title, a route, a key; no switch left in the layers menu", () => {
+  assert.match(html, /<a href="#rd" data-sec="radar" hidden><svg class="ic"><use href="#i-radar"\/><\/svg><span>رادار هرمز<\/span><\/a>/);
+  assert.match(html, /<symbol id="i-radar"/);
+  assert.match(html, /<b data-for="radar">رادار هرمز<\/b>/); assert.match(html, /body\[data-sec="radar"\] \.sect \[data-for="radar"\]/);
+  assert.match(html, /#panel>\.th-home,#panel>\.rd-home\{position:static/, "its workspace sits in the panel, as the heat section's");
+  assert.match(html, /body\.locked #rdHome/, "and goes with everything else when the door closes");
+  const {app, elements} = page();
+  assert.ok(app.TOOLS.some(t => /^radar\.js\?v=\d+$/.test(t)), "radar.js is one of the tools, with the version");
+  assert.equal(app.hasRD(), false, "nothing before radar.js has come");
   app.renderLayers();
-  assert.match(elements.get("#layersMenu").innerHTML, /data-ui="radar" aria-checked="false"/, "its switch in the layers menu");
+  assert.doesNotMatch(elements.get("#layersMenu").innerHTML, /data-ui="radar"|رادار/, "the radar has left the layers menu");
+  assert.match(app.route.toString(), /RD\.route\(h\)/); assert.match(app.route.toString(), /BA\.leave\(\); if \(hasTH\(\)\) TH\.leave\(\)/);
+  assert.equal(app.FIND_HINT.radar, "ابحث عن مكان أو إحداثية في المضيق");
+  assert.match(app.goPlace.toString(), /RD\.show\(p\.lat, p\.lon\)/);
+  assert.match(inline, /"4": "radar"/, "key 4 opens it");
+  const sw = fs.readFileSync(path.join(__dirname, "../web/sw.js"), "utf8");
+  assert.match(sw, /"radar\.js\?v=\d+"/, "kept for the app offline like the other tools");
 });

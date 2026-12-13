@@ -66,12 +66,51 @@ The owner asked for clearer pictures when zoomed in, «ملونة قدر الإ�
 **Close-ups.**
 - **How many.** Up to 60 ships a pass get a 1.6 km close-up at 10 m, the radar's finest. New ships and the longest go
   first.
-- **Where they show.** In the ship's card, and laid on the map from zoom 12.
+- **Where they show.** In the ship's card, and laid on the map from zoom 12 (13 since 13 Dec).
 - **First run, 12 Dec.** 24 close-ups. The ship of the owner's picture shows its hull and the streak behind it.
 - **Not all are ships.** One «ship» was a small island near Qeshm, and one looked like a rock near Musandam. The memory
   of fixed spots will grey them after a few passes.
 
 **Cost.** About twice the Process API units of the grey pictures, plus about 8 units for the close-ups.
+
+## Its own section, grey pictures and the exported picture, 13 Dec 2026
+
+The owner, the day after: «رادار هرمز يجب ان يكون بقسم جديد مع ميزة تصدير الصورة», «كيف يمكنني التعرف على الدخان
+كما في صورة ومنشور الذي ارسلته؟» and «كيف يمكن تكبير الصورة وجعلها احترافية مثل صورة المنشور».
+
+**The picture he sent** (MenchOsint, Sentinel-1, 12 Dec 14:16 UTC), looked at again.
+- **What it is.** Grey radar: a near-black sea, Musandam's rock in relief, a yellow title with the date, and green
+  frames on two ships joined by a line to their enlargements.
+- **The «smoke».** A faint bright line below the left ship. It is most likely the trail of something moving on the
+  water (a wake), or the radar's own displacement of a moving target.
+- **Why not smoke.** C-band radar sees through smoke and cloud, so smoke never shows in it. Nothing in such a picture
+  says a ship was hit.
+
+**Grey, as published** (`RENDER` 3).
+- **The grey.** Kept pictures of 12 Dec drawn four ways (scratch work, not kept): the grey made from our colour
+  pictures turned Musandam white and lost its relief.
+- **So the server writes grey.** It is made from VV itself (`grey`: -24 dB black to +6 dB white, power 1.4), and the
+  app colours it when asked («ملونة»: navy, steel, sand, gold, white), with one ramp at every zoom.
+- **Measured on the kept pass of 12 Dec.**
+  - The whole strait at 40 m is 1.5 MB in grey.
+  - The 20 m pieces are about 8 MB a pass, so only the two newest passes keep them.
+- **No longer used.** The dual-polarisation colours: land came out flat yellow.
+
+**The section** (`web/radar.js`, route `#rd`, key 4).
+- **On the map.** The pass on the map, painted on canvases; the 20 m pieces from zoom 11 and the close-ups from
+  zoom 13.
+- **In the panel.** The ship's card goes in the panel: a card over the map did not fit above a phone's sheet.
+- **Fire and smoke.** From a ship, «الصور الحرارية هنا» opens the heat pictures of the place (two hours before the
+  pass to one after) and «صور الأقمار هنا» its Sentinel-2 pictures, where fire and smoke are seen.
+
+**The exported picture** (`makePicture`), checked in a real Chromium at phone and desktop size on the kept pass.
+- **The area.** The map's view, at 1920 × 1080 or 1920 × 1920.
+- **The words.** The owner's title, the date in English, the north and a distance bar.
+- **The ships.** Green, gold, red or white frames on up to four chosen ships (else the two longest new ones), each
+  with its 10 m close-up placed clear of the title and of the others.
+- **The logo.** Where it covers no ship.
+- **The credit.** The Copernicus credit, always.
+- **The file.** A JPEG of about 0.5 MB, saved or shared like the event's photo.
 
 ## Next
 

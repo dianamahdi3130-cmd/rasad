@@ -214,20 +214,22 @@ test("the app adds its tool scripts itself, with one version shared by the page 
   const html = web("index.html"), sw = web("sw.js");
   // Behind the private app's door the tool scripts answer 401 until somebody is signed in, so the
   // page never asks for them with plain script tags: it names them and adds them once it may run.
-  assert.doesNotMatch(html, /<script[^>]*src="(imagery|beforeafter|thermal)\.js/);
-  const tools = /const TOOLS = \["imagery\.js\?v=(\d+)", "beforeafter\.js\?v=(\d+)", "thermal\.js\?v=(\d+)"\];/.exec(html);
-  assert.ok(tools, "the page names the scripts, the picture engine first, then its screen, then the heat pictures");
+  assert.doesNotMatch(html, /<script[^>]*src="(imagery|beforeafter|thermal|radar)\.js/);
+  const tools = /const TOOLS = \["imagery\.js\?v=(\d+)", "beforeafter\.js\?v=(\d+)", "thermal\.js\?v=(\d+)", "radar\.js\?v=(\d+)"\];/.exec(html);
+  assert.ok(tools, "the page names the scripts, the picture engine first, then its screen, then the heat pictures, then the radar");
   const version = tools[1];
   assert.equal(tools[2], version);
   assert.equal(tools[3], version);
+  assert.equal(tools[4], version);
   assert.ok(sw.includes(`"thermal.js?v=${version}"`), "the offline cache keeps the heat pictures' script too");
+  assert.ok(sw.includes(`"radar.js?v=${version}"`), "and the radar's");
   assert.ok(html.includes(`<script src="access.js?v=${version}"></script>`), "the sign-in script carries the same version");
   assert.ok(html.indexOf(`access.js?v=${version}`) < html.indexOf("const S ="), "and is there before the app starts");
   assert.ok(sw.includes(`"imagery.js?v=${version}"`) && sw.includes(`"beforeafter.js?v=${version}"`) && sw.includes(`"access.js?v=${version}"`), "the offline cache holds the same versions");
   assert.ok(sw.includes(`const CACHE = "firms-v${version}"`), "and the cache name moves with them");
   // a file that may answer 401 (before sign-in) or 404 (no private app) is never in the install's all-or-nothing list
   const shell = /const SHELL = \[([^\]]*)\]/.exec(sw)[1];
-  for (const file of ["imagery.js", "beforeafter.js", "thermal.js", "access.js"]) assert.ok(!shell.includes(file), file + " is not pre-cached with the shell");
+  for (const file of ["imagery.js", "beforeafter.js", "thermal.js", "radar.js", "access.js"]) assert.ok(!shell.includes(file), file + " is not pre-cached with the shell");
   assert.match(sw, /LATER\.map\(file => c\.add\(file\)\.catch\(/, "each is tried on its own, and a failure stops nothing");
   assert.match(sw, /includes\("\/api\/"\) \|\| url\.pathname\.includes\("\/clips\/"\) \|\| url\.pathname\.includes\("\/radar\/"\)\) return;/,
     "the door's answers, the clips and the radar pictures are never kept");

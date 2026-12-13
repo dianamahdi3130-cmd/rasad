@@ -447,6 +447,50 @@ def color_jpeg(img, path, quality=82):
     Image.fromarray(colorize(img), "RGB").save(path, "JPEG", quality=quality, optimize=True)
 
 
+# The app's radar pictures are grey, as radar pictures are published (the owner's «احترافية مثل صورة
+# المنشور», 13 Dec 2026), and the app colours them itself when asked («ملونة»): one set of files, two looks,
+# the same at every zoom. VV in dB from -24 (black) to +6 (white), a little darker in the water (power 1.4):
+# the sea is the near-black of published radar pictures and the land keeps its relief. The data start at
+# 2, so that 0 and 1 are no data for the app (made clear there).
+GREY_LOW, GREY_SPAN, GREY_POW = -24.0, 30.0, 1.4
+
+
+def grey(img):
+    """The picture's VV as the app's grey, uint8: 0 no data, 2 (black) to 255 (white)."""
+    a = vv_band(np.asarray(img)).astype(np.float32)
+    vv = DB_LOW + (a - 1) * DB_STEP
+    t = np.clip((vv - GREY_LOW) / GREY_SPAN, 0, 1) ** GREY_POW
+    return np.where(a > 0, 2 + np.round(t * 253), 0).astype(np.uint8)
+
+
+def grey_jpeg(img, path, quality=80):
+    from PIL import Image
+    Image.fromarray(grey(img), "L").save(path, "JPEG", quality=quality, optimize=True)
+
+
+def pieces(img, g, stage, pid, px=1024, quality=72):
+    """The picture at its own 20 m in squares of `px`, each with its bounds: the app lays them on its map
+    when it is zoomed in (the whole picture is shown at 40 m) and draws its exported pictures from them.
+    Squares with almost no data are left out."""
+    from PIL import Image
+    vv = vv_band(img)
+    H, W = vv.shape
+    out = []
+    for r0 in range(0, H, px):
+        for c0 in range(0, W, px):
+            part = vv[r0:r0 + px, c0:c0 + px]
+            if (part > 0).mean() < 0.02:
+                continue
+            name = f"{pid}_p{r0 // px}-{c0 // px}.jpg"
+            Image.fromarray(grey(part), "L").save(Path(stage) / name, "JPEG", quality=quality, optimize=True)
+            x0, x1 = g["x0"] + c0 * g["step"], g["x0"] + (c0 + part.shape[1]) * g["step"]
+            y1, y0 = g["y1"] - r0 * g["step"], g["y1"] - (r0 + part.shape[0]) * g["step"]
+            lat0, lon0 = unmerc(x0, y0)
+            lat1, lon1 = unmerc(x1, y1)
+            out.append({"name": name, "bounds": [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]]})
+    return out
+
+
 def display_jpeg(img, path, scale=2, quality=80):
     """The picture as the app shows it, in colour, `scale` times fewer pixels."""
     color_jpeg(shrink(img, scale), path, quality)
@@ -573,11 +617,13 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
         for k, s in enumerate(ships[:40], 1):
             log.info("   %2d  %.5f, %.5f  %4d m  peak %5.1f dB  %d px", k, s["lat"], s["lon"], s["len_m"], s["peak_db"], s["px"])
         display_jpeg(img, outp / f"{p['id']}_color.jpg")
+        grey_jpeg(shrink(img, 2), outp / f"{p['id']}_grey.jpg")
         raw_png(img, outp / f"{p['id']}_raw40.png")
         marked_jpeg(img, ships, outp / f"{p['id']}_marked.jpg")
         ups = close_ups(session, token, ships, t0, t1, both, most=int(c.get("close_ups", 24)))
         for k, (cimg, cb) in sorted(ups.items()):
             color_jpeg(cimg, outp / f"{p['id']}_ship{k + 1}.jpg", quality=88)
+            grey_jpeg(cimg, outp / f"{p['id']}_ship{k + 1}_grey.jpg", quality=88)
             raw_png(cimg, outp / f"{p['id']}_ship{k + 1}_raw.png", scale=1)
             ships[k]["chip"], ships[k]["chip_bounds"] = f"{p['id']}_ship{k + 1}.jpg", cb
         log.info("pass %s: %d close-ups at 10 m (both polarisations: %s)", p["time"], len(ups), both)
@@ -594,8 +640,10 @@ def look(start, end, bbox=None, metres=None, out="radar-out", most_passes=2, cfg
 # and writes what the app shows to .rasad-radar/ (a picture and the ships of each pass, and an index).
 # The check copies those files into the site (publish_files): workers never write the site themselves.
 STAGE = Path(".rasad-radar")
-RENDER = 2                # how the app's files are made: 1 grey, 2 colour with close-ups; a pass made older is made again once
+RENDER = 3                # how the app's files are made: 1 grey, 2 colour with close-ups, 3 radar grey with 20 m pieces
+                          # (the app colours it); a pass made the older way is made again once
 KEEP_PASSES = 10          # in the app
+PIECE_PASSES = 2          # the newest passes keep their 20 m pieces (about 8 MB a pass)
 LOOK_BACK_H = 48          # passes this recent are fetched when first seen
 
 
@@ -664,14 +712,15 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
     stage = Path(stage)
     stage.mkdir(parents=True, exist_ok=True)
     pic = f"{p['id']}.jpg"
-    display_jpeg(img, stage / pic)
+    grey_jpeg(shrink(img, 2), stage / pic, quality=78)
     lat0, lon0 = unmerc(g["x0"], g["y1"] - g["H"] * g["step"])
     lat1, lon1 = unmerc(g["x0"] + g["W"] * g["step"], g["y1"])
-    files = {"image": pic, "data": f"{p['id']}.json", "bounds": [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]]}
-    names = [pic, files["data"]]
+    files = {"image": pic, "data": f"{p['id']}.json", "bounds": [[round(lat0, 5), round(lon0, 5)], [round(lat1, 5), round(lon1, 5)]],
+             "look": "grey", "pieces": pieces(img, g, stage, p["id"])}
+    names = [pic, files["data"]] + [t["name"] for t in files["pieces"]]
     for k, (cimg, cb) in sorted(close_ups(session, token, ships, t0, t1, both, most=int(c.get("close_ups", 60))).items()):
         name = f"{p['id']}_{k + 1}.jpg"
-        color_jpeg(cimg, stage / name, quality=86)
+        grey_jpeg(cimg, stage / name, quality=86)
         ships[k]["chip"], ships[k]["chip_bounds"] = name, cb
         names.append(name)
     files["files"] = names
@@ -686,11 +735,28 @@ def step(state_dir, stage=STAGE, now=None, session=None, cfg=None):
     keep = [q for q in mem.get("passes", []) if q["id"] != p["id"]] + [entry]
     keep.sort(key=lambda q: q["time"])
     mem["passes"] = keep[-KEEP_PASSES:]
+    drop_pieces(mem["passes"], stage)
     save_memory(state_dir, mem)
     write_index(stage, mem)
-    log.info("radar: pass %s (%s %s) — %d ships, water %.1f dB, data %.0f%%", p["time"], p["platform"],
-             p["orbit"], len(ships), facts["water_db"], facts["data_share"] * 100)
+    size = sum((stage / n).stat().st_size for n in names if (stage / n).exists())
+    log.info("radar: pass %s (%s %s) — %d ships, water %.1f dB, data %.0f%%, %d files %.1f MB", p["time"], p["platform"],
+             p["orbit"], len(ships), facts["water_db"], facts["data_share"] * 100, len(names), size / 1e6)
     return True
+
+
+def drop_pieces(passes, stage, keep=PIECE_PASSES):
+    """Only the newest `keep` passes keep their 20 m pieces: an older one's are left out of its files (the
+    check then drops them from the site) and deleted here."""
+    with_pieces = [q for q in passes if q.get("pieces")]
+    for q in with_pieces[:max(0, len(with_pieces) - keep)]:
+        gone = {t["name"] for t in q["pieces"]}
+        q["pieces"] = []
+        q["files"] = [n for n in q.get("files", []) if n not in gone]
+        for n in gone:
+            try:
+                (Path(stage) / n).unlink()
+            except OSError:
+                pass
 
 
 def write_index(stage, mem):

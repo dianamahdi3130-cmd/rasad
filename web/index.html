@@ -159,16 +159,6 @@ input[type=date].field{font-size:14px;padding:6px 8px;color-scheme:inherit}
 .leaflet-popup-content-wrapper{border-radius:var(--r);border:1px solid var(--line)}
 .leaflet-popup-content{margin:12px 14px;font:13.5px/1.6 var(--font-ui)}
 .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
-/* the Hormuz radar's card (drawRadar): which pass is on the map, older and newer passes */
-.radar-card{position:absolute;z-index:6;left:calc(max(12px,env(safe-area-inset-left,0px)) + 52px);bottom:40px;max-width:min(430px,calc(100% - 130px));
-  display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:var(--r);background:var(--glass);color:var(--fg);
-  border:1px solid var(--line);box-shadow:var(--shadow-s);font-size:12.5px;line-height:1.55;direction:rtl}
-.radar-card b{font-size:13px}
-.radar-card small{color:var(--muted)}
-.radar-card .rc-nav{display:flex;gap:6px;margin-top:3px}
-.radar-card .rc-nav button{font:inherit;padding:3px 12px;border-radius:var(--r-s);border:1px solid var(--line-2);background:transparent;color:inherit;cursor:pointer}
-.radar-card .rc-nav button:disabled{opacity:.4;cursor:default}
-body.picking .radar-card,body.adding .radar-card,body.tl-on .radar-card{display:none}
 .rchip{position:relative;width:220px;height:220px;margin:6px 0 4px;border-radius:8px;overflow:hidden;background:#04070d}
 .rchip img{display:block;width:220px;height:220px}
 .rchip .rn{position:absolute;top:6px;right:8px;font:700 11px/1 var(--font-lat);color:#fff;text-shadow:0 1px 2px #000}
@@ -409,8 +399,6 @@ body.panel-off #panelToggle .ic{transform:rotate(90deg)}
   .leaflet-bottom.leaflet-left{bottom:auto;top:calc(var(--top) + var(--strip))}
   .leaflet-control-attribution{border-radius:0 0 6px 0}
   .timebar{left:10px;right:10px;bottom:calc(var(--vis) + 10px);transition:bottom .3s cubic-bezier(.2,.8,.2,1)}
-  .radar-card{left:10px;right:10px;max-width:none;bottom:calc(var(--vis) + var(--navb) + 10px)}
-  body.sheet-full .radar-card{display:none}
   body.sheet-full .timebar{display:none}
   .toast{bottom:calc(var(--vis) + 14px)}
 }
@@ -425,7 +413,7 @@ body.picking .leaflet-container,body.adding .leaflet-container{cursor:crosshair}
   padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:14px;
   background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 92%,transparent) 60%,transparent)}
 #pickBar b,#addBar b{font:600 15px/1.4 var(--font-display)}
-body.locked #app,body.locked #baSheet,body.locked #thSheet,body.locked #thHome,body.locked #pickBar,body.locked #addBar,body.locked #adminSheet,body.locked #shot{display:none!important}
+body.locked #app,body.locked #baSheet,body.locked #thSheet,body.locked #thHome,body.locked #rdHome,body.locked #pickBar,body.locked #addBar,body.locked #adminSheet,body.locked #shot{display:none!important}
 
 /* ---------- the feed ---------- */
 .banner{margin-bottom:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:flex-start}
@@ -988,7 +976,7 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
   .sect small span{display:none}
   .sect .dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--ok);box-shadow:0 0 8px currentColor;color:var(--ok)}
   .sect .dot.warn{background:var(--likely);color:var(--likely)} .sect .dot.bad{background:var(--sure);color:var(--sure)}
-  body[data-sec="fires"] .sect [data-for="fires"],body[data-sec="imagery"] .sect [data-for="imagery"],body[data-sec="thermal"] .sect [data-for="thermal"],
+  body[data-sec="fires"] .sect [data-for="fires"],body[data-sec="imagery"] .sect [data-for="imagery"],body[data-sec="thermal"] .sect [data-for="thermal"],body[data-sec="radar"] .sect [data-for="radar"],
   body:not([data-sec]) .sect [data-for="fires"]{display:block}
   .finder{display:flex!important;position:absolute;z-index:45;top:calc(100% + 4px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
     max-width:none;margin:0;height:46px}
@@ -1021,11 +1009,11 @@ body.door-down .gate label,body.door-down .gate input,body.door-down .gate #lBtn
   .menu{top:calc(var(--head) + 6px)}
   .strip{top:var(--top)}
   /* the sections' workspaces in the sheet: what is below its fold can still be scrolled to */
-  #panel>#baHome,#panel>.th-home{padding-bottom:calc(var(--hide) + 24px)}
+  #panel>#baHome,#panel>.th-home,#panel>.rd-home{padding-bottom:calc(var(--hide) + 24px)}
 }
 @supports (height:100dvh){ @media (max-width:759px){ body{--full-h:calc(100dvh - var(--top) - var(--navb) - 6px);--vis:min(40dvh,380px)} body.sheet-peek{--vis:96px} } }
 /* the heat section's workspace in the panel beside the map (wide screens) */
-#panel>.th-home{position:static;width:auto;max-height:none;flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;background:var(--panel);
+#panel>.th-home,#panel>.rd-home{position:static;width:auto;max-height:none;flex:1;min-height:0;border:0;border-radius:0;box-shadow:none;background:var(--panel);
   backdrop-filter:none;-webkit-backdrop-filter:none;overflow-y:auto;overscroll-behavior:contain}
 
 /* ======================================================================================
@@ -1312,6 +1300,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9Z"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12l6.4-6.4"/><circle cx="12" cy="12" r="1.1"/></symbol>
 <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 9c2 0 2-1.5 4.5-1.5S10 9 12 9s2-1.5 4.5-1.5S19 9 21 9M3 15c2 0 2-1.5 4.5-1.5S10 15 12 15s2-1.5 4.5-1.5S19 15 21 15"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
 <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></symbol>
@@ -1325,7 +1314,6 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="app">
   <div id="mapWrap">
     <div id="map" role="region" aria-label="الخريطة"></div>
-    <div class="radar-card" id="radarCard" hidden role="status" aria-live="polite"></div>
     <div class="mapctl" id="mapCtl" role="toolbar" aria-label="أدوات الخريطة">
       <button class="mbtn" id="layersBtn" type="button" aria-expanded="false" aria-controls="layersMenu" aria-label="طبقات الخريطة" title="طبقات الخريطة"><svg class="ic"><use href="#i-layers"/></svg></button>
       <button class="mbtn" id="legendBtn" type="button" aria-expanded="false" aria-controls="legend" aria-label="مفتاح الرموز" title="مفتاح الرموز"><svg class="ic"><use href="#i-list"/></svg></button>
@@ -1354,13 +1342,14 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
       <span class="pn">رصد</span>
     </a>
     <div class="sect" aria-hidden="true">
-      <b data-for="fires">رصد</b><b data-for="imagery">صور الأقمار</b><b data-for="thermal">الصور الحرارية</b>
-      <small><i class="dot" id="liveDot"></i><span data-for="fires">ALFAQAAR · FIRMS</span><span data-for="imagery">SENTINEL-2 · LANDSAT</span><span data-for="thermal">METEOSAT-12 · 10 MIN</span></small>
+      <b data-for="fires">رصد</b><b data-for="imagery">صور الأقمار</b><b data-for="thermal">الصور الحرارية</b><b data-for="radar">رادار هرمز</b>
+      <small><i class="dot" id="liveDot"></i><span data-for="fires">ALFAQAAR · FIRMS</span><span data-for="imagery">SENTINEL-2 · LANDSAT</span><span data-for="thermal">METEOSAT-12 · 10 MIN</span><span data-for="radar">SENTINEL-1 · RADAR</span></small>
     </div>
     <nav class="secnav" id="secNav" aria-label="أقسام المنصة">
       <a href="./" data-sec="fires" aria-current="page"><svg class="ic"><use href="#i-fire"/></svg><span>الحرائق</span></a>
       <a href="#ba" data-sec="imagery" hidden><svg class="ic"><use href="#i-sat"/></svg><span>صور الأقمار</span></a>
       <a href="#th" data-sec="thermal" hidden><svg class="ic"><use href="#i-wave"/></svg><span>الصور الحرارية</span></a>
+      <a href="#rd" data-sec="radar" hidden><svg class="ic"><use href="#i-radar"/></svg><span>رادار هرمز</span></a>
     </nav>
     <button class="pill" id="status" type="button" aria-label="حالة الفحص والمصادر"><span class="dot"></span><span>جارٍ التحميل…</span></button>
     <form class="finder" id="finder" role="search" hidden>
@@ -1464,7 +1453,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=44"></script>
+<script src="access.js?v=45"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -1585,9 +1574,6 @@ function initMap(){
   S.map = L.map("map", {zoomControl:false, attributionControl:false, worldCopyJump:true}).setView([26.5, 50], 5);
   L.control.attribution({position:"bottomleft", prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>'}).addTo(S.map);
   setBase();
-  S.radarLayer = L.layerGroup().addTo(S.map);        // the Hormuz radar picture and its ships (off until asked for)
-  S.radarChips = L.layerGroup().addTo(S.map);        // its 10 m close-ups of ships, laid on the map when zoomed in
-  S.map.on("zoomend", drawRadarChips);
   S.seaLayer = L.layerGroup().addTo(S.map);          // outlines of the seas the night finder watches (off until asked for)
   S.watchLayer = L.layerGroup().addTo(S.map);        // rings around watched places, under everything tappable
   S.layer = L.layerGroup().addTo(S.map);             // everything tappable: beforeafter.js lifts this whole group while a place is picked
@@ -1747,8 +1733,7 @@ function renderLayers(){
     <button class="opt box" type="button" role="checkbox" data-ui="flares" ${on(UI.flares !== false)}><span class="mk"></span><span>شعلات أنشط من المعتاد<small>في التطبيق · لا تُرسل إلى القناة</small></span></button>
     <button class="opt box" type="button" role="checkbox" data-ui="rings" ${on(UI.rings !== false)}><span class="mk"></span><span>حلقات مواقعي<small>المواقع التي تراقبها</small></span></button>
     <button class="opt box" type="button" role="checkbox" data-ui="sea" ${on(UI.sea === true)}><span class="mk"></span><span>تغطية كاشف البحر<small>البحار التي يفحصها كاشف رصد ليلاً</small></span></button>
-    <h4>رادار هرمز</h4>
-    <button class="opt box" type="button" role="checkbox" data-ui="radar" ${on(UI.radar === true)}><span class="mk"></span><span>صورة الرادار والسفن في المضيق<small><bdi dir="ltr">Sentinel-1</bdi> · يرى السفن ولا يرى النار · في التطبيق فقط</small></span></button>`;
+`;
 }
 function legendHTML(){
   const mark = (cls, size = 16) => `<div class="fire ${cls}" style="width:${size}px;height:${size}px"></div>`;
@@ -1925,7 +1910,7 @@ async function load(){
     }
     if (S.locked) return;
     S.failed = 0;
-    renderChips(); render(); renderStatus(); renderTab(); watchBadge(); drawSea(); drawRadar(); setStrip();
+    renderChips(); render(); renderStatus(); renderTab(); watchBadge(); drawSea(); setStrip();
     if (!S.loaded) route();
     else keepFresh();   // keep the open incident fresh
     S.loaded = true;
@@ -2229,6 +2214,7 @@ function incidentById(id){
 }
 const hasBA = () => !!(globalThis.BA && BA.available);
 const hasTH = () => !!(globalThis.TH && TH.available && TH.ready);
+const hasRD = () => !!(globalThis.RD && RD.available && RD.ready);
 // the platform's sections: the fires (the map and its events), the satellite pictures and the heat pictures
 function setSection(sec){
   const b = document.body, ds = b.dataset || (b.dataset = {});
@@ -2244,6 +2230,7 @@ function setSection(sec){
   else if (sec !== "imagery" && S.baseBack) { if (baseName() === "sat") pickBase(S.baseBack); S.baseBack = null; }
   if (sec === "imagery") { $("#sheet").hidden = true; exitFocus(); sheetTo("half"); }
   if (sec === "thermal") { $("#sheet").hidden = true; exitFocus(); sheetTo("half"); }     // its workspace is in the sheet, as the satellite pictures' is
+  if (sec === "radar") { $("#sheet").hidden = true; exitFocus(); sheetTo("half"); }
   const q = $("#finderQ");
   if (q) { q.placeholder = FIND_HINT[sec] || FIND_HINT.fires; $("#suggest").hidden = true; S.found = null; }
 }
@@ -2303,8 +2290,14 @@ function route(){
   let h = decodeURIComponent(location.hash.slice(1));
   const q = new URLSearchParams(location.search).get("e");   // links from Telegram
   if (!h && q) { h = q; history.replaceState(history.state || null, "", location.pathname + "#" + encodeURIComponent(q)); }
-  const thermal = h === "th" || h.startsWith("th:");
-  setSection(hasTH() && thermal ? "thermal" : hasBA() && (h === "ba" || h.startsWith("ba:")) ? "imagery" : "fires");
+  const thermal = h === "th" || h.startsWith("th:"), radar = h === "rd" || h.startsWith("rd:");
+  setSection(hasRD() && radar ? "radar" : hasTH() && thermal ? "thermal" : hasBA() && (h === "ba" || h.startsWith("ba:")) ? "imagery" : "fires");
+  if (hasRD()){
+    // the Hormuz radar has the map to itself: the other sections let go first
+    if (radar){ if (hasBA()) BA.leave(); if (hasTH()) TH.leave(); }
+    if (RD.route(h)) return;
+    RD.leave();
+  } else if (radar) h = "";
   if (hasTH()){
     // «قبل وبعد» lets go first: leaving it puts the fires back on the map, which the heat section's
     // choosing takes off again (the other way round the fires would stay tappable under it)
@@ -2851,7 +2844,7 @@ async function presentPicture(make, name, title, wait = "جارٍ تجهيز ص�
     $("#shotClose").onclick = () => box.hidden = true;
     return;
   }
-  const file = new File([blob], name, {type:"image/png"});
+  const file = new File([blob], name, {type: blob.type || "image/png"});
   const url = URL.createObjectURL(blob);
   const canShare = !!(navigator.canShare && navigator.canShare({files:[file]}));
   box.innerHTML = `<img src="${url}" alt="${esc(title)}">
@@ -3265,86 +3258,6 @@ function drawSea(){          // the seas the night finder watches (meta.sea_watc
   const colour = getComputedStyle(document.documentElement).getPropertyValue("--data").trim() || "#40d6ec";
   for (const b of boxes) L.rectangle([[b.bbox[1], b.bbox[0]], [b.bbox[3], b.bbox[2]]], {color: colour, weight:1, opacity:.7, fill:false, interactive:false}).addTo(S.seaLayer);
 }
-/* ---------- the Hormuz radar (rasad/radar.py): Sentinel-1's newest passes over the strait, the app only ---------- */
-// A picture of the strait every day or two, near 05:15 and 17:15 Baghdad, published one to four hours later;
-// ships are bright points on the dark water. The radar shows no fire, no smoke and no name: the card says so.
-const RADAR = {index: null, at: 0, pick: 0, data: {}, sig: ""};
-async function radarGet(name){
-  return S.mode === "private" ? access().fetch(name, {cache:"no-store"}) : fetch(name, {cache:"no-store"});
-}
-async function radarIndex(){
-  if (RADAR.index && Date.now() - RADAR.at < 10 * 60e3) return RADAR.index;
-  try { const r = await radarGet("radar/index.json?t=" + Date.now()); RADAR.index = r.ok ? await r.json() : {passes: []}; }
-  catch { RADAR.index = RADAR.index || {passes: []}; }
-  RADAR.at = Date.now();
-  return RADAR.index;
-}
-async function radarShips(p){
-  if (RADAR.data[p.id]) return RADAR.data[p.id];
-  try { const r = await radarGet("radar/" + p.data); RADAR.data[p.id] = r.ok ? ((await r.json()).ships || []) : []; }
-  catch { RADAR.data[p.id] = []; }
-  return RADAR.data[p.id];
-}
-const radarSat = p => String(p.platform || "Sentinel-1").replace(/sentinel-(\w+)/i, (m, x) => "Sentinel-" + x.toUpperCase());
-const radarWhen = p => `${dayAr(p.time)} ${clock(p.time)} بغداد`;
-function radarShipHTML(s, p){
-  const before = +s.seen_before || 0;
-  // the close-up is 1.6 km a side at 10 m: on its 220 points, 500 m are 69 points
-  const chip = s.chip ? `<div class="rchip"><img src="radar/${esc(s.chip)}" alt="صورة رادار مقرّبة للهدف" width="220" height="220" loading="lazy"><span class="rn" dir="ltr">N ↑</span><span class="rs" dir="ltr"><i></i>500 m</span></div>` : "";
-  return `<b>هدف في صورة الرادار</b>${chip}<br>طوله التقريبي ${s.len_m} م<br>
-    ${before ? `ظهر في الموضع نفسه في ${plural(before, "مرور سابق", "مرورين سابقين", "مرورات سابقة", "مروراً سابقاً")}: قد يكون منصة أو صخرة أو سفينة راسية<br>` : ""}
-    <span dir="ltr">${(+s.lat).toFixed(4)}, ${(+s.lon).toFixed(4)}</span><br><small>${bidi(radarSat(p))} · ${radarWhen(p)}</small>`;
-}
-function renderRadarCard(p, n){
-  const card = $("#radarCard");
-  if (!card) return;
-  card.hidden = false;
-  if (!p){ setHTML(card, `<b>رادار هرمز</b><span>لا توجد صورة رادار بعد. تظهر هنا بعد ساعات من مرور القمر.</span>`); return; }
-  setHTML(card, `<b>رادار هرمز · ${plural(+p.ships || 0, "هدف واحد", "هدفان", "أهداف", "هدفاً")}</b>
-    <span>${bidi(radarSat(p))} · ${radarWhen(p)}</span>
-    <span class="rc-nav"><button type="button" data-radar="older"${RADAR.pick >= n - 1 ? " disabled" : ""}>‹ أقدم</button><button type="button" data-radar="newer"${RADAR.pick <= 0 ? " disabled" : ""}>أحدث ›</button></span>
-    <small>الماء أزرق داكن، والسفن والمعادن صفراء وبيضاء. المس سفينة لترى صورتها المقرّبة، أو كبّر الخريطة.</small>
-    <small>صورة رادار: ترى السفن، ولا ترى النار أو الدخان أو اسم السفينة.</small>`);
-}
-async function drawRadar(){
-  if (!S.map || !S.radarLayer) return;
-  const card = $("#radarCard");
-  if (UI.radar !== true){ S.radarLayer.clearLayers(); RADAR.sig = ""; RADAR.ships = []; drawRadarChips(); if (card) card.hidden = true; return; }
-  const index = await radarIndex();
-  if (UI.radar !== true) return;                    // switched off while it was read
-  const passes = (Array.isArray(index.passes) ? index.passes : []).filter(p => p && p.image && Array.isArray(p.bounds) && p.bounds.length === 2);
-  RADAR.pick = Math.min(Math.max(0, RADAR.pick), Math.max(0, passes.length - 1));
-  const p = passes[RADAR.pick];
-  renderRadarCard(p, passes.length);
-  const sig = p ? p.id : "none";
-  if (sig === RADAR.sig) return;
-  RADAR.sig = sig; S.radarLayer.clearLayers(); RADAR.ships = []; drawRadarChips();
-  if (!p) return;
-  L.imageOverlay("radar/" + p.image, p.bounds, {opacity: .9, interactive: false, className: "radar-img"}).addTo(S.radarLayer);
-  const ships = await radarShips(p);
-  if (RADAR.sig !== sig || UI.radar !== true) return;
-  RADAR.ships = ships;
-  let pad = {};
-  try { pad = popPad(); } catch {}                   // a ship's card opens clear of the bars and the sheet
-  for (const s of ships){
-    if (!Number.isFinite(+s.lat) || !Number.isFinite(+s.lon)) continue;
-    L.circleMarker([+s.lat, +s.lon], {radius: 7, weight: 2, fill: false, color: (+s.seen_before || 0) > 0 ? "#9fb0c8" : "#ffd60a"})
-      .bindPopup(radarShipHTML(s, p), {maxWidth: 250, ...pad}).addTo(S.radarLayer);
-  }
-  RADAR.chipSig = ""; drawRadarChips();
-}
-// the 10 m close-ups laid where they belong once the map is close enough to show their detail
-function drawRadarChips(){
-  if (!S.map || !S.radarChips) return;
-  const on = UI.radar === true && RADAR.sig && RADAR.sig !== "none" && S.map.getZoom() >= 12;
-  const sig = on ? RADAR.sig : "";
-  if (sig === RADAR.chipSig) return;
-  RADAR.chipSig = sig; S.radarChips.clearLayers();
-  if (!on) return;
-  for (const s of RADAR.ships || [])
-    if (s.chip && Array.isArray(s.chip_bounds) && s.chip_bounds.length === 2)
-      L.imageOverlay("radar/" + s.chip, s.chip_bounds, {interactive: false, className: "radar-chip"}).addTo(S.radarChips);
-}
 function savePlace(name, lat, lon, km){
   const list = lsGet("firms-places", []), all = Array.isArray(list) ? list : [];
   const me = {name: String(name).trim().slice(0, 80), lat: +lat.toFixed(5), lon: +lon.toFixed(5), half: 2, seen: Date.now()};
@@ -3450,6 +3363,7 @@ function lock(reason){
   clearInterval(S.playTimer); S.playing = false;
   if (hasBA()) BA.leave();
   if (hasTH()) TH.leave();            // its pictures, its list of events and its dots on the map go too
+  if (hasRD()) RD.leave();
   for (const id of ["#sheet", "#adminSheet", "#shot", "#timeBar"]) $(id).hidden = true;
   for (const id of ["#detail", "#adminBody", "#shot", "#viewStats", "#viewPlaces", "#viewSources", "#arcOut", "#report"]) { const el = $(id); el.innerHTML = ""; el._html = ""; }
   setList('<div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>');
@@ -3724,7 +3638,8 @@ function suggestions(q, items = S.items, places = placesList()){
    asked of OpenStreetMap only when the search is sent (its rules forbid asking at every letter).
    Going to a place leaves no pin and no arrow on the map (the owner, 11 Dec 2026): one ring fades out. */
 const secOf = () => (document.body.dataset || {}).sec || "fires";
-const FIND_HINT = {fires: "ابحث عن حدث، مدينة أو إحداثية", imagery: "ابحث عن مدينة أو إحداثية", thermal: "ابحث عن مدينة أو إحداثية"};
+const FIND_HINT = {fires: "ابحث عن حدث، مدينة أو إحداثية", imagery: "ابحث عن مدينة أو إحداثية", thermal: "ابحث عن مدينة أو إحداثية",
+  radar: "ابحث عن مكان أو إحداثية في المضيق"};
 const OPEN_WORDS = {imagery: ["اعرض صور الأقمار لهذا الموقع", "صور الأقمار"], thermal: ["اعرض الصور الحرارية لهذا الموقع", "الصور الحرارية"]};
 const sgRow = (k, ic, title, sub) => `<button type="button" role="option" data-sg="${k}">${ic}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
 const llText = p => `<bdi dir="ltr">${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</bdi>`;
@@ -3781,6 +3696,7 @@ function goPlace(p){
   const sec = secOf();
   if (sec === "imagery" && hasBA() && BA.show) BA.show(p.lat, p.lon, p.name || "");
   else if (sec === "thermal" && hasTH() && TH.show) TH.show(p.lat, p.lon, p.name || "");
+  else if (sec === "radar" && hasRD()) RD.show(p.lat, p.lon);
   else gotoPoint(p.lat, p.lon);
 }
 // the place's own pictures in the satellite and heat sections; in the fires the map goes there
@@ -3900,9 +3816,9 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=44", "beforeafter.js?v=44", "thermal.js?v=44"];
+const TOOLS = ["imagery.js?v=45", "beforeafter.js?v=45", "thermal.js?v=45", "radar.js?v=45"];
 function loadTools(){
-  if ((hasBA() && hasTH()) || S.toolsBusy) return;
+  if ((hasBA() && hasTH() && hasRD()) || S.toolsBusy) return;
   S.toolsBusy = true;
   const add = src => new Promise(done => {
     const s = document.createElement("script");
@@ -3912,12 +3828,14 @@ function loadTools(){
   // the picture engine before its screen; the heat pictures (thermal.js) need neither
   const ba = hasBA() ? Promise.resolve() : add(TOOLS[0]).then(ok => ok && add(TOOLS[1]));
   const th = globalThis.TH ? Promise.resolve() : add(TOOLS[2]);
-  Promise.all([ba, th]).then(() => {
+  const rd = globalThis.RD ? Promise.resolve() : add(TOOLS[3]);      // the Hormuz radar (radar.js) needs none of them
+  Promise.all([ba, th, rd]).then(() => {
     S.toolsBusy = false;
     if (S.locked) return;
     if (hasBA()) BA.init();
     if (globalThis.TH && TH.available) TH.init();
-    if (!hasBA() && !hasTH()) return;
+    if (globalThis.RD && RD.available) RD.init();
+    if (!hasBA() && !hasTH() && !hasRD()) return;
     $("#toolsMenu").innerHTML = toolsHTML();
     if (S.loaded) route();        // a «قبل وبعد» or heat-pictures link opened before the scripts arrived; the buttons of an open incident
   });
@@ -3925,6 +3843,7 @@ function loadTools(){
 function escapeKey(){       // Escape closes the topmost thing, one at a time, and ends on the map and the feed
   if (!$("#shot").hidden) { $("#shot").hidden = true; return; }
   if (hasTH() && TH.busy()) { TH.escape(); return; }
+  if (hasRD() && RD.busy()) { if (closeMenus()) syncExpanded(); else RD.escape(); return; }
   if (hasBA() && BA.busy()) { BA.escape(); return; }
   if (closeMenus()) { syncExpanded(); return; }
   if (S.adding) { stopAdd(); return; }
@@ -3966,8 +3885,6 @@ document.addEventListener("click", e => {
   if (!t.closest(".menu,.pop,#toolsBtn,#acctBtn,#layersBtn,#legendBtn,#finder,#searchBtn") && closeMenus()) syncExpanded();   // a tap outside closes the small windows
   const flare = t.closest("[data-flare]");
   if (flare){ showFlare(flare.dataset.flare); return; }
-  const rbtn = t.closest("[data-radar]");             // the radar card: an older or a newer pass
-  if (rbtn && !rbtn.disabled){ RADAR.pick += rbtn.dataset.radar === "older" ? 1 : -1; drawRadar(); return; }
   const card = t.closest("[data-id]");
   if (card && card.dataset.id){ go(card.dataset.id); return; }
   if (t.closest("#impBtn")){ S.important = !S.important; render(); return; }
@@ -4015,8 +3932,8 @@ document.addEventListener("click", e => {
   const ui = t.closest("[data-ui]");
   if (ui){
     const k = ui.dataset.ui;
-    UI[k] = k === "sea" || k === "radar" ? UI[k] !== true : UI[k] === false;        // the coverage outlines and the radar start off, the others on
-    saveUI(); renderLayers(); S.flareSig = S.watchSig = null; drawMarkers(); drawWatch(); drawSea(); drawRadar();
+    UI[k] = k === "sea" ? UI[k] !== true : UI[k] === false;        // the coverage outlines start off, the others on
+    saveUI(); renderLayers(); S.flareSig = S.watchSig = null; drawMarkers(); drawWatch(); drawSea();
     return;
   }
   if (t.closest("[data-close]")){ closeMenus(); syncExpanded(); return; }
@@ -4139,6 +4056,7 @@ $("#secNav").onclick = e => {
   e.preventDefault(); closeMenus();
   if (a.dataset.sec === "imagery") { if (hasBA() && (document.body.dataset || {}).sec !== "imagery") BA.go("ba"); }
   else if (a.dataset.sec === "thermal") { if (hasTH() && (document.body.dataset || {}).sec !== "thermal") TH.go("th"); }
+  else if (a.dataset.sec === "radar") { if (hasRD() && (document.body.dataset || {}).sec !== "radar") RD.go("rd"); }
   else if ((NAV.trail[NAV.i] || "") !== "") setRoute("");
 };
 $("#homeBtn").onclick = e => { e.preventDefault(); closeMenus(); if ((NAV.trail[NAV.i] || "") !== "") leave(""); else if (S.sheet === "full") sheetTo("half"); };
@@ -4196,9 +4114,9 @@ addEventListener("keydown", e => {
   else if (e.key === "/" && !e.target.closest("input,textarea,select,[contenteditable]") && !document.body.classList.contains("locked")){
     e.preventDefault(); flag("search-on", true); $("#finderQ").focus();
   }
-  else if ((e.key === "1" || e.key === "2" || e.key === "3") && !e.altKey && !e.ctrlKey && !e.metaKey && !e.target.closest("input,textarea,select,[contenteditable]")
+  else if ((e.key === "1" || e.key === "2" || e.key === "3" || e.key === "4") && !e.altKey && !e.ctrlKey && !e.metaKey && !e.target.closest("input,textarea,select,[contenteditable]")
            && !document.body.classList.contains("locked")){
-    const a = $(`#secNav a[data-sec="${{"1": "fires", "2": "imagery", "3": "thermal"}[e.key]}"]`);      // 1 الحرائق · 2 صور الأقمار · 3 الصور الحرارية
+    const a = $(`#secNav a[data-sec="${{"1": "fires", "2": "imagery", "3": "thermal", "4": "radar"}[e.key]}"]`);      // 1 الحرائق · 2 صور الأقمار · 3 الصور الحرارية · 4 رادار هرمز
     if (a && !a.hidden) a.click();
   }
 });
@@ -4274,7 +4192,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 44;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 45;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
