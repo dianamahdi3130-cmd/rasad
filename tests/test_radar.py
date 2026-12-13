@@ -247,11 +247,15 @@ def test_the_worker_writes_close_ups_and_the_check_copies_them(monkeypatch, tmp_
     state.mkdir()
     assert R.step(state, stage, now, Server(["2026-12-12T14:16:02Z"]), cfg) is True
     index = json.loads((stage / "index.json").read_text())
-    files = index["passes"][0]["files"]
-    assert files[:2] == ["20261212T1416.jpg", "20261212T1416.json"] and len(files) == 4, files
+    entry = index["passes"][0]
+    files = entry["files"]
+    assert files[:3] == ["20261212T1416.jpg", "20261212T1416.json", "20261212T1416_p0-0.jpg"] and len(files) == 5, files
+    assert entry["look"] == "grey" and [t["name"] for t in entry["pieces"]] == ["20261212T1416_p0-0.jpg"]
     data = json.loads((stage / "20261212T1416.json").read_text())
     with_chip = [s for s in data["ships"] if s.get("chip")]
     assert len(with_chip) == 2 and all(len(s["chip_bounds"]) == 2 for s in with_chip)
+    from PIL import Image
+    assert Image.open(stage / with_chip[0]["chip"]).mode == "L", "the close-ups are grey too: the app colours them"
     R.publish_files(site, stage)
     assert sorted(f.name for f in (site / "radar").iterdir()) == sorted(files + ["index.json"])
 
@@ -264,6 +268,46 @@ def test_a_pass_made_the_older_way_is_made_again_once(monkeypatch, tmp_path):
     R.save_memory(tmp_path, {"passes": [{"id": "20261212T1416", "time": "2026-12-12T14:16:02Z", "slices": 1,
                                          "image": "20261212T1416.jpg", "spots": []}]})
     srv = Server(["2026-12-12T14:16:02Z"])
-    assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is True, "grey pictures of 12 Dec are made again in colour"
+    assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is True, "the colour pictures of 12 Dec are made again the new way"
     assert R.load_memory(tmp_path)["passes"][0]["render"] == R.RENDER
     assert R.step(tmp_path, tmp_path / "stage", now, srv, cfg) is False, "once"
+
+
+def test_the_grey_of_the_app_dark_sea_white_ships_and_no_data_apart():
+    enc = lambda db: int(round(1 + (db + 30) * 254 / 40))
+    g = R.grey(np.array([[enc(-21), enc(-15), enc(-4), enc(8), 0]], dtype=np.uint8))[0].astype(int)
+    sea, rough, land, ship, none = g
+    assert none == 0 and min(sea, rough, land, ship) >= 2, "0 and 1 are left for no data"
+    assert sea < 20 < rough < land < ship == 255, g
+    assert R.grey(np.zeros((2, 2, 3), np.uint8)).max() == 0, "three bands: VV is the first"
+
+
+def test_the_picture_is_cut_in_pieces_that_tile_the_frame_and_skip_the_empty(tmp_path):
+    g = frame(600, 800)
+    img, _ = scene(600, 800)
+    img[:, 512:] = 0                                      # no data east of the first column of pieces
+    out = R.pieces(img, g, tmp_path, "P", px=256)
+    names = [t["name"] for t in out]
+    assert names == [f"P_p{r}-{c}.jpg" for r in range(3) for c in range(2)], names
+    (s0, w0), (n0, e0) = out[0]["bounds"]
+    (s1, w1), (n1, e1) = out[1]["bounds"]
+    assert abs(e0 - w1) < 1e-4 and abs(s0 - s1) < 1e-4, "side by side, no gap"
+    (fs, fw), (fn, fe) = R.frame_bounds(g)
+    assert abs(n0 - fn) < 1e-4 and abs(w0 - fw) < 1e-4, "the first piece starts at the frame's north-west corner"
+    from PIL import Image
+    im = Image.open(tmp_path / names[0])
+    assert im.mode == "L" and im.size == (256, 256)
+
+
+def test_only_the_two_newest_passes_keep_their_pieces(tmp_path):
+    passes = []
+    for k, day in enumerate(("10", "11", "12")):
+        names = [f"{day}_p0-0.jpg", f"{day}_p0-1.jpg"]
+        for n in names:
+            (tmp_path / n).write_bytes(b"x")
+        passes.append({"id": day, "time": f"2026-12-{day}T14:16:00Z", "pieces": [{"name": n, "bounds": []} for n in names],
+                       "files": [f"{day}.jpg", f"{day}.json"] + names})
+    R.drop_pieces(passes, tmp_path)
+    assert passes[0]["pieces"] == [] and passes[0]["files"] == ["10.jpg", "10.json"]
+    assert [len(q["pieces"]) for q in passes[1:]] == [2, 2]
+    assert not (tmp_path / "10_p0-0.jpg").exists() and (tmp_path / "12_p0-1.jpg").exists()
