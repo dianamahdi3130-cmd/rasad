@@ -1453,7 +1453,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=45"></script>
+<script src="access.js?v=46"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -3640,7 +3640,9 @@ function suggestions(q, items = S.items, places = placesList()){
 const secOf = () => (document.body.dataset || {}).sec || "fires";
 const FIND_HINT = {fires: "ابحث عن حدث، مدينة أو إحداثية", imagery: "ابحث عن مدينة أو إحداثية", thermal: "ابحث عن مدينة أو إحداثية",
   radar: "ابحث عن مكان أو إحداثية في المضيق"};
-const OPEN_WORDS = {imagery: ["اعرض صور الأقمار لهذا الموقع", "صور الأقمار"], thermal: ["اعرض الصور الحرارية لهذا الموقع", "الصور الحرارية"]};
+// what the search opens in a section of pictures: the heat pictures of the place at once; in «صور الأقمار» nothing,
+// the map only goes there and the place is chosen on it (the owner, 13 Dec 2026: «يجب اظهار فقط الخريطة لاحدد المكان»)
+const OPEN_WORDS = {thermal: ["اعرض الصور الحرارية لهذا الموقع", "الصور الحرارية"]};
 const sgRow = (k, ic, title, sub) => `<button type="button" role="option" data-sg="${k}">${ic}<span><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</span></button>`;
 const llText = p => `<bdi dir="ltr">${(+p.lat).toFixed(4)}, ${(+p.lon).toFixed(4)}</bdi>`;
 function renderSuggest(found){
@@ -3699,16 +3701,15 @@ function goPlace(p){
   else if (sec === "radar" && hasRD()) RD.show(p.lat, p.lon);
   else gotoPoint(p.lat, p.lon);
 }
-// the place's own pictures in the satellite and heat sections; in the fires the map goes there
+// the place's own pictures in the heat section; in «صور الأقمار» and the fires the map goes there
 function openPlace(p){
   const sec = secOf();
-  if (sec === "imagery" && hasBA() && BA.open) BA.open(p);
-  else if (sec === "thermal" && hasTH() && TH.open) TH.open(p);
+  if (sec === "thermal" && hasTH() && TH.open) TH.open(p);
   else goPlace(p);
 }
 function openEvent(it){
   const sec = secOf();
-  if (sec === "imagery" && hasBA()) BA.go("ba:i:" + it.id);
+  if (sec === "imagery" && hasBA()) goPlace({lat: +it.lat, lon: +it.lon, name: it.where || ""});
   else if (sec === "thermal" && hasTH()) TH.go("th:i:" + it.id);
   else go(it.id);
 }
@@ -3816,7 +3817,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=45", "beforeafter.js?v=45", "thermal.js?v=45", "radar.js?v=45"];
+const TOOLS = ["imagery.js?v=46", "beforeafter.js?v=46", "thermal.js?v=46", "radar.js?v=46"];
 function loadTools(){
   if ((hasBA() && hasTH() && hasRD()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -4027,7 +4028,7 @@ document.addEventListener("submit", e => {
   else if (t.id === "newSub"){ e.preventDefault(); createSub(); }
   else if (t.matches("form[data-edit]")){ e.preventDefault(); saveEdit(t); }
   else if (t.id === "arcForm") e.preventDefault();
-  else if (t.id === "finder"){        // Enter: coordinates open the section's own view of the place, a name is looked up
+  else if (t.id === "finder"){        // Enter: coordinates go to the place (the heat section opens its pictures), a name is looked up
     e.preventDefault();
     const q = $("#finderQ").value.trim(), here = parseCoords(q);
     if (!q) return;
@@ -4192,7 +4193,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 45;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 46;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
