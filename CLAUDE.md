@@ -24,7 +24,8 @@ phone web app. It runs unattended on GitHub Actions; a private copy of the app r
     Run `python tools/exam.py snapshot` weekly: the live memory keeps only about ten days.
   - Change nothing that decides or words what is posted unless he asks for that change.
   - Do not ask him one question per case. Keep each miss or wrong post in `docs/reviews/`, and bring
-    them once a week as one short list with one plan. The first list is due on 4 Dec 2026.
+    them once a week as one short list with one plan. The first was brought on 13 Dec 2026
+    (`docs/reviews/weekly_20261213.md`); the next is due on 20 Dec.
   - A wrong or doubled post is still switched off at once, and he is told in one line.
 - An analysis for the owner says what the pictures show and how sure it is, and what they cannot tell.
   Look at everything first (the whole days, `s2-look`), not a few hours: three answers about Hormuz
