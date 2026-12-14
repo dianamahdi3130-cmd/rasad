@@ -48,29 +48,53 @@ fire's sightings of the last hour. The finder's own spots, as stored:
 ## The fix: a fire moving at a ship's speed (silent trial since 14 Dec 2026)
 - `sea_track_kmh`: the reach grows with the time since the fire's **latest** sighting of the hour, at a ship's
   speed: 3 km + kmh × the gap. Only the latest sighting carries the speed: a ship is in one place at a time,
-  so a far spot at the time of a newer sighting is another fire. A sighting within the wider reach counts as
-  one 3 km away, so the merge distance (6 km) never cuts it. `0` keeps the plain 3 km: the channel's rule.
-- `sea_track_trial_kmh` (30 in `config.yaml`): when the live rule makes a sea sighting a new fire, the trial
-  asks whether it would have continued an earlier fire (`brain.track_trial`). The answer is kept on the new
-  fire (`inc["track_trial"]`), shown in its details in the app («🧪 تجربة صامتة (حريق يتحرك بسرعة سفينة)»)
-  and written once in `state["track_trial_log"]`, with whether it was posted. Nothing posted changes: the
-  exam of 14 Dec 2026 gave 0 changes against main.
-- Two spots of the same picture more than 2.5 km apart stay two fires (`_elsewhere_same_picture`).
+  so a far spot at the time of a newer sighting is another fire, and spots of one picture are never joined by
+  it (the gap is 0). The distance is the real one: of two fires within reach, the nearer continues. `0` keeps
+  the plain 3 km: the channel's rule.
+- Only in open water (`rules["open_water"]`, the check's `open_sea`: at sea, no facility or platform within
+  5 km, outside every platform field of NASA's long-term map), both for the new sighting and for the fire's
+  latest one. Heat on land by the shore and a platform's flare keep the plain 3 km.
+- `sea_track_trial_kmh` (30 in `config.yaml`) asks the trial of every sea sighting in open water that is not
+  usual heat (`brain.track_trial`, with the live rule's answer):
+  - the live rule makes it a new fire and the trial would continue an earlier one: kept on the new fire
+    (`inc["track_trial"]`), shown in its details in the app («🧪 تجربة صامتة (حريق يتحرك بسرعة سفينة)») and
+    written once in `state["track_trial_log"]` (`kind` "new"), with whether it was posted (`alerted_at`: a fire
+    marked late or held has a verdict and no post);
+  - the live rule gives it to one fire and the trial to another: written once in the log (`kind` "swap",
+    `joins`, `instead`).
+- Nothing posted changes: at the channel's settings the matcher answers as before (20,000 random cases
+  against main, all the same), and the exam of 14 Dec 2026 gave 0 changes against main.
+
+## The independent review of 14 Dec 2026, and what was changed
+1. A sighting at the edge of the wider reach counted as one 3 km away (`km / reach × 3`), so a fire seen
+   30 minutes before 3.5 km away (0.58) took the sighting from a fire seen 10 minutes before 0.6 km away.
+   Now the real distance decides (`tests/test_sea_track_speed.py`, `test_the_nearer_fire_wins`).
+2. The speed applied anywhere a fire was called «sea»: heat on land by the shore, a platform's flare. Now
+   only in open water, both ends.
+3. The log called a fire «posted» from `alerted_verdict`, which a fire marked late or held also has. Now
+   `alerted_at`.
+4. The app said «بعد 10 دقيقة»; the distance and minutes were taken from the fire's nearest sighting of the
+   hour, not from the latest that carries the speed. Both mended («بعد 10 دقائق»).
+5. The trial was asked only when the live rule made a new fire; a sighting it would give to another fire than
+   the live rule did was never written down. Now it is (`swap`).
 
 ## The replay: every stored sighting at sea, 21 Nov - 14 Dec 2026
-The 2324 stored events (`exam/events/` and the live memory), 73 at sea, 249 sightings at sea other than
-NASA's, replayed as a stream through the matcher: 52 fires with the live rule, 48 at 30 km/h.
+The 2325 stored events (`exam/events/` and the live memory), 73 at sea, 249 sightings at sea other than
+NASA's (187 of their 198 places in open water), replayed as a stream through the matcher: 52 fires with the
+live rule, 48 at 30 km/h; no live fire is split.
 
 | Fires the trial makes one | Posted | Truth |
 |---|---|---|
 | ACERS, 14 Dec 00:20-02:20Z (three records) | 3 posts → 1 | one ship (the pictures, UKMTO, AIS) |
 | North of Khasab, 23-24 Nov (the 01:30Z spot, 3.2 km west of the fire's 01:10Z spot) | 2 posts → 1 | one ship (`hormuz_one_source_20261125.md`) |
-| North of Khasab, 25 Nov (the 17:10Z spot, the west end of the fire's streak) | 2 posts → 1 | one ship (the same review) |
 | Arabian Sea, 9-10 Dec, 16.89 N 59.12 E (west 2 km a picture, then 4.9 km in 30 min) | 1 post (the later one) | not known; the spots run on one line |
 
-At 20 km/h the 23-24 Nov pair stays two. With the plain rule's other `any sighting of the hour` reading, the
-24 Nov 01:30Z spot would also have joined; the latest-sighting reading was chosen for the case of two spots at
-the same time.
+- At 20 km/h the same three. At 40 km/h one more: two Red Sea spots of 29 Nov 34 km apart (25.10 N 36.61 E,
+  then 25.24 N 36.30 E 70 minutes later), most likely the finder's specks: 30 km/h is kept.
+- North of Khasab, 25 Nov: the 17:10Z spot 4 km west of the fire's own spot of the same picture stays
+  another fire. It is the west end of one strong fire drawn as a streak (`chains.streak_km`), not a moving
+  ship; the speed cannot join two spots of one picture. The first draft of the trial joined them, and in
+  doing so took one of the fire's own sightings away (finding 1).
 
 ## Not settled, before it goes live
 - **Two spots in one picture.** When a second ship is hit within the reach of a burning one, the order of the

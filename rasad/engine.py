@@ -759,24 +759,40 @@ def log_trials(S, now, keep=300):
 def log_track_trials(S, now, keep=300):
     """Each new fire at sea that the silent trial of the moving fire would have joined to an earlier
     one (brain.track_trial, incidents.sea_track_trial_kmh), once, in state["track_trial_log"]; whether
-    it was posted is written again until it is: read against the channel before the rule goes live."""
+    it went out to the channel (alerted_at: a fire marked late or held never had a post of its own) is
+    written again until it did: read against the channel before the rule goes live."""
     book = S.state.setdefault("track_trial_log", [])
-    rows = {row.get("id"): row for row in book}
+    rows = {row.get("id"): row for row in book if row.get("kind", "new") == "new"}
     for inc in S.incidents:
         trial = inc.get("track_trial")
         if not trial:
             continue
         row = rows.get(inc["id"])
         if row is None:
-            row = {"id": inc["id"], "t": iso(now), "first": inc.get("first"), "lat": inc.get("lat"),
+            row = {"kind": "new", "id": inc["id"], "t": iso(now), "first": inc.get("first"), "lat": inc.get("lat"),
                    "lon": inc.get("lon"), "joins": trial.get("joins"), "km": trial.get("km"),
                    "minutes": trial.get("minutes"), "kmh": trial.get("kmh"), "posted": False}
             book.append(row)
             rows[inc["id"]] = row
             log.info("TRACK TRIAL (silent) %s would continue %s (%.1f km after %s min)", inc["id"],
                      trial.get("joins"), float(trial.get("km") or 0), trial.get("minutes"))
-        if not row.get("posted") and inc.get("alerted_verdict") is not None:
+        if not row.get("posted") and inc.get("alerted_at"):
             row["posted"] = True
+    del book[:-keep]
+
+
+def log_track_swap(S, now, det, live, trial, keep=300):
+    """A sighting the live rule gave to one fire at sea and the trial of the moving fire would give to
+    another (the reviewer's case of 14 Dec 2026: two fires near, the nearer one reached only at a
+    ship's speed), once, in state["track_trial_log"]."""
+    book = S.state.setdefault("track_trial_log", [])
+    key = (det.get("t"), round(float(det["lat"]), 4), round(float(det["lon"]), 4))
+    if any(row.get("kind") == "swap" and (row.get("seen"), row.get("lat"), row.get("lon")) == key for row in book):
+        return
+    book.append({"kind": "swap", "t": iso(now), "seen": key[0], "lat": key[1], "lon": key[2],
+                 "joins": trial.get("joins"), "instead": live.get("id"), "km": trial.get("km"),
+                 "minutes": trial.get("minutes"), "kmh": trial.get("kmh")})
+    log.info("TRACK TRIAL (silent) a sighting of %s would join %s", live.get("id"), trial.get("joins"))
     del book[:-keep]
 
 
@@ -1206,11 +1222,20 @@ def run_cycle(cfg, send=True, alert_now=False):
         else:
             inc = find_incident(candidates(d), d, 2.0 if routine else merge_km, merge_h, rules=I)
         track_trial = None
-        if inc is None and float(I.get("sea_track_trial_kmh") or 0) > 0 and not (routine or learning):
-            try:   # the silent trial of a fire moving at a ship's speed: would it continue a fire at sea?
-                track_trial = sea_track_trial(candidates(d), d, merge_km, merge_h, I, float(I["sea_track_trial_kmh"]))
+        trial_kmh = float(I.get("sea_track_trial_kmh") or 0)
+        if trial_kmh > 0 and d["kind"] != "polar" and not (routine or learning):
+            try:   # the silent trial of a fire moving at a ship's speed, for heat seen in open water
+                since = parse_time(d["t"]) - dt.timedelta(minutes=float(I.get("sea_track_minutes", 60)))
+                if any(c.get("place") == "sea" and parse_time(c["last"]) >= since for c in candidates(d)) \
+                        and open_sea(float(d["lat"]), float(d["lon"])):
+                    track_trial = sea_track_trial(candidates(d), d, merge_km, merge_h, dict(I, open_water=open_sea),
+                                                  trial_kmh, live=inc)
+                if track_trial and inc is not None:     # it would join another fire than the one it joins
+                    log_track_swap(S, now, d, inc, track_trial)
+                    track_trial = None
             except Exception as e:  # noqa: BLE001 - a silent trial must never disturb a check
                 log.warning("sea track trial: %s", e)
+                track_trial = None
         if d.get("_no_alert") and inc is not None and inc.get("alerted_verdict") is not None:
             continue  # recovery fills missing incidents; it cannot rewrite an already-sent event
         if inc is None and (routine or learning):

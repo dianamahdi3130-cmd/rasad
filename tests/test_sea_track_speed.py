@@ -22,6 +22,10 @@ ACERS = [("00:20", 26.2128, 56.5598), ("00:30", 26.1881, 56.5647), ("00:50", 26.
          ("02:00", 25.9770, 56.5548), ("02:10", 25.9545, 56.5548), ("02:20", 25.9321, 56.5548)]
 
 
+WATER = lambda lat, lon: True          # noqa: E731 - open water everywhere (engine: open_sea)
+FAST = {"sea_track_kmh": 30, "open_water": WATER}
+
+
 def spot(hhmm, lat, lon):
     return {"src": "mtg_spot", "family": "mtg", "kind": "geo", "t": f"2026-12-14T{hhmm}:00Z", "lat": lat, "lon": lon,
             "frp": None}
@@ -47,10 +51,16 @@ class MovingShip(unittest.TestCase):
         self.assertEqual([i["first"][11:16] for i in incs], ["00:20", "00:50", "01:40"], "as posted on 14 Dec 2026")
 
     def test_at_a_ships_speed_it_is_one_fire(self):
-        incs = replay({"sea_track_kmh": 30})
+        incs = replay(FAST)
         self.assertEqual(len(incs), 1)
         self.assertEqual(len(incs[0]["observations"]), len(ACERS))
-        self.assertEqual(len(replay({"sea_track_kmh": 20})), 1, "20 km an hour is enough for this ship")
+        self.assertEqual(len(replay(dict(FAST, sea_track_kmh=20))), 1, "20 km an hour is enough for this ship")
+
+    def test_only_in_open_water(self):
+        self.assertEqual(len(replay({"sea_track_kmh": 30})), 3, "no word on open water: the plain rule")
+        self.assertEqual(len(replay(dict(FAST, open_water=lambda lat, lon: False))), 3, "by a platform or a facility")
+        broken = dict(FAST, open_water=lambda lat, lon: 1 / 0)
+        self.assertEqual(len(replay(broken)), 3, "unknown water: the plain rule")
 
     def test_the_reach_grows_with_the_time_only(self):
         a = brain.new_incident(spot("00:30", 26.1881, 56.5647), "new")
@@ -58,37 +68,90 @@ class MovingShip(unittest.TestCase):
         brain.add_to_incident(a, spot("00:30", 26.1881, 56.5647))
         t = brain.parse_time("2026-12-14T00:50:00Z")
         self.assertEqual(brain._track_km(a, 26.1320, 56.5499, t, {}), float("inf"), "6.4 km is past the plain 3 km")
-        km = brain._track_km(a, 26.1320, 56.5499, t, {"sea_track_kmh": 30})
-        self.assertLessEqual(km, 3.0, "within 3 + 30 x 20/60 = 13 km, counted as a close sighting")
-        self.assertEqual(brain._track_km(a, 26.0, 56.55, t, {"sea_track_kmh": 30}), float("inf"),
+        km = brain._track_km(a, 26.1320, 56.5499, t, FAST)
+        self.assertAlmostEqual(km, 6.41, places=1, msg="within 3 + 30 x 20/60 = 13 km: its real distance")
+        self.assertEqual(brain._track_km(a, 26.1320, 56.5499, t, {"sea_track_kmh": 30}), float("inf"),
+                         "never without the word on open water")
+        on_land = dict(FAST, open_water=lambda lat, lon: lat > 26.15)
+        self.assertEqual(brain._track_km(a, 26.1320, 56.5499, t, on_land), float("inf"), "the sighting is not in open water")
+        by_platform = dict(FAST, open_water=lambda lat, lon: lat < 26.15)
+        self.assertEqual(brain._track_km(a, 26.1320, 56.5499, t, by_platform), float("inf"),
+                         "the fire's latest sighting is not in open water")
+        self.assertEqual(brain._track_km(a, 26.0, 56.55, t, FAST), float("inf"),
                          "21 km in 20 minutes is no ship's speed")
         late = brain.parse_time("2026-12-14T01:40:00Z")
-        self.assertEqual(brain._track_km(a, 26.1320, 56.5499, late, {"sea_track_kmh": 30}), float("inf"),
+        self.assertEqual(brain._track_km(a, 26.1320, 56.5499, late, FAST), float("inf"),
                          "past the hour, nothing joins")
         self.assertAlmostEqual(brain._track_km(a, 26.1700, 56.5647, t, {}), brain.haversine_km(26.17, 56.5647, 26.1881, 56.5647),
                                places=6, msg="the plain rule is unchanged")
 
     def test_two_ships_of_one_picture_stay_two(self):
-        incs = replay({"sea_track_kmh": 30}, [("00:20", 26.2128, 56.5598), ("00:20", 26.2128, 56.6198),
-                                              ("00:30", 26.1881, 56.5647), ("00:30", 26.1881, 56.6247)])
+        incs = replay(FAST, [("00:20", 26.2128, 56.5598), ("00:20", 26.2128, 56.6198),
+                             ("00:30", 26.1881, 56.5647), ("00:30", 26.1881, 56.6247)])
         self.assertEqual(len(incs), 2, "6 km apart in the same picture: two fires, whatever the speed")
+        self.assertEqual([[row["lon"] for row in inc["observations"]] for inc in incs],
+                         [[56.5598, 56.5647], [56.6198, 56.6247]], "and each sighting with its own ship")
+
+    def test_the_nearer_fire_wins(self):
+        """The reviewer's case: a fire seen 10 minutes ago 0.6 km away, another seen 30 minutes ago 3.5 km
+        away. The nearer one continues; a distance scaled to the wider reach (0.58 km) once took the other."""
+        lat, lon = 26.10, 56.55
+        far = brain.new_incident(spot("00:20", lat - 3.5 / 111.2, lon), "new")
+        near = brain.new_incident(spot("00:40", lat + 0.6 / 111.2, lon), "new")
+        for inc, hhmm in ((far, "00:20"), (near, "00:40")):
+            inc["place"] = "sea"
+            brain.add_to_incident(inc, spot(hhmm, inc["lat"], inc["lon"]))
+        d = spot("00:50", lat, lon)
+        self.assertIs(brain.find_incident([near, far], dict(d), 6.0, 12, rules=FAST), near)
+        self.assertIs(brain.find_incident([far, near], dict(d), 6.0, 12, rules=FAST), near, "whatever the order")
+        self.assertIsNone(brain.track_trial([far, near], dict(d), 6.0, 12, FAST, 30, live=near), "it agrees")
 
 
 class SilentTrial(unittest.TestCase):
     def test_the_trial_names_the_fire_it_would_continue(self):
         incs = replay({})
         first, second, third = incs
+        W = {"open_water": WATER}
         d = spot("00:50", 26.1320, 56.5499)
-        got = brain.track_trial([first], d, 6.0, 12, {}, 30)
-        self.assertEqual(got["joins"], first["id"]); self.assertEqual(got["minutes"], 20)
+        got = brain.track_trial([first], d, 6.0, 12, W, 30)
+        self.assertEqual((got["joins"], got["instead"], got["minutes"]), (first["id"], None, 20))
         self.assertAlmostEqual(got["km"], 6.41, places=1)
         d = spot("01:40", 26.0264, 56.5573)
-        got = brain.track_trial([first, second], d, 6.0, 12, {}, 30)
+        got = brain.track_trial([first, second], d, 6.0, 12, W, 30)
         self.assertEqual(got["joins"], second["id"]); self.assertEqual(got["minutes"], 10)
-        self.assertIsNone(brain.track_trial([first], d, 6.0, 12, {}, 0), "no trial speed: nothing")
-        self.assertIsNone(brain.track_trial([first], dict(d, kind="polar"), 6.0, 12, {}, 30), "NASA's pixels keep their rules")
-        self.assertIsNone(brain.track_trial([first], spot("02:40", 25.88, 56.55), 6.0, 12, {}, 30), "too far, too late")
+        self.assertAlmostEqual(got["km"], 3.03, places=1, msg="from the fire's latest sighting, 01:30")
+        self.assertIsNone(brain.track_trial([first, second], d, 6.0, 12, {}, 30), "not in open water: nothing")
+        self.assertIsNone(brain.track_trial([first], d, 6.0, 12, W, 0), "no trial speed: nothing")
+        self.assertIsNone(brain.track_trial([first], dict(d, kind="polar"), 6.0, 12, W, 30), "NASA's pixels keep their rules")
+        self.assertIsNone(brain.track_trial([first], spot("02:40", 25.88, 56.55), 6.0, 12, W, 30), "too far, too late")
         self.assertNotIn("_association", d, "the sighting is left as it was")
+
+    def test_a_sighting_the_trial_gives_to_another_fire(self):
+        """The live rule takes the fire whose first place is within 6 km; at a ship's speed the other fire,
+        whose latest sighting is nearer, continues instead: written down as a disagreement, not a new fire."""
+        lat, lon = 26.10, 56.55
+        old = brain.new_incident(spot("00:20", lat - 5.0 / 111.2, lon), "new")
+        ship = brain.new_incident(spot("00:00", lat + 10.0 / 111.2, lon), "new")
+        for inc in (old, ship):
+            inc["place"] = "sea"
+            brain.add_to_incident(inc, spot(inc["first"][11:16], inc["lat"], inc["lon"]))
+        brain.add_to_incident(ship, spot("00:40", lat + 4.0 / 111.2, lon))
+        d = spot("00:50", lat, lon)
+        live = brain.find_incident([old, ship], dict(d), 6.0, 12, rules={})
+        self.assertIs(live, old)
+        got = brain.track_trial([old, ship], dict(d), 6.0, 12, {"open_water": WATER}, 30, live=live)
+        self.assertEqual((got["joins"], got["instead"], got["minutes"]), (ship["id"], old["id"], 10))
+        self.assertAlmostEqual(got["km"], 4.0, places=1)
+        S = types.SimpleNamespace(state={}, incidents=[old, ship])
+        now = brain.parse_time("2026-12-14T00:52:00Z")
+        engine.log_track_swap(S, now, d, live, got)
+        engine.log_track_swap(S, now, d, live, got)
+        book = S.state["track_trial_log"]
+        self.assertEqual(len(book), 1, "once")
+        self.assertEqual((book[0]["kind"], book[0]["joins"], book[0]["instead"], book[0]["seen"]),
+                         ("swap", ship["id"], old["id"], d["t"]))
+        engine.log_track_trials(S, now)
+        self.assertEqual(len(book), 1, "a disagreement is not a new fire of the log")
 
     def test_the_log_keeps_each_once_and_whether_it_was_posted(self):
         incs = replay({})
@@ -100,7 +163,11 @@ class SilentTrial(unittest.TestCase):
         book = S.state["track_trial_log"]
         self.assertEqual(len(book), 1)
         self.assertEqual((book[0]["id"], book[0]["joins"], book[0]["posted"]), (incs[1]["id"], incs[0]["id"], False))
+        self.assertEqual(book[0]["kind"], "new")
         incs[1]["alerted_verdict"] = "مرجّح"
+        engine.log_track_trials(S, now)
+        self.assertFalse(book[0]["posted"], "a fire marked late or held has a verdict and no post")
+        incs[1]["alerted_at"] = "2026-12-14T01:02:00Z"
         engine.log_track_trials(S, now)
         self.assertTrue(book[0]["posted"], "the post is written down once it goes out")
 

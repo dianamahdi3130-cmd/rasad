@@ -524,7 +524,9 @@ test("one fire at sea is one marker with its path; an unsettled tie is dashed an
   // the silent trial of a fire moving at a ship's speed: said in the details, never in the channel
   const tt = app.trackTrialHTML({track_trial: {joins: "20261214-0050_26.132_56.550", km: 3.03, minutes: 10, kmh: 30}});
   assert.match(tt, /🧪 تجربة صامتة \(حريق يتحرك بسرعة سفينة\)/);
-  assert.match(tt, /رُصد أول مرة عند 03:50 بتوقيت بغداد، على بعد 3\.0 كم من آخر موضع له بعد 10 دقيقة/);
+  assert.match(tt, /رُصد أول مرة عند 03:50 بتوقيت بغداد، على بعد 3\.0 كم من آخر موضع له بعد 10 دقائق/);
+  assert.match(app.trackTrialHTML({track_trial: {joins: "20261214-0050_26.132_56.550", km: 6.41, minutes: 20}}), /بعد 20 دقيقة،/);
+  assert.match(app.trackTrialHTML({track_trial: {joins: "20261214-0050_26.132_56.550", km: 3.2, minutes: 2}}), /بعد دقيقتين،/);
   assert.match(tt, /لا يتغيّر شيء في القناة أثناء التجربة/);
   assert.equal(app.trackTrialHTML({}), "");
   assert.match(app.cardHTML(Object.assign(incident("c"), dusk.it)), /class="chain"/);
