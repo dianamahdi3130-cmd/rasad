@@ -1453,7 +1453,7 @@ body.picking .hud,body.adding .hud,body.tl-on .hud{display:none!important}
 <div id="report" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="access.js?v=50"></script>
+<script src="access.js?v=51"></script>
 <script>
 "use strict";
 const S = {meta:null, items:[], region:"all", important:true, map:null, layer:null, focus:null, sat:false, sel:null, hours:24,
@@ -2070,6 +2070,17 @@ function trialHTML(it){
   const why = (t.rules || []).map(r => TRIAL_RULES[r] || r).join("، ");
   return `<p class="note trial-note" role="note">🧪 تجربة صامتة${why ? " (" + esc(why) + ")" : ""}: كانت القاعدة الجديدة ستجعله «${esc(t.verdict)}» بدل «${esc(t.live || it.verdict || "")}». لا يتغيّر شيء في القناة أثناء التجربة.</p>`;
 }
+// the silent trial of a fire moving at a ship's speed (config.yaml → incidents.sea_track_trial_kmh): this
+// fire, posted as new, would have continued an earlier fire at sea; shown here, never in the channel
+function trackTrialHTML(it){
+  const t = it.track_trial;
+  if (!t || !t.joins) return "";
+  const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)_/.exec(t.joins);
+  const at = m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : NaN;
+  const when = Number.isFinite(at) ? new Date(at + 3 * 3600e3).toISOString().slice(11, 16) : "";
+  const km = Number(t.km), min = Number(t.minutes);
+  return `<p class="note trial-note" role="note">🧪 تجربة صامتة (حريق يتحرك بسرعة سفينة): كانت القاعدة الجديدة ستعدّ هذا الرصد استمراراً لحريق في البحر${when ? " رُصد أول مرة عند " + esc(when) + " بتوقيت بغداد" : ""}${Number.isFinite(km) ? "، على بعد " + esc(km.toFixed(1)) + " كم من آخر موضع له" : ""}${Number.isFinite(min) && min > 0 ? " بعد " + esc(plural(Math.round(min), "دقيقة", "دقيقتين", "دقائق", "دقيقة")) : ""}، فلا يُنشر حريقاً جديداً. لا يتغيّر شيء في القناة أثناء التجربة.</p>`;
+}
 function chainHTML(it, cls = "chain"){
   const c = it.chain;
   if (!c) return "";
@@ -2566,6 +2577,7 @@ function detailHTML(it){
     ${it.early_promotion_ambiguous ? `<p class="note" role="status" style="margin-top:10px">توجد عدة بقع أولية قرب هذا الموقع؛ ارتباطها بهذا الحدث قيد المراجعة.</p>` : ""}
     <div class="verdict">${dialHTML(c)}<div class="v"><span class="badge ${c.cls}">${esc(it.verdict || "غير محدد")}</span><span class="lvl">${esc(c.label)}: ${esc(c.level)}</span><p>${esc(it.reason)}</p></div></div>
     ${trialHTML(it)}
+    ${trackTrialHTML(it)}
     ${seaPictureHTML(it)}
     ${signalsHTML(it)}
     <div class="media">
@@ -3817,7 +3829,7 @@ async function signOut(){
 // The «قبل وبعد» screen (imagery.js, beforeafter.js) is behind the door on the private app, so its
 // scripts are added only once the app may run: at once on the open site, after a sign-in on the
 // private one. The app does not wait for them, and everything else works without them (hasBA()).
-const TOOLS = ["imagery.js?v=50", "beforeafter.js?v=50", "thermal.js?v=50", "radar.js?v=50"];
+const TOOLS = ["imagery.js?v=51", "beforeafter.js?v=51", "thermal.js?v=51", "radar.js?v=51"];
 function loadTools(){
   if ((hasBA() && hasTH() && hasRD()) || S.toolsBusy) return;
   S.toolsBusy = true;
@@ -4193,7 +4205,7 @@ if (!standalone && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 // An installed app stays open in the phone's memory for days and keeps the page it started with.
 // When the site has a newer version than this page, say so and offer to load it.
-const APP_V = 50;                    // the same number as CACHE in sw.js and ?v= of the scripts
+const APP_V = 51;                    // the same number as CACHE in sw.js and ?v= of the scripts
 function newerVersion(swText){ const m = /firms-v(\d+)/.exec(swText || ""); return !!m && +m[1] > APP_V; }
 async function checkUpdate(){
   try {
