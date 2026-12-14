@@ -153,9 +153,11 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
   - `incidents.sea_track_trial_kmh` (30) asks it of every sea sighting in open water (`brain.track_trial`). A new fire
     it would continue an earlier one keeps the answer (`inc["track_trial"]`, shown in the app as «🧪 تجربة صامتة
     (حريق يتحرك بسرعة سفينة)»); that, and a sighting it would give to another fire than the live rule did (`swap`),
-    go once in `state["track_trial_log"]`, posted or not from `alerted_at`.
+    go once in `state["track_trial_log"]`, posted or not from `alerted_at`, with `together`: in how many pictures
+    both fires were seen (then they were two ships, and the rule would have mixed them up).
   - Replayed on every stored sea sighting of 21 Nov - 14 Dec: ACERS 3 posts → 1, Khasab 24 Nov 2 → 1, and one
     Arabian Sea pair; no fire split. Not settled: a picture's spots must be matched nearest first before it posts.
+    A typo in either speed counts as 0 (`brain.speed_kmh`); usual heat keeps its 2 km merge.
   - It goes live only after the log is read against the channel, an independent review and the owner's yes
     (`docs/reviews/hormuz_moving_tanker_20261214.md`).
 - Verdicts: «مؤكد» = two satellite families, or three consecutive pictures; «مرجّح» = two

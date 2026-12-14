@@ -15,7 +15,7 @@ import yaml
 from .brain import (VERDICT_RANK, Memory, add_to_incident, alert_message, finalize, find_incident,
                     nearby_confirmed, near_posted, new_incident, day_requires_confirmation,
                     association_requires_confirmation,
-                    sea_finder_doubt, track_trial as sea_track_trial, video_note)
+                    sea_finder_doubt, speed_kmh, track_trial as sea_track_trial, video_note)
 from .clip import NotVisible, make_clip
 from .geodb import Geo
 from . import seawatch
@@ -758,11 +758,16 @@ def log_trials(S, now, keep=300):
 
 def log_track_trials(S, now, keep=300):
     """Each new fire at sea that the silent trial of the moving fire would have joined to an earlier
-    one (brain.track_trial, incidents.sea_track_trial_kmh), once, in state["track_trial_log"]; whether
-    it went out to the channel (alerted_at: a fire marked late or held never had a post of its own) is
-    written again until it did: read against the channel before the rule goes live."""
+    one (brain.track_trial, incidents.sea_track_trial_kmh), once, in state["track_trial_log"]. Written
+    again while both are in memory, until the log is read against the channel before the rule goes live:
+    - `posted`, `joined_posted`: whether each went out to the channel (alerted_at: a fire marked late or
+      held has a verdict and no post of its own);
+    - `together`: in how many pictures both were seen. One fire is in one place at a time, so then they
+      were two (two ships), and the rule would have mixed them up (the independent review of 14 Dec 2026:
+      with the rule live, the new ship's spot takes the moving fire, whose own spot becomes a new fire)."""
     book = S.state.setdefault("track_trial_log", [])
     rows = {row.get("id"): row for row in book if row.get("kind", "new") == "new"}
+    by_id = None
     for inc in S.incidents:
         trial = inc.get("track_trial")
         if not trial:
@@ -771,13 +776,23 @@ def log_track_trials(S, now, keep=300):
         if row is None:
             row = {"kind": "new", "id": inc["id"], "t": iso(now), "first": inc.get("first"), "lat": inc.get("lat"),
                    "lon": inc.get("lon"), "joins": trial.get("joins"), "km": trial.get("km"),
-                   "minutes": trial.get("minutes"), "kmh": trial.get("kmh"), "posted": False}
+                   "minutes": trial.get("minutes"), "kmh": trial.get("kmh"), "posted": False,
+                   "joined_posted": False, "together": 0}
             book.append(row)
             rows[inc["id"]] = row
             log.info("TRACK TRIAL (silent) %s would continue %s (%.1f km after %s min)", inc["id"],
                      trial.get("joins"), float(trial.get("km") or 0), trial.get("minutes"))
         if not row.get("posted") and inc.get("alerted_at"):
             row["posted"] = True
+        if by_id is None:
+            by_id = {other.get("id"): other for other in S.incidents}
+        joined = by_id.get(row.get("joins"))
+        if joined is not None:
+            if joined.get("alerted_at"):
+                row["joined_posted"] = True
+            mine = {o.get("t") for o in inc.get("observations") or []}
+            both = len(mine & {o.get("t") for o in joined.get("observations") or []})
+            row["together"] = max(int(row.get("together") or 0), both)
     del book[:-keep]
 
 
@@ -1112,6 +1127,12 @@ def run_cycle(cfg, send=True, alert_now=False):
     def candidates(det):
         return open_incs if parse_time(det["t"]) >= fresh_from else S.incidents
 
+    # a fire at sea moving at a ship's speed (incidents.sea_track_kmh; 0 in config.yaml, the plain 3 km):
+    # the wider reach holds only in open water, which the matcher asks of open_sea
+    I_water = dict(I, open_water=open_sea)
+    I_live = I_water if speed_kmh(I.get("sea_track_kmh")) > 0 else I
+    trial_kmh = speed_kmh(I.get("sea_track_trial_kmh"))
+
     touched, frp_budget = set(), 40
     # A pixel read from NOAA's file that FIRMS has now brought too: its reading loses the «NOAA only»
     # mark (it now counts as a look at a faint sea pixel, and NASA's map shows it) and is judged again.
@@ -1220,16 +1241,14 @@ def run_cycle(cfg, send=True, alert_now=False):
                     candidates(d), group, 2.0 if routine else merge_km, merge_h, rules=I)
             inc = group_matches[group_id]
         else:
-            inc = find_incident(candidates(d), d, 2.0 if routine else merge_km, merge_h, rules=I)
+            inc = find_incident(candidates(d), d, 2.0 if routine else merge_km, merge_h, rules=I_live)
         track_trial = None
-        trial_kmh = float(I.get("sea_track_trial_kmh") or 0)
         if trial_kmh > 0 and d["kind"] != "polar" and not (routine or learning):
             try:   # the silent trial of a fire moving at a ship's speed, for heat seen in open water
                 since = parse_time(d["t"]) - dt.timedelta(minutes=float(I.get("sea_track_minutes", 60)))
                 if any(c.get("place") == "sea" and parse_time(c["last"]) >= since for c in candidates(d)) \
                         and open_sea(float(d["lat"]), float(d["lon"])):
-                    track_trial = sea_track_trial(candidates(d), d, merge_km, merge_h, dict(I, open_water=open_sea),
-                                                  trial_kmh, live=inc)
+                    track_trial = sea_track_trial(candidates(d), d, merge_km, merge_h, I_water, trial_kmh, live=inc)
                 if track_trial and inc is not None:     # it would join another fire than the one it joins
                     log_track_swap(S, now, d, inc, track_trial)
                     track_trial = None

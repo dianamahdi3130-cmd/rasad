@@ -85,6 +85,25 @@ class MovingShip(unittest.TestCase):
         self.assertAlmostEqual(brain._track_km(a, 26.1700, 56.5647, t, {}), brain.haversine_km(26.17, 56.5647, 26.1881, 56.5647),
                                places=6, msg="the plain rule is unchanged")
 
+    def test_usual_heat_keeps_its_2_km(self):
+        """The check merges usual heat only within 2 km; a ship's speed never widens that."""
+        a = brain.new_incident(spot("00:30", 26.1881, 56.5647), "new")
+        a["place"] = "sea"
+        brain.add_to_incident(a, spot("00:30", 26.1881, 56.5647))
+        d = spot("00:50", 26.1320, 56.5499)
+        self.assertIs(brain.find_incident([a], dict(d), 6.0, 12, rules=FAST), a)
+        self.assertIsNone(brain.find_incident([a], dict(d), 2.0, 12, rules=FAST))
+
+    def test_a_typo_in_the_settings_is_the_plain_rule(self):
+        a = brain.new_incident(spot("00:30", 26.1881, 56.5647), "new")
+        a["place"] = "sea"
+        brain.add_to_incident(a, spot("00:30", 26.1881, 56.5647))
+        t = brain.parse_time("2026-12-14T00:50:00Z")
+        for bad in ("30 km/h", None, "", float("nan"), -30, [30]):
+            self.assertEqual(brain._track_km(a, 26.1320, 56.5499, t, dict(FAST, sea_track_kmh=bad)), float("inf"), bad)
+            self.assertIsNone(brain.track_trial([a], spot("00:50", 26.1320, 56.5499), 6.0, 12, FAST, bad), bad)
+        self.assertEqual(brain.speed_kmh("30"), 30.0)
+
     def test_two_ships_of_one_picture_stay_two(self):
         incs = replay(FAST, [("00:20", 26.2128, 56.5598), ("00:20", 26.2128, 56.6198),
                              ("00:30", 26.1881, 56.5647), ("00:30", 26.1881, 56.6247)])
@@ -152,6 +171,38 @@ class SilentTrial(unittest.TestCase):
                          ("swap", ship["id"], old["id"], d["t"]))
         engine.log_track_trials(S, now)
         self.assertEqual(len(book), 1, "a disagreement is not a new fire of the log")
+
+    def test_the_log_says_when_both_fires_were_seen_at_once(self):
+        """Two ships: the moving fire is still seen in the picture where the new one starts. The trial
+        would join them; the log says they were seen together, so that reading it nobody takes it for a
+        post saved (the independent review of 14 Dec 2026)."""
+        ship_a = brain.new_incident(spot("00:20", 26.2128, 56.5598), "new")
+        ship_a["place"] = "sea"
+        for hhmm, lat, lon in (("00:20", 26.2128, 56.5598), ("00:30", 26.1881, 56.5647), ("00:40", 26.1650, 56.5650)):
+            brain.add_to_incident(ship_a, spot(hhmm, lat, lon))
+        ship_b = brain.new_incident(spot("00:40", 26.130, 56.605), "new")
+        ship_b["place"] = "sea"
+        brain.add_to_incident(ship_b, spot("00:40", 26.130, 56.605))
+        ship_b["track_trial"] = {"joins": ship_a["id"], "km": 7.6, "minutes": 10, "kmh": 30.0}
+        S = types.SimpleNamespace(state={}, incidents=[ship_a, ship_b])
+        now = brain.parse_time("2026-12-14T00:45:00Z")
+        engine.log_track_trials(S, now)
+        row = S.state["track_trial_log"][0]
+        self.assertEqual((row["together"], row["joined_posted"], row["posted"]), (1, False, False))
+        brain.add_to_incident(ship_a, spot("00:50", 26.1400, 56.5660))
+        brain.add_to_incident(ship_b, spot("00:50", 26.1300, 56.6050))
+        ship_a["alerted_at"] = "2026-12-14T00:41:00Z"
+        engine.log_track_trials(S, now)
+        self.assertEqual((row["together"], row["joined_posted"]), (2, True))
+        self.assertEqual(len(S.state["track_trial_log"]), 1)
+
+    def test_one_ship_is_never_seen_twice_at_once(self):
+        incs = replay({})
+        incs[1]["track_trial"] = {"joins": incs[0]["id"], "km": 6.41, "minutes": 20, "kmh": 30.0}
+        incs[2]["track_trial"] = {"joins": incs[1]["id"], "km": 3.03, "minutes": 10, "kmh": 30.0}
+        S = types.SimpleNamespace(state={}, incidents=incs)
+        engine.log_track_trials(S, brain.parse_time("2026-12-14T02:30:00Z"))
+        self.assertEqual([row["together"] for row in S.state["track_trial_log"]], [0, 0], "ACERS: one ship")
 
     def test_the_log_keeps_each_once_and_whether_it_was_posted(self):
         incs = replay({})

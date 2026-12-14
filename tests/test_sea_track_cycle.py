@@ -29,7 +29,7 @@ def spot(hhmm, lat, lon):
 
 
 class ShipCycles(TestCase):
-    def run_night(self, trial_kmh):
+    def run_night(self, trial_kmh, live_kmh=0):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -47,6 +47,7 @@ class ShipCycles(TestCase):
         for feature in ("satpic", "watch", "smoke", "flares", "recovery"):
             cfg[feature]["enabled"] = False
         cfg["incidents"]["sea_track_trial_kmh"] = trial_kmh
+        cfg["incidents"]["sea_track_kmh"] = live_kmh
         save_json(cfg["_state_dir"] / "state.json", {
             "schema": 3, "rules": engine.RULES, "clip_style": engine.CLIP_STYLE, "sea_check": engine.SEA_CHECK,
             "hello_sent": iso(START), "bootstrapped": iso(START - dt.timedelta(days=3))})
@@ -109,3 +110,19 @@ class ShipCycles(TestCase):
         strip = lambda incs: sorted((inc["id"], len(inc["observations"]), inc.get("verdict"), inc.get("alerted_at"))  # noqa: E731
                                     for inc in incs)
         self.assertEqual(strip(on.incidents), strip(off.incidents), "the same fires, sightings, verdicts and posts")
+
+    def test_the_switch_for_the_channel_makes_one_fire_of_the_ship(self):
+        """When the owner says yes, incidents.sea_track_kmh takes the trial's speed: the check itself must
+        then follow the ship (the independent review of 14 Dec 2026 found the switch did nothing)."""
+        live, posts = self.run_night(0, live_kmh=30)
+        self.assertEqual(len(live.incidents), 1, "one fire")
+        self.assertEqual(len(live.incidents[0]["observations"]), len(ACERS))
+        self.assertEqual([p[0].splitlines()[0] for p in posts if p[3] is None], ["🟠 <b>حريق في البحر قرب مضيق هرمز</b>"],
+                         "one first post; anything after it is a reply under it")
+        self.assertFalse(live.state.get("track_trial_log"))
+
+    def test_a_typo_in_the_settings_never_stops_a_check(self):
+        state, posts = self.run_night("30 km/h", live_kmh="fast")
+        self.assertEqual(len(state.incidents), 3, "the plain rule, as if both were 0")
+        self.assertEqual(len(posts), 3)
+

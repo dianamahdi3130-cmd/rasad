@@ -78,6 +78,25 @@ fire's sightings of the last hour. The finder's own spots, as stored:
 5. The trial was asked only when the live rule made a new fire; a sighting it would give to another fire than
    the live rule did was never written down. Now it is (`swap`).
 
+## The second independent review (14 Dec 2026), and what was changed
+It found nothing that changes the channel at `sea_track_kmh: 0` (40,000 random cases against main, the same
+fire and association every time). It found:
+1. **The switch for the channel did nothing.** The check called the matcher without the open-water test, and
+   the speed holds only with it, so `sea_track_kmh: 30` would have changed nothing. Now the check passes it
+   whenever the switch is on; a whole night of checks on ACERS with the switch on makes one fire and one post
+   (`tests/test_sea_track_cycle.py`).
+2. **The log could read as a post saved where the rule would mix up two ships.** Ship A under way, ship B hit
+   5-8 km ahead of it: the log says «B would continue A», while with the rule live B's spot (read first: a
+   picture's spots go south to north) takes A's fire, A's own spot of that picture becomes a new fire, A's
+   old post follows B, A is posted twice and B never. Each row now says `together`: in how many pictures
+   both were seen (one fire is in one place at a time, so then they were two), and `joined_posted`.
+   ACERS: 0 and 0.
+3. **The speed passed over the 2 km merge of usual heat.** Now a narrower merge keeps its own limit.
+4. **A typo in the settings (`sea_track_kmh: 30 km/h`) would have stopped every check.** Now it counts as 0
+   (`brain.speed_kmh`).
+5. Smaller: `posted` is written one check late (the log runs before the posts of that check); the log keeps
+   300 rows of both kinds. Both harmless at about four rows in three weeks.
+
 ## The replay: every stored sighting at sea, 21 Nov - 14 Dec 2026
 The 2325 stored events (`exam/events/` and the live memory), 73 at sea, 249 sightings at sea other than
 NASA's (187 of their 198 places in open water), replayed as a stream through the matcher: 52 fires with the
@@ -99,10 +118,16 @@ live rule, 48 at 30 km/h; no live fire is split.
 ## Not settled, before it goes live
 - **Two spots in one picture.** When a second ship is hit within the reach of a burning one, the order of the
   spots in a check decides: the new ship's spot, read first, would continue the old fire, and the old fire's
-  own spot of that picture would then be another fire. Before the rule posts, a picture's spots should be
-  matched nearest first.
-- **How fast.** 30 km/h (16 knots) is about a tanker's top speed; a gap of an hour allows 33 km.
+  own spot of that picture would then be another fire (the second review's finding 2). The trial judges each
+  sighting against the live memory, so its log cannot show this; a row with `together` above 0 is the sign.
+  Before the rule posts, a picture's spots must be matched nearest first.
+- **How fast.** 30 km/h (16 knots) is about a tanker's top speed; a gap of an hour allows 33 km, so a second
+  ship hit within that while the first is missed for a picture or two is the same risk.
+- **A check that reads two pictures at once** (catching up): a fire made earlier in the same check has no
+  place yet (it is told after the loop), so neither the 3 km track nor the trial follows it within that
+  check. As on main.
 
 ## To go live
-Read `state["track_trial_log"]` against the channel for some days, an independent review, then the owner's
+Read `state["track_trial_log"]` against the channel for some days (rows with `together` above 0 are two
+ships, not one), the nearest-first matching of a picture's spots, an independent review, then the owner's
 yes; then `incidents.sea_track_kmh` in `config.yaml` takes the trial's speed.

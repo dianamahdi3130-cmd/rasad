@@ -266,7 +266,7 @@ def _track_km(inc, lat, lon, t, rules):
     sighting): not for heat on land by the shore, and not from a platform's flare. Returns the real
     distance to the nearest recent sighting within its reach, or infinity."""
     base = float(rules.get("sea_track_km", 3.0))
-    kmh = max(0.0, float(rules.get("sea_track_kmh", 0) or 0))
+    kmh = speed_kmh(rules.get("sea_track_kmh"))
     hour = dt.timedelta(minutes=float(rules.get("sea_track_minutes", 60)))
     best, recent = float("inf"), []
     for row in inc.get("observations") or []:
@@ -292,15 +292,26 @@ def _track_km(inc, lat, lon, t, rules):
     return best
 
 
+def speed_kmh(value):
+    """A speed of the settings in km an hour (incidents.sea_track_kmh, sea_track_trial_kmh): 0 when it is
+    missing or not a number, so that a typo in config.yaml never stops a check."""
+    try:
+        kmh = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return kmh if math.isfinite(kmh) and kmh > 0 else 0.0
+
+
 def track_trial(incidents, det, merge_km, merge_hours, rules, kmh, live=None):
     """The silent trial of the moving fire (incidents.sea_track_trial_kmh): the fire at sea this sighting
     would join if the track's reach followed a ship's speed, when it is not the one the live rule chose
     (`live`, an incident or None). Returns {"joins": id, "instead": live id or None, "km", "minutes"}: km
     and minutes from that fire's latest sighting of the hour before. None when the trial agrees with the
     live rule. It decides nothing: the app shows it and state["track_trial_log"] keeps it."""
+    kmh = speed_kmh(kmh)
     if not kmh or det.get("kind") == "polar":
         return None
-    trial = dict(rules or {}, sea_track_kmh=float(kmh))
+    trial = dict(rules or {}, sea_track_kmh=kmh)
     inc = find_incident(incidents, dict(det), merge_km, merge_hours, rules=trial)
     if inc is None or inc.get("place") != "sea" or (live is not None and inc.get("id") == live.get("id")):
         return None
@@ -313,7 +324,7 @@ def track_trial(incidents, det, merge_km, merge_hours, rules, kmh, live=None):
     latest = min(gap for gap, _ in rows)
     km = min(haversine_km(lat, lon, float(row["lat"]), float(row["lon"])) for gap, row in rows if gap == latest)
     return {"joins": inc["id"], "instead": live.get("id") if live else None, "km": round(km, 2),
-            "minutes": round(latest.total_seconds() / 60), "kmh": float(kmh)}
+            "minutes": round(latest.total_seconds() / 60), "kmh": kmh}
 
 
 def _elsewhere_same_picture(inc, det, lat, lon, km=2.5):
@@ -354,8 +365,9 @@ def find_incident(incidents, det, merge_km, merge_hours, rules=None, acquisition
                 continue
             tracked = _track_km(inc, current_lat, current_lon, t, rules)
             d = min(d, tracked)
-            # a ship's speed (sea_track_kmh) may reach past the merge distance; the plain 3 km never does
-            if d > merge_km and tracked > base_track and tracked < float("inf"):
+            # a ship's speed (sea_track_kmh) may reach past the merge distance; the plain 3 km never does,
+            # and a narrower merge (usual heat: 2 km) keeps its own limit
+            if d > merge_km and merge_km >= base_track and base_track < tracked < float("inf"):
                 pass
             elif d > merge_km:
                 continue
