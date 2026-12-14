@@ -252,8 +252,10 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
     at all ten sites gave nothing.
 - **The finder alone is quiet in some seas since 7 Dec 2026** (`seawatch.quiet_boxes`: the Red Sea boxes and
   `gulf_north`; the owner's «اعمل المناسب»; since 13 Dec also `gulf_south`, after a gas platform's short emergency
-  flare 75 km north-east of Ras Laffan went out as a fire, `docs/reviews/qatar_platform_flare_20261213.md`; the overlap
-  off Dubai still posts through `hormuz_oman`).
+  flare 75 km north-east of Ras Laffan went out as a fire, `docs/reviews/qatar_platform_flare_20261213.md`; since the dawn
+  of 14 Dec also `hormuz_oman`: a tanker burning under way east of Musandam at about 11 knots was posted three times,
+  each picture 3-4 km from the one before, past the 3 km `brain._track_km` joins; until a moving-fire rule is tested,
+  `docs/reviews/hormuz_moving_tanker_20261214.md`).
   - **What it does.** What the finder alone sees there stays in the app until NASA or the official symbols see it
     too (`engine.finder_held`, `seawatch.quiet_here`). The great sites on land are never quiet.
   - **Why.** Those seas gave six likely-wrong posts in nine days.

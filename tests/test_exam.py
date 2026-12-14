@@ -8,6 +8,10 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import exam  # noqa: E402
 
 BRAIN, SEAWATCH, CFG = exam.import_version(HERE)
+# The strait as a sea where the finder alone posts, for the tests of the exam's own logic. In the live
+# config.yaml it is quiet since the dawn of 14 Dec 2026 (a burning tanker under way posted three times);
+# `test_the_strait_is_quiet_since_14_dec` keeps that.
+STRAIT = dict(CFG, seawatch=dict(CFG["seawatch"], quiet_boxes=[b for b in CFG["seawatch"].get("quiet_boxes") or [] if b != "hormuz_oman"]))
 
 
 def spot(t, lat=26.30, lon=56.30):
@@ -54,9 +58,19 @@ class Cut(unittest.TestCase):
 class Decide(unittest.TestCase):
     def test_two_pictures_of_the_sea_finder_post_at_the_second(self):
         inc = incident("b", [spot("2026-11-27T15:30:00Z"), spot("2026-11-27T15:40:00Z")])
-        d = exam.decide(events(inc), BRAIN, SEAWATCH, CFG)["incidents"]["b"]
+        d = exam.decide(events(inc), BRAIN, SEAWATCH, STRAIT)["incidents"]["b"]
         self.assertTrue(d["posted"])
         self.assertEqual(d["post_t"], "2026-11-27T15:52:00Z")     # the second picture and the finder's delay
+
+    def test_the_strait_is_quiet_since_14_dec(self):
+        """Dawn of 14 Dec 2026: a tanker burning under way east of Musandam at about 11 knots was posted three
+        times (03:20, 04:09, 04:58 Baghdad), each new picture 3-4 km from the last, past the 3 km that joins a
+        moving fire's sightings. The finder alone waits in the strait too until the moving-fire rule is tested."""
+        self.assertIn("hormuz_oman", CFG["seawatch"]["quiet_boxes"])
+        inc = incident("b2", [spot("2026-12-14T00:20:00Z", 26.2128, 56.5598), spot("2026-12-14T00:30:00Z", 26.1881, 56.5647)])
+        d = exam.decide(events(inc), BRAIN, SEAWATCH, CFG)["incidents"]["b2"]
+        self.assertFalse(d["posted"])
+        self.assertEqual(d["why_not"], "sea finder quiet in this sea")
 
     def test_the_finder_alone_waits_in_a_quiet_sea(self):
         """North of Harqus, 7 Dec 2026: the northern Gulf is a quiet sea for the finder alone (config.yaml);
@@ -86,8 +100,8 @@ class Decide(unittest.TestCase):
         inc = incident("f", [spot("2026-11-24T18:50:00Z"), spot("2026-11-24T19:00:00Z")])
         early = {"id": "candidate-f", "first": "2026-11-24T18:50:00Z", "lat": 26.3, "lon": 56.3,
                  "sent_at": "2026-11-24T18:58:00Z", "promoted_to": "f"}
-        cfg = dict(CFG, seawatch=dict(CFG["seawatch"], enabled=True, alerts=True,
-                                      early_alerts=dict(CFG["seawatch"].get("early_alerts") or {}, enabled=True)))
+        cfg = dict(STRAIT, seawatch=dict(STRAIT["seawatch"], enabled=True, alerts=True,
+                                         early_alerts=dict(STRAIT["seawatch"].get("early_alerts") or {}, enabled=True)))
         res = exam.decide(events(inc, early=[early]), BRAIN, SEAWATCH, cfg)
         self.assertEqual(res["incidents"]["f"].get("posted_by_early"), "candidate-f")
         self.assertEqual(len(exam.posts(res)), 1)
@@ -99,8 +113,8 @@ class Decide(unittest.TestCase):
         inc = incident("g", [spot("2026-11-27T15:30:00Z"), spot("2026-11-27T15:40:00Z")])
         early = {"id": "candidate-g", "first": "2026-11-27T20:00:00Z", "lat": 26.28, "lon": 56.25,
                  "sent_at": "2026-11-27T20:07:44Z", "promoted_to": "g"}
-        cfg = dict(CFG, seawatch=dict(CFG["seawatch"], enabled=True, alerts=True,
-                                      early_alerts=dict(CFG["seawatch"].get("early_alerts") or {}, enabled=True)))
+        cfg = dict(STRAIT, seawatch=dict(STRAIT["seawatch"], enabled=True, alerts=True,
+                                         early_alerts=dict(STRAIT["seawatch"].get("early_alerts") or {}, enabled=True)))
         res = exam.decide(events(inc, early=[early]), BRAIN, SEAWATCH, cfg)
         self.assertEqual(len(exam.posts(res)), 2)
         self.assertEqual(exam.score(res, [])["sea_posts_maybe_same_fire"], 1)
