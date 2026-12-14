@@ -435,9 +435,15 @@ const FILM_SPEED = {calm: 1.3, normal: 1, fast: 0.75};
 // twice each, ending on the newest; only between two chosen dates, never between the reference and
 // the one date chosen (the owner: «اذا كنت مختار تاريخ واحد يجب ان لا يبقى يبدل بين المرجعية والحديثة»).
 const BLINK_STEP = 1.0;                                   // seconds a picture stays on in the blink
+// With marks (the owner's «القالب يكون مثل هذا», 13 Dec 2026, after the Jeddah port film): a moment on
+// the view as framed, the camera goes in to the marks on the high-detail picture («push»), they draw
+// themselves there and pulse once («refmark», «refhold»), and it comes back out to the view («pull»)
+// while a close-up of the marked place fades in at a corner. `o.zoomIn` is set by the film itself, only
+// when going in is worth it (zoomIn in refLook); the dates follow as before.
 function refSteps(n, o = {}) {
   const k = FILM_SPEED[o.speed] || 1, move = o.wipe === "fade" ? "fade" : "sweep";
-  const steps = [["ref", 3.2 * k, -1]];
+  const steps = o.zoomIn ? [["ref", 0.6 * k, -1], ["push", 3.4 * k, -1], ["refmark", 1.0, -1], ["refhold", 1.0 * k, -1], ["pull", 1.6 * k, -1]]
+    : [["ref", 3.2 * k, -1]];
   // the marks draw themselves in as soon as the newest picture is whole (the owner, 12 Dec 2026: «المربع
   // يظهر بالاخير لماذا»); the blink comes after them, the marks on the newest's turns only
   for (let i = 0; i < n; i++) {
@@ -453,13 +459,15 @@ function filmPlan(mode, dates = 1, o = {}) {
   const ref = mode === "ref", steps = ref ? refSteps(Math.max(1, dates), o) : FILM_STEPS[mode] || FILM_STEPS.split;
   const duration = steps.reduce((sum, st) => sum + st[1], 0);
   function at(t) {
-    let left = Math.min(Math.max(t, 0), duration), phase = "end", share = 1, i = -1, length = 0, after = false;
+    let left = Math.min(Math.max(t, 0), duration), phase = "end", share = 1, i = -1, length = 0, after = false, back = false;
     for (const st of steps) {
       if (left <= st[1]) { phase = st[0]; length = st[1]; share = st[1] ? left / st[1] : 1; i = st[2]; break; }
       left -= st[1];
       if (st[0] === "mark") after = true;                       // the hold after the marks keeps them
+      if (st[0] === "pull") back = true;                        // back out of the close-up: its picture stays in a corner
     }
-    if (ref) return {phase, split: phase === "sweep" || phase === "fade" ? ease(share) : phase === "ref" ? 0 : 1, share, i, length, after};
+    if (ref) return {phase, split: phase === "sweep" || phase === "fade" ? ease(share) : ["ref", "push", "refmark", "refhold", "pull"].includes(phase) ? 0 : 1,
+      share, i, length, after, back};
     const split = phase === "after" || phase === "side" || phase === "fade" ? 1 : phase === "sweep" ? ease(share) : phase === "back" ? 1 - ease(share) : 0;
     return {phase, split};
   }
@@ -1786,12 +1794,13 @@ function paint() {
 // The pictures of the stage: its one or two panes, as the user framed them (zoom and pan), the
 // divider at f, the layer, the hot rings, the place's ticks and what the tools drew. `dpr` is the
 // canvas pixels per stage point; (ox0, oy0) where the stage begins on the canvas. The screen and
-// the film to save both draw with it, so the film is exactly what was on the screen.
-function drawPanes(g, panes, f, dpr, {a, b, W, H, ox0 = 0, oy0 = 0, layerAlpha = 1, smooth = false, refB = false, plain = false}) {
-  const v = V, n = v.grid.size, showMarks = marksOn(v);
+// the film to save both draw with it, so the film is exactly what was on the screen. `cam` ({zoom, cx,
+// cy}): a film's own camera instead of the view on screen (the reference film's move in to the marks).
+function drawPanes(g, panes, f, dpr, {a, b, W, H, ox0 = 0, oy0 = 0, layerAlpha = 1, smooth = false, refB = false, plain = false, cam = null}) {
+  const v = V, n = v.grid.size, showMarks = marksOn(v), c = cam || v;
   for (const pane of panes) {
     const px = ox0 + pane.x * dpr, py = oy0 + pane.y * dpr, pw = pane.w * dpr, ph = pane.h * dpr;
-    const s = Math.max(pw, ph) / n * v.zoom, ox = px + pw / 2 - v.cx * n * s, oy = py + ph / 2 - v.cy * n * s;
+    const s = Math.max(pw, ph) / n * c.zoom, ox = px + pw / 2 - c.cx * n * s, oy = py + ph / 2 - c.cy * n * s;
     const X = pane.side ? (pane.side === "after" ? pw : 0) : Math.round(f * pw);       // «بعد» is drawn left of X, «قبل» right of it
     g.save(); g.beginPath(); g.rect(px, py, pw, ph); g.clip();
     g.imageSmoothingEnabled = smooth || s < 3.5 * dpr; g.imageSmoothingQuality = "high";
@@ -1924,7 +1933,7 @@ function noteLabel(g, note, p, q, k, box) {
   g.textBaseline = "alphabetic";
 }
 BA.resize = () => { if (V) paint(); };
-BA._film = {drawRefFilm, refLook, refNow: budget => refImage(V, budget), logoPattern, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
+BA._film = {drawRefFilm, refLook, refNow: (budget, part) => refImage(V, budget, 0, part), logoPattern, marksBox: () => marksBox(V), closeWindow: () => closeWindow(V), camAt, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
   filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook, filmCanvas, filmNeed};     // for the tests: the reference film drawn on a stand-in canvas
 
 /* ---------- touch: drag the divider, pinch and pan, tap for the tool in hand ---------- */
@@ -2564,8 +2573,9 @@ const REF_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Im
 // `need`: the pixels across the picture in the film (filmNeed); the closer tiles it may ask for are up to
 // four times as many, and when they do not all come in time the usual ones are asked once, in a time of
 // their own.
-async function refImage(v, budgetMs = 25000, need = 0) {
-  const win = v && v.grid ? viewWindow(v) : null;
+// `part`: another part of the area than the one in view (the close-up of the marks, closeWindow).
+async function refImage(v, budgetMs = 25000, need = 0, part = null) {
+  const win = v && v.grid ? part || viewWindow(v) : null;
   let t = win ? refTiles(v.grid, 9, 19, win, need) : null, eased = false;
   if (!t || typeof Image !== "function") return null;
   let until = Date.now() + budgetMs;
@@ -2596,14 +2606,16 @@ async function refImage(v, budgetMs = 25000, need = 0) {
     for (const {img, x, y} of got) g.drawImage(img, (x * 256 - t.gx0) * sx, (y * 256 - t.gy0) * sy, 256 * sx, 256 * sy);
     try { g.getImageData(0, 0, 1, 1); } catch (e) { return null; }      // a picture the recorder may not take
     canvas.win = win;                                                   // the part of the area it covers
+    canvas.srcW = t.gx1 - t.gx0;                                        // the map's own pixels across it
     return canvas;
   }
   return null;
 }
 // The channel's logo, faint and slanted, drifting slowly along its rows over the pictures, as in the
 // fire videos (rasad/twopanel.py: 150 points wide, gaps of 130 and 120, 22 degrees, 48 points a
-// second). 9% where the fire videos have 5%: on a bright day picture 5% does not show.
-const LOGO = {src: "logo-tile.png", width: 150, gapX: 130, gapY: 120, angle: 22, speed: 48, alpha: 0.09};
+// second). 7% where the fire videos have 5% (on a bright day picture 5% does not show); 9% until the
+// owner's films of 13 Dec 2026, whose lighter logo he took for the template.
+const LOGO = {src: "logo-tile.png", width: 150, gapX: 130, gapY: 120, angle: 22, speed: 48, alpha: 0.07};
 let logoWait = null;
 function logoImage(budgetMs = 8000) {
   if (typeof Image !== "function") return Promise.resolve(null);
@@ -2657,8 +2669,10 @@ function filmPictures(v, scenes) {
 }
 // The reference film's settings (the owner's «إعدادات احترافية», 12 Dec 2026), kept for the next film:
 // the layout, the move from one picture to the next, the speed, the marks' look, and what is written.
+// Since 13 Dec 2026 (the owner's «القالب يكون مثل هذا»): the camera's move in to the marks (`push`), the
+// close-up in a corner (`inset`), and the channel's name «ALFAQAAR313 | GEOINT» (`brand`).
 const FILM_LOOK = {layout: "panel", wipe: "wipe", speed: "normal", mark: "rect",
-  date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true};
+  date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true, push: true, inset: true, brand: true};
 function filmLook() { return Object.assign({}, FILM_LOOK, store.get(KEYS.film, {})); }
 // Where the picture and the words sit. «لوحة جانبية»: the picture whole on the left, as high as the
 // video, the words on a panel at its right. «صورة كاملة»: the picture fills a wide video (its top and
@@ -2681,6 +2695,68 @@ function marksY(v) {
   const n = v.grid.size, ys = v.notes.flatMap(note => notePoints(note).map(pt => 0.5 + (pt.y / n - v.cy) * v.zoom));
   return (Math.min(...ys) + Math.max(...ys)) / 2;
 }
+// The move in to the marks (the owner's films of the Jeddah port and Farasan, 13 Dec 2026). The camera
+// goes in until the marks take about `share` of the picture's side (the port building: 44 m in 180 m),
+// at most `most` times the view, never so close that the map's picture is enlarged more than `blowUp`
+// times (at Farasan it has nothing finer than 1.1 m a pixel), and not at all under `least` times the
+// view. The close-up in the corner shows `inset` times the marks' side, `corner` points wide.
+const ZOOM_IN = {share: 0.28, most: 6, least: 1.25, blowUp: 5, inset: 2.6, insetBlowUp: 4, corner: 292};
+// the marks' box on the area, as fractions of it
+function marksBox(v) {
+  if (!v || !v.notes || !v.notes.length) return null;
+  const n = v.grid.size, pts = v.notes.flatMap(notePoints), xs = pts.map(p => p.x / n), ys = pts.map(p => p.y / n);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, side: Math.max(x1 - x0, y1 - y0, 3 / n)};
+}
+// how close the camera would go for the marks, before the pictures say how close they allow
+const zoomFor = (v, m) => Math.min(v.zoom * ZOOM_IN.most, ZOOM_IN.share / m.side);
+// the part of the area the closer picture of the marks covers: twice the close view, around the marks
+function closeWindow(v) {
+  const m = marksBox(v);
+  if (!m || zoomFor(v, m) < v.zoom * ZOOM_IN.least) return null;
+  const half = 1 / zoomFor(v, m), w = [m.cx - half, m.cy - half, m.cx + half, m.cy + half].map(x => Math.min(1, Math.max(0, x)));
+  return w[2] > w[0] && w[3] > w[1] ? w : null;
+}
+// the closest zoom at which a picture of the map is enlarged at most `most` times on `need` pixels
+function sharpestZoom(pic, need, most) {
+  if (!pic || !pic.win || !(pic.width > 0)) return 0;
+  const src = Math.min(pic.width, pic.srcW || pic.width), w = pic.win[2] - pic.win[0];
+  return w > 0 ? most * src / (need * w) : 0;
+}
+// This film's move in: how close, to where, and the close-up's corner on the picture (the first of four
+// that keeps clear of the marks, below the north arrow, below the date tag, above the distance bar,
+// above the band). None without marks or when going in would gain little.
+function zoomIn(v, fr, ref, close, need, o) {
+  const m = marksBox(v);
+  if (!m || !ref) return null;
+  const zoom = Math.min(zoomFor(v, m), Math.max(sharpestZoom(close, need, ZOOM_IN.blowUp), sharpestZoom(ref, need, ZOOM_IN.blowUp)));
+  if (!(zoom >= v.zoom * ZOOM_IN.least)) return null;
+  const {S, sx, sy, pic} = fr, at = (x, y) => [sx + S * (0.5 + (x - v.cx) * v.zoom), sy + S * (0.5 + (y - v.cy) * v.zoom)];
+  const focus = {x: (pic.x + pic.w / 2 - sx) / S, y: (pic.y + pic.h / 2 - sy) / S};      // the middle of what the film shows
+  const push = {zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null};
+  if (o.inset) {
+    const best = sharpestZoom(close, 1, 1) > 0 ? close : ref, s = ZOOM_IN.corner;
+    const span = Math.max(m.side * ZOOM_IN.inset, s * (fr.px || 1) * (best.win[2] - best.win[0]) / (ZOOM_IN.insetBlowUp * Math.min(best.width, best.srcW || best.width)));
+    if (span < 0.8 / v.zoom) {                                  // a close-up as wide as the view would add nothing
+      const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1), pad = 24, band = fr.panel ? 0 : 170;
+      const spots = [[pic.x + 26, pic.y + 104], [pic.x + pic.w - 26 - s, pic.y + 136], [pic.x + 26, pic.y + pic.h - band - 100 - s],
+        [pic.x + pic.w - 26 - s, pic.y + pic.h - band - 20 - s]];
+      const clear = ([x, y]) => x > bx1 + pad || x + s < bx0 - pad || y > by1 + pad || y + s < by0 - pad;
+      const far = ([x, y]) => Math.hypot(x + s / 2 - (bx0 + bx1) / 2, y + s / 2 - (by0 + by1) / 2);
+      const spot = spots.find(clear) || spots.slice().sort((p1, p2) => far(p2) - far(p1))[0];
+      push.inset = {x: spot[0], y: spot[1], s, span};
+    }
+  }
+  return push;
+}
+// the camera on the way in (`mix` 0: the view as framed, 1: close to the marks): the zoom grows evenly
+// and the marks travel straight to the middle of what the film shows
+function camAt(v, push, mix) {
+  const z = v.zoom * Math.pow(push.zoom / v.zoom, mix);
+  const p0x = 0.5 + (push.cx - v.cx) * v.zoom, p0y = 0.5 + (push.cy - v.cy) * v.zoom;
+  const qx = p0x + (push.focus.x - p0x) * mix, qy = p0y + (push.focus.y - p0y) * mix;
+  return {zoom: z, cx: push.cx - (qx - 0.5) / z, cy: push.cy - (qy - 0.5) / z};
+}
 // a picture of the film as told on it: its name, its date (big), and where it comes from
 function dayOf(pass, res) {
   if (!pass) return {label: "صورة عالية الدقة", big: "مرجعية أقدم", src: "Esri World Imagery · تاريخها غير محدد", ref: true};
@@ -2688,11 +2764,14 @@ function dayOf(pass, res) {
   return {label: landsat ? "صورة القمر الأمريكي" : "صورة القمر الأوروبي", big: dateNum(pass.time), src: `${satName(pass)} · ${landsat ? 30 : Math.max(10, Math.round(res))} m`};
 }
 // The pictures and the words of the reference film. `Q` is the stage side the film stands for.
-function refLook(ref, pics, passes = [], o = filmLook()) {
+// `refClose`: the high-detail picture of the marks' place, closer (closeWindow), for the move in.
+function refLook(ref, pics, passes = [], o = filmLook(), refClose = null) {
   const v = V, {ui, display} = looks(), year = new Date().getUTCFullYear();
   const lat = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lat + v.notes[0].b.lat) / 2 : v.notes[0].b.lat) : v.grid.lat;
   const lon = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lon + v.notes[0].b.lon) / 2 : v.notes[0].b.lon) : v.grid.lon;
-  return {ui, display, ref, pics, Q: 520, o, frame: filmFrame(o.layout, o.layout === "wide" ? marksY(v) : null),
+  const frame = filmFrame(o.layout, o.layout === "wide" ? marksY(v) : null);
+  return {ui, display, ref, refClose, pics, Q: 520, o, frame,
+    push: o.push ? zoomIn(v, frame, ref, refClose, Math.round(frame.S * (frame.px || 1)), o) : null,
     title: v.filmTitle || titleOf(), where: `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}  ·  ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`,
     days: [dayOf(null), ...passes.map(p => dayOf(p, v.grid.res))],
     span: v.grid.size * v.grid.res / Math.max(1, v.zoom || 1),          // ground metres across the picture's square
@@ -2702,9 +2781,10 @@ function refLook(ref, pics, passes = [], o = filmLook()) {
 // The owner's marks on the newest picture: thin, drawn in along their outline (`grow` 0..1) with a soft
 // glow, then one quiet pulse (`pulse` 0..1); a rectangle whole or its four corners («زوايا»); their
 // words, if he wrote some, once the outline is closed. (S, sx, sy): the picture's square; k: line scale;
-// px: the film's pixels to a point (a canvas draws shadows in pixels, whatever its scale).
-function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520, px = 1) {
-  const v = V, n = v.grid.size, s = S / n * v.zoom, ox = sx + S / 2 - v.cx * n * s, oy = sy + S / 2 - v.cy * n * s;
+// px: the film's pixels to a point (a canvas draws shadows in pixels, whatever its scale). `cam`: the
+// film's camera on its way in to the marks (else the view as framed); `alpha`: their fading.
+function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520, px = 1, cam = null, alpha = 1) {
+  const v = V, c = cam || v, n = v.grid.size, s = S / n * c.zoom, ox = sx + S / 2 - c.cx * n * s, oy = sy + S / 2 - c.cy * n * s;
   const at = p => [ox + p.x * s, oy + p.y * s];
   const box = {x: sx, y: Math.max(0, sy), w: S, h: Math.min(S, 1080)};
   for (const note of v.notes) {
@@ -2719,7 +2799,7 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520,
       } else paths = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]];
     } else paths = [[p, q]];
     const trace = (width, color, blur, shadow) => {
-      g.save(); g.lineJoin = "miter"; g.lineCap = "square"; g.lineWidth = width; g.strokeStyle = color;
+      g.save(); g.globalAlpha = alpha; g.lineJoin = "miter"; g.lineCap = "square"; g.lineWidth = width; g.strokeStyle = color;
       g.shadowColor = shadow; g.shadowBlur = blur;
       for (const path of paths) {
         const lens = path.slice(1).map((pt, j) => Math.hypot(pt[0] - path[j][0], pt[1] - path[j][1])), total = lens.reduce((a, b) => a + b, 0) || 1;
@@ -2742,15 +2822,15 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520,
     if (note.kind !== "rect" && grow > 0.8) {                   // an arrow's head comes at the end of its line
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
       const head = Math.min(len * 0.45, 14 * k), w2 = head * 0.6, bx = q[0] - ux * head, by = q[1] - uy * head;
-      g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2); g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k * px;
+      g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2) * alpha; g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k * px;
       g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(bx - uy * w2, by + ux * w2); g.lineTo(bx + uy * w2, by - ux * w2); g.closePath(); g.fill(); g.restore();
     }
     if (note.kind === "rect" && pulse > 0 && pulse < 1) {       // one quiet pulse once the outline is closed
       const d = pulse * 16 * k, x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
-      g.save(); g.globalAlpha = 0.65 * (1 - pulse); g.strokeStyle = note.color; g.lineWidth = 1.1 * k;
+      g.save(); g.globalAlpha = 0.65 * (1 - pulse) * alpha; g.strokeStyle = note.color; g.lineWidth = 1.1 * k;
       g.strokeRect(x0 - d, y0 - d, x1 - x0 + 2 * d, y1 - y0 + 2 * d); g.restore();
     }
-    if (note.label && grow >= 1) noteLabel(g, note, p, q, k, box);
+    if (note.label && grow >= 1) { g.save(); g.globalAlpha = alpha; noteLabel(g, note, p, q, k, box); g.restore(); }
   }
 }
 // a distance on the ground that reads well on a bar: 10 m ... 20 km
@@ -2780,20 +2860,35 @@ function drawRefFilm(g, look, state) {
     const before = Math.floor(share * length / (BLINK_STEP * (FILM_SPEED[o.speed] || 1)) + 1e-9) % 2 === 0;
     if (before) { on = prevOf(i); shown = i - 1; }
   }
+  // the camera: the view as framed, or on its way in to the marks and back out (the move in); the closer
+  // picture of the marks comes over the usual one on the way in and goes on the way out
+  const push = look.push, closing = !!push && ["push", "refmark", "refhold", "pull"].includes(phase);
+  const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const cam = closing ? camAt(V, push, phase === "push" ? smooth(share) : phase === "pull" ? 1 - smooth(share) : 1) : null;
+  const closeAlpha = !closing || !look.refClose ? 0 : phase === "push" ? smooth((share - 0.35) / 0.65) : phase === "pull" ? 1 - smooth(share / 0.65) : 1;
   const draw = (a, b, split2, alpha = 1) => {
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip(); g.globalAlpha = alpha;
     drawPanes(g, [{x: 0, y: 0, w: look.Q, h: look.Q, side: ""}], split2, S / look.Q,
-      {a, b, W: S, H: S, ox0: sx, oy0: sy, smooth: true, refB: true, plain: true});
+      {a, b, W: S, H: S, ox0: sx, oy0: sy, smooth: true, refB: true, plain: true, cam});
     g.restore();
   };
   if (phase === "sweep") draw(on, under, f);
   else if (phase === "fade") { draw(null, under, 0); if (split > 0) draw(on, null, 1, split); }
-  else if (on === look.ref) draw(null, look.ref, 0);
+  else if (on === look.ref) { draw(null, look.ref, 0); if (closeAlpha > 0) draw(null, look.refClose, 0, closeAlpha); }
   else draw(on, null, 1);
   if (phase === "sweep" && f > 0 && f < 1) {                    // the divider: thin, lifted by a soft shadow
     const x = Math.round(sx + f * S);
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
     g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8 * px; g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(x - 1, pic.y, 2, pic.h); g.restore();
+  }
+  // the marks on the high-detail picture, close: drawn in, one pulse, kept on the way back out, and gone
+  // as the first date comes over them
+  const comes = phase === "sweep" || phase === "fade";
+  if (push && (phase === "refmark" || phase === "refhold" || phase === "pull" || (state.back && i === 0 && comes && share < 0.5))) {
+    g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
+    filmMarks(g, S, sx, sy, look.Q, phase === "refmark" ? 1 - (1 - share) ** 3 : 1, phase === "refhold" ? Math.min(1, share * length / 0.9) : 0,
+      o.mark, k, px, cam, comes ? 1 - share * 2 : 1);
+    g.restore();
   }
   const marked = phase === "mark" || (state.after && (phase === "hold" || phase === "rest" || (phase === "blink" && shown === last)));
   if (i === last && i >= 0 && marked) {
@@ -2803,6 +2898,11 @@ function drawRefFilm(g, look, state) {
     g.restore();
   }
   if (o.logo) logoPattern(g, look.logo, pic.x, pic.y, pic.w, pic.h, t);
+  // the close-up of the marked place in its corner, from the way back out to the end
+  if (push && push.inset && (state.back || phase === "pull")) {
+    const come = phase === "pull" ? Math.min(1, Math.max(0, (share * length - 0.5) / Math.max(0.1, length - 0.5))) : 1;
+    insetOf(g, look, fr, push, cam, come, phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : 1, px);
+  }
   // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
   const day = look.days ? look.days[shown + 1] : null;
   g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 6 * px;
@@ -2812,9 +2912,9 @@ function drawRefFilm(g, look, state) {
     g.fillStyle = white; g.beginPath(); g.moveTo(cx, cy - 20); g.lineTo(cx + 9, cy + 4); g.lineTo(cx, cy - 1); g.lineTo(cx - 9, cy + 4); g.closePath(); g.fill();
     text("N", cx, cy + 22, `800 15px ${look.ui}`, white, "center", "ltr");
   }
-  const bandH = fr.panel ? 0 : (o.title && look.title) || o.coords || o.steps ? 170 : 0;
+  const bandH = fr.panel ? 0 : (o.title && look.title) || o.coords || o.steps || o.brand ? 170 : 0;
   if (o.scale && look.span) {
-    const mpp = look.span / S, metres = niceMetres(0.2 * pic.w * mpp), bar = metres / mpp;
+    const mpp = (cam ? look.span * Math.max(1, V.zoom || 1) / cam.zoom : look.span) / S, metres = niceMetres(0.2 * pic.w * mpp), bar = metres / mpp;
     const x0 = pic.x + 40, y0 = pic.y + pic.h - bandH - 44;
     g.fillStyle = "rgba(6,9,14,.55)"; g.fillRect(x0 - 12, y0 - 34, bar + 24, 52);
     g.fillStyle = white; g.fillRect(x0, y0, bar, 4); g.fillRect(x0, y0 - 8, 3, 12); g.fillRect(x0 + bar - 3, y0 - 8, 3, 12);
@@ -2835,19 +2935,22 @@ function drawRefFilm(g, look, state) {
     const top = pic.y + pic.h - bandH, grad = g.createLinearGradient(0, top, 0, pic.y + pic.h);
     grad.addColorStop(0, "rgba(5,8,13,0)"); grad.addColorStop(0.45, "rgba(5,8,13,.72)"); grad.addColorStop(1, "rgba(5,8,13,.9)");
     g.fillStyle = grad; g.fillRect(pic.x, top, pic.w, bandH);
-    const R = pic.x + pic.w - 36;
-    if (o.title && look.title) text(look.title, R, top + 98, `800 ${fr.W > 1080 ? 40 : 34}px ${look.display}`, white);
-    if (o.coords) text(look.where, R, top + 138, `600 20px ${look.display}`, dim, "right", "ltr");
-    // the row of steps lower in the band: the date over its dot no longer runs into a long title (the owner, 12 Dec 2026)
-    if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 150, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
+    const R = pic.x + pic.w - 36, up = o.brand ? 22 : 0;     // the channel's name under them lifts them a little
+    if (o.title && look.title) text(look.title, R, top + 98 - up, `800 ${fr.W > 1080 ? 40 : 34}px ${look.display}`, white);
+    if (o.coords) text(look.where, R, top + 138 - up - (up ? 6 : 0), `600 20px ${look.display}`, dim, "right", "ltr");
+    if (o.brand) filmBrand(g, look, R, top + 150, 24, px);
+    // the row of steps lower in the band: the date over its dot no longer runs into a long title (the owner, 12 Dec 2026);
+    // under it, at the left, the credit
+    if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 140, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
   }
   if (fr.panel) panel(g, look, fr.panel, shown, day);
-  // the credit the pictures' licences ask for, small
+  // the credit the pictures' licences ask for, small, at the foot on the left (the owner did not want it at
+  // the bottom right, 13 Dec 2026; the licences ask for it, so it stays)
   const credit = look.credits && (shown < 0 ? look.credits.ref : look.credits.sat);
   if (credit) {
-    g.save(); g.font = `500 14px ${look.ui}`; g.direction = "ltr"; g.textAlign = fr.panel ? "left" : "right";
-    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * px; g.fillStyle = "rgba(255,255,255,.6)";
-    if (fr.panel) g.fillText(credit, fr.panel.x + 64, H - 30); else g.fillText(credit, pic.x + pic.w - 14, pic.y + pic.h - 10);
+    g.save(); g.font = `500 ${fr.panel ? 14 : 12}px ${look.ui}`; g.direction = "ltr"; g.textAlign = "left";
+    g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 4 * px; g.fillStyle = "rgba(255,255,255,.5)";
+    if (fr.panel) g.fillText(credit, fr.panel.x + 64, H - 30); else g.fillText(credit, pic.x + 14, pic.y + pic.h - 7);
     g.restore();
   }
   // the panel at the right of the picture: the title, the coordinates, the picture on now
@@ -2872,6 +2975,7 @@ function drawRefFilm(g, look, state) {
       y += 46; text(d.src, R, y, `500 22px ${lk.display}`, dim, "right", "ltr");
     }
     if (o.steps && lk.days) steps(g2, lk, j, R, Math.max(y + 70, 700), H - 110 - Math.max(y + 70, 700), "column");
+    if (o.brand) filmBrand(g2, lk, R, H - 64, 24, px);
   }
   // the film's steps: the high-detail picture and each date, the one on now lit, those before it white
   function steps(g2, lk, j, x, y, room, way) {
@@ -2899,11 +3003,62 @@ function drawRefFilm(g, look, state) {
     }
   }
 }
+// The close-up of the marked place in its corner (the owner's films of 13 Dec 2026): the high-detail
+// picture, the closer one over it, framed white with the film's line of colour under it, growing in as
+// it comes (`share`), and a thin line from its corner nearest the marks to their nearest corner, drawn
+// out (`link`) and ending in a dot. Never marks or words inside it.
+function insetOf(g, look, fr, push, cam, share, link, px) {
+  if (share <= 0) return;
+  const v = V, c = cam || v, {S, sx, sy} = fr, R = push.inset, m = push.box, a = 1 - (1 - share) ** 3;
+  const w = R.s * (0.92 + 0.08 * a), cx = R.x + R.s / 2, cy = R.y + R.s / 2, x0 = cx - w / 2, y0 = cy - w / 2;
+  const at = (x, y) => [sx + S * (0.5 + (x - c.cx) * c.zoom), sy + S * (0.5 + (y - c.cy) * c.zoom)];
+  const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1);
+  if (link > 0) {
+    const ex = cx < bx0 ? bx0 : cx > bx1 ? bx1 : (bx0 + bx1) / 2, ey = cy < by0 ? by0 : cy > by1 ? by1 : (by0 + by1) / 2;
+    const fx = Math.min(Math.max(ex, x0), x0 + w), fy = Math.min(Math.max(ey, y0), y0 + w);
+    g.save(); g.globalAlpha = a; g.strokeStyle = "rgba(255,255,255,.92)"; g.lineWidth = 1.6; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 5 * px;
+    g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + (ex - fx) * link, fy + (ey - fy) * link); g.stroke();
+    if (link >= 1) { g.fillStyle = "#fff"; g.beginPath(); g.arc(ex, ey, 3.2, 0, 6.2832); g.fill(); }
+    g.restore();
+  }
+  g.save(); g.globalAlpha = a;
+  g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 14 * px; g.fillStyle = "#05080d";
+  g.fillRect(x0 - 3, y0 - 3, w + 6, w + 6); g.shadowBlur = 0;
+  const near = {zoom: 1 / R.span, cx: m.cx, cy: m.cy};
+  for (const b of [look.ref, look.refClose]) if (b) drawPanes(g, [{x: 0, y: 0, w, h: w, side: ""}], 0, 1,
+    {a: null, b, W: w, H: w, ox0: x0, oy0: y0, smooth: true, refB: true, plain: true, cam: near});
+  g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 2; g.strokeRect(x0, y0, w, w);
+  g.fillStyle = "#40d6ec"; g.fillRect(x0, y0 + w - 4, w, 4);
+  g.restore();
+}
+// The channel's name as the owner chose it for these films (13 Dec 2026): «ALFAQAAR313 | GEOINT», in the
+// app's Latin letters, ending at R on the line y
+function filmBrand(g, look, R, y, size, px) {
+  const lat = `"Chakra Petch", ${look.ui}`, u = size / 24;
+  g.save(); g.direction = "ltr"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+  g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 6 * px;
+  if ("letterSpacing" in g) g.letterSpacing = `${3 * u}px`;
+  g.font = `500 ${size}px ${lat}`; const w2 = g.measureText("GEOINT").width;
+  g.font = `700 ${size}px ${lat}`; const w1 = g.measureText("ALFAQAAR313").width;
+  const gap = 16 * u, x2 = R - w2, bar = x2 - gap, x1 = bar - gap - w1;
+  g.fillStyle = "#ffffff"; g.fillText("ALFAQAAR313", x1, y);
+  g.fillStyle = "rgba(64,214,236,.85)"; g.fillRect(bar - 1, y - 20 * u, 2, 24 * u);
+  g.font = `500 ${size}px ${lat}`; g.fillStyle = "#40d6ec"; g.fillText("GEOINT", x2, y);
+  g.restore();
+}
+// the Latin letters of the channel's name, asked for before the first picture (a canvas does not wait)
+async function latinFont() {
+  try {
+    if (document.fonts && document.fonts.load) await Promise.race([Promise.all(['700 24px "Chakra Petch"', '500 24px "Chakra Petch"'].map(f => document.fonts.load(f))),
+      new Promise(r => setTimeout(r, 2500))]);
+  } catch (e) { /* the app's own letters */ }
+}
 async function recordRefFilm(canvas, type, film, onProgress, cancelled) {
   const g = canvas.getContext("2d");
   await fontsReady();
-  const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o), logo: await logoImage()};
-  const plan = filmPlan("ref", film.pics.length, o);
+  const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o, film.refClose), logo: await logoImage()};
+  if (o.brand) await latinFont();
+  const plan = filmPlan("ref", film.pics.length, {...o, zoomIn: !!look.push});
   const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
   return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, filmBitrate(canvas.width, canvas.height));
 }
@@ -2946,9 +3101,9 @@ async function takeFilm() {
           <label>السرعة</label>${seg("speed", [["calm", "هادئة"], ["normal", "عادية"], ["fast", "سريعة"]])}
           <label>العلامة</label>${seg("mark", [["rect", "مستطيل رفيع"], ["corners", "زوايا"]])}
           <label>ما يظهر في الفيديو</label>
-          <div class="ba-ftogs">${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}</div>
+          <div class="ba-ftogs">${tog("push", "تقريب على العلامة")}${tog("inset", "صورة مقرّبة في الزاوية")}${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}${tog("brand", "اسم القناة ALFAQAAR313")}</div>
         </div>
-        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، ثم الصور التي تختارها من الأقدم إلى الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر. العلامة تُرسم على الصورة الأحدث فقط.</p>
+        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، وإن رسمت علامة تقترب الكاميرا منها وتُرسم عليها، ثم تعود وتبقى صورة مقرّبة لها في الزاوية. بعدها الصور التي تختارها من الأقدم إلى الأحدث، والعلامة على الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;
@@ -3002,13 +3157,22 @@ async function takeFilm() {
     const ref = await refImage(v, 25000, filmNeed(o.layout));
     if (stop || box.hidden || V !== v) return;
     if (!ref) { failed("تعذّر تحميل الصورة عالية الدقة لهذا المكان. تأكد من الاتصال وحاول مرة أخرى."); return; }
+    // the marks' place closer, for the move in to them (without it the film goes in less close, or not at all)
+    let refClose = null;
+    const part = o.push ? closeWindow(v) : null;
+    if (part) {
+      const st = el("#filmStatus");
+      if (st) st.textContent = "جارٍ تحميل الصورة المقرّبة للعلامة…";
+      refClose = await refImage(v, 20000, 2 * filmNeed(o.layout), part);
+      if (stop || box.hidden || V !== v) return;
+    }
     let scenes = null;
     try {
       scenes = await filmScenes(v, passes, ctl && ctl.signal, (i, n) => { const st = el("#filmStatus"); if (st) st.textContent = `جارٍ تحميل صورة القمر ${i + 1} من ${n}…`; });
     } catch (e) { scenes = null; }
     if (stop || box.hidden || V !== v) return;
     if (!scenes) { failed("تعذّر تحميل صور القمر المختارة. تأكد من الاتصال وحاول مرة أخرى."); return; }
-    film = {ref, pics: filmPictures(v, scenes), passes, o};
+    film = {ref, refClose, pics: filmPictures(v, scenes), passes, o};
   }
   const fz = kind === "ref" ? filmCanvas(filmFrame(o.layout)) : filmSize();
   box.innerHTML = `<canvas id="filmCanvas" width="${fz.CW}" height="${fz.CH}" aria-label="الفيديو أثناء التسجيل"></canvas>
