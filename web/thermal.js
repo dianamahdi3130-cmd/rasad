@@ -405,11 +405,188 @@ function fitTitle(text, measure, room) {      // the largest size that fits, els
 }
 const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
+/* ---------- «فيديو المسار» (the owner's template of 14 Dec 2026: the burning tanker off Musandam) ---------- */
+// The heat followed picture by picture: the hottest pixel near where it was last, weighed by its
+// distance (a stronger flare further away does not take the path over), then the centre of the warm
+// pixels around it. In ten minutes a ship at 30 knots goes 9 km: the heat is looked for within 12 km,
+// and further after pictures without it (36 km at most). Followed forwards until it has been missing
+// for an hour, backwards until it has been missing for half an hour (it had not begun).
+const PATH = {near: 12, most: 36, rise: 12, least: 8, winR: 12, winC: 16, lostAfter: 6, startAfter: 3};
+function medianOf(red) {                       // the picture's usual brightness, from every 7th pixel
+  const s = [];
+  for (let k = 0; k < red.length; k += 7) s.push(red[k]);
+  return quantile(s, 0.5);
+}
+function heatNear(red, box, near, radiusKm, bg) {
+  const nx = box.nx, ny = box.ny, R = radiusKm / PX_KM;
+  const r0 = Math.max(0, Math.floor(near.gy - R)), r1 = Math.min(ny - 1, Math.ceil(near.gy + R));
+  const c0 = Math.max(0, Math.floor(near.gx - R)), c1 = Math.min(nx - 1, Math.ceil(near.gx + R));
+  let n = 0, best = -1, br = -1, bc = -1;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const d2 = (r - near.gy) ** 2 + (c - near.gx) ** 2;
+    if (d2 > R * R) continue;
+    const ex = red[r * nx + c] - bg;
+    if (ex <= PATH.rise) continue;
+    n++;
+    const km = Math.sqrt(d2) * PX_KM, score = ex / (1 + (km / 6) ** 2);
+    if (score > best) { best = score; br = r; bc = c; }
+  }
+  if (n < PATH.least) return null;
+  let sw = 0, sr = 0, sc = 0, top = 0;
+  for (let r = Math.max(0, br - PATH.winR); r <= Math.min(ny - 1, br + PATH.winR); r++)
+    for (let c = Math.max(0, bc - PATH.winC); c <= Math.min(nx - 1, bc + PATH.winC); c++) {
+      const val = red[r * nx + c], ex = val - bg;
+      if (ex <= PATH.rise) continue;
+      sw += ex; sr += r * ex; sc += c * ex;
+      if (val > top) top = val;
+    }
+  return {gx: sc / sw, gy: sr / sw, top};
+}
+// pics: [{t, red}] in time order. From the picture `anchor`, where the circle sits on the heat (`start`,
+// grid pixels), forwards to the end and backwards to where the heat began: one place a picture, or null
+function trackPath(pics, box, anchor, start) {
+  const out = pics.map(() => null);
+  if (!pics.length || !start || anchor < 0 || anchor >= pics.length) return out;
+  const bgs = pics.map(p => medianOf(p.red));
+  const first = heatNear(pics[anchor].red, box, start, PATH.near, bgs[anchor]);
+  if (!first) return out;
+  out[anchor] = {t: pics[anchor].t, gx: first.gx, gy: first.gy, top: first.top};
+  for (const dir of [1, -1]) {
+    let last = out[anchor], misses = 0;
+    for (let i = anchor + dir; i >= 0 && i < pics.length; i += dir) {
+      const minutes = Math.abs(pics[i].t - last.t) / MIN;
+      const reach = Math.min(PATH.most, PATH.near * Math.max(1, minutes / 10));
+      const h = heatNear(pics[i].red, box, last, reach, bgs[i]);
+      if (h) { out[i] = last = {t: pics[i].t, gx: h.gx, gy: h.gy, top: h.top}; misses = 0; }
+      else if (++misses >= (dir > 0 ? PATH.lostAfter : PATH.startAfter)) break;
+    }
+  }
+  return out;
+}
+// The strongest heat of all the pictures (within `area`, grid pixels, when given): where a path begins
+// when no circle is on the heat (a square drawn around the whole path). {k: picture, gx, gy} or null
+function strongestHeat(pics, box, area) {
+  const r0 = area ? Math.max(0, Math.floor(area.r0)) : 0, r1 = area ? Math.min(box.ny - 1, Math.ceil(area.r1)) : box.ny - 1;
+  const c0 = area ? Math.max(0, Math.floor(area.c0)) : 0, c1 = area ? Math.min(box.nx - 1, Math.ceil(area.c1)) : box.nx - 1;
+  let best = null;
+  pics.forEach((p, k) => {
+    const bg = medianOf(p.red);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const ex = p.red[r * box.nx + c] - bg;
+      if (ex > PATH.rise + 8 && (!best || ex > best.ex)) best = {k, gx: c, gy: r, ex};
+    }
+  });
+  return best ? {k: best.k, gx: best.gx, gy: best.gy} : null;
+}
+// The coastline over the heat, from Esri's grey map, whose sea is one dark grey and land a lighter one
+// (`sea`: 1 sea, 0 land; `known`: 0 where a tile did not come). The names written on the sea (light
+// letters: «Gulf of Oman», the test film of 14 Dec 2026 drew their outlines) are closed over, the borders
+// drawn on the land (dark lines) opened away, pieces of land in the sea and of sea in the land under
+// `least` points dropped; the line is where sea meets land, two points wide.
+function grow(mask, W, H, r, up) {             // up: the 1s grow by r (a square); else they shrink by r
+  const pass = (src, horizontal) => {
+    const out = new Uint8Array(src.length);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let v = up ? 0 : 1;
+      for (let d = -r; d <= r; d++) {
+        const xx = horizontal ? x + d : x, yy = horizontal ? y : y + d;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const s = src[yy * W + xx];
+        if (up ? s > v : s < v) v = s;
+      }
+      out[y * W + x] = v;
+    }
+    return out;
+  };
+  return pass(pass(mask, true), false);
+}
+function dropSpecks(sea, W, H, least) {         // land pieces smaller than `least` points become sea
+  const out = Uint8Array.from(sea), seen = new Uint8Array(sea.length), stack = new Int32Array(sea.length), piece = [];
+  for (let k0 = 0; k0 < sea.length; k0++) {
+    if (out[k0] || seen[k0]) continue;
+    let top = 0;
+    stack[top++] = k0; seen[k0] = 1; piece.length = 0;
+    while (top) {
+      const k = stack[--top], x = k % W, y = (k - x) / W;
+      piece.push(k);
+      for (const [n, ok] of [[k - 1, x > 0], [k + 1, x < W - 1], [k - W, y > 0], [k + W, y < H - 1]])
+        if (ok && !out[n] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+    }
+    if (piece.length < least) for (const k of piece) out[k] = 1;
+  }
+  return out;
+}
+function coastLine(sea, known, W, H, least = 400) {
+  let s = grow(grow(sea, W, H, 3, true), W, H, 3, false);    // closed: thin light marks on the sea go
+  s = grow(grow(s, W, H, 2, false), W, H, 2, true);           // opened: thin dark lines on the land go
+  s = dropSpecks(s, W, H, least);                              // small pieces of land in the sea
+  const flip = a => a.map(x => 1 - x);
+  s = flip(dropSpecks(flip(s), W, H, least));                  // small pieces of sea in the land (a lake, a mark)
+  const line = new Uint8Array(sea.length);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const k = y * W + x;
+    if (!known[k]) continue;
+    if (x + 1 < W && known[k + 1] && s[k] !== s[k + 1]) line[k] = line[k + 1] = 1;
+    if (y + 1 < H && known[k + W] && s[k] !== s[k + W]) line[k] = line[k + W] = 1;
+  }
+  return line;
+}
+// The area both panels show, the same for both (the owner: «يجب ان تتساوى القياسات في الحراري والخريطة»):
+// the path with room around it, in the panels' own shape, kept on the pictures read (no part of the heat
+// panel without a picture). Plain latitude and longitude, as the heat pictures are.
+function pathExtent(points, box, aspect, minKm = 24) {
+  const lats = points.map(p => p.lat), lons = points.map(p => p.lon);
+  const s0 = Math.min(...lats), n0 = Math.max(...lats), w0 = Math.min(...lons), e0 = Math.max(...lons);
+  const lat0 = (s0 + n0) / 2, ky = 111.32, kx = 111.32 * Math.max(Math.cos(lat0 * Math.PI / 180), 0.05);
+  let wKm = (e0 - w0) * kx, hKm = (n0 - s0) * ky;
+  const pad = Math.max(8, 0.3 * Math.max(wKm, hKm));
+  hKm = Math.max(hKm + 2 * pad, minKm, (wKm + 2 * pad) / aspect);
+  if (box) {                                    // no bigger than the pictures
+    hKm = Math.min(hKm, (box.n - box.s) * ky, (box.e - box.w) * kx / aspect);
+  }
+  wKm = hKm * aspect;
+  const hd = hKm / ky / 2, wd = wKm / kx / 2;
+  let cLat = (s0 + n0) / 2, cLon = (w0 + e0) / 2;
+  if (box) {
+    cLat = Math.min(Math.max(cLat, box.s + hd), box.n - hd);
+    cLon = Math.min(Math.max(cLon, box.w + wd), box.e - wd);
+  }
+  return {w: cLon - wd, e: cLon + wd, s: cLat - hd, n: cLat + hd, wKm, hKm};
+}
+// a distance bar about a fifth of the panel's width, in whole kilometres
+function niceKm(widthKm) {
+  const want = Math.max(1, widthKm / 5);
+  return [1, 2, 5, 10, 20, 50, 100].filter(k => k <= want).pop();
+}
+// the ship's photo: the part of it in the card's own shape (the MarineTraffic photo of the tanker of
+// 14 Dec 2026, 294 x 180), the middle kept
+const SHIP_ASPECT = 294 / 180;
+function photoCrop(w, h, aspect = SHIP_ASPECT) {
+  if (w / h > aspect) { const sw = h * aspect; return {sx: (w - sw) / 2, sy: 0, sw, sh: h}; }
+  const sh = w / aspect;
+  return {sx: 0, sy: (h - sh) / 2, sw: w, sh};
+}
+// the frames: a second a picture, the path growing to each new place in its first third, the last held
+const PATH_FPS = 24, PATH_PER = 24, PATH_FADE = 8, PATH_HOLD = 60;
+function pathFrames(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) for (let k = 0; k < PATH_PER; k++) out.push({pic: i, grow: i ? smooth(k / PATH_FADE) : 1, hold: false});
+  for (let k = 0; k < (n ? PATH_HOLD : 0); k++) out.push({pic: n - 1, grow: 1, hold: true});
+  return out;
+}
+// the two shapes of the film: «مربع» 1920 x 1920 (the film of 14 Dec 2026) and «عريض» 1920 x 1080; the two
+// panels the same size and the same area, the heat on the left, the map on the right
+const PATH_LAYOUTS = {
+  square: {W: 1920, H: 1920, head: 176, foot: 172, L: {x: 40, y: 196, w: 900, h: 1530}, R: {x: 980, y: 196, w: 900, h: 1530}},
+  wide: {W: 1920, H: 1080, head: 150, foot: 150, L: {x: 40, y: 166, w: 900, h: 748}, R: {x: 980, y: 166, w: 900, h: 748}},
+};
+
 TH._ = {parseRoute, routeOf, shapeOf, shapeToken, fitShape, shapeOnPanel, squareOfCorners, circleOfPoints, shapeText,
   parsePlace, timesBetween, windowFor, latestTime, floorStep, boxOf, wmsUrl, clockOf, dayOf,
   stampOf, timeOfStamp, timeOfLocal, localOf, lut, quantile, scaleOf, shade, sunElevation, findSpeck, cropOf,
   gridOfTap, placeOfGrid, readingsAt, readingsWithin, holdPeak, speckTop, mwText, filmFrames, fitTitle, blobOf,
-  STEP, MAX_PICS, FW, FH, PW, PH, LX, RX, PY, HEAT, LOOK, SPAN};
+  medianOf, heatNear, trackPath, strongestHeat, pathExtent, niceKm, photoCrop, pathFrames, grow, dropSpecks, coastLine,
+  STEP, MAX_PICS, FW, FH, PW, PH, LX, RX, PY, HEAT, LOOK, SPAN, PATH, PATH_LAYOUTS, PATH_PER, PATH_HOLD, SHIP_ASPECT};
 if (typeof document === "undefined") return;       // Node: only the helpers above
 
 /* ------------------------------------------------------------------ the page's own helpers */
@@ -431,6 +608,7 @@ const ICON = {
   play: svg('<path d="M8 5v14l11-7z"/>'), pause: svg('<path d="M8 5v14M16 5v14"/>'),
   film: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>'),
   pin: svg('<path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  path: svg('<circle cx="6" cy="5" r="2"/><path d="M6 7v3a3 3 0 003 3h6a3 3 0 013 3v1"/><circle cx="18" cy="19" r="2"/>'),
 };
 
 /* ------------------------------------------------------------------ state */
@@ -751,7 +929,8 @@ function viewerHTML() {
     <form class="th-row" id="thAtForm"><label class="th-k" for="thAt">وقت محدد (بغداد)</label>
       <input type="datetime-local" id="thAt" step="600"><button class="btn" type="submit">اذهب</button></form>
   </div>
-  <div class="th-actions"><button class="btn primary" type="button" data-act="film">${ICON.film} تصدير الفيديو</button></div>
+  <div class="th-actions"><button class="btn primary" type="button" data-act="film">${ICON.film} تصدير الفيديو</button>
+    <button class="btn" type="button" data-act="path">${ICON.path} فيديو المسار</button></div>
   <p class="th-note">صور Meteosat-12 الأوروبية كل 10 دقائق. «مثل القناة» يعطي أقوى لون لأقوى بقعة في الفيديو مهما كانت ضعيفة؛ «القوة الحقيقية» يُبقي البقعة الخافتة خافتة.</p>
 </div>`;
 }
@@ -1267,6 +1446,7 @@ function onSheetClick(e) {
     for (const x of sheet().querySelectorAll('[data-act="look"]')) x.setAttribute("aria-pressed", String(x.dataset.look === v.look));
     v.scale = rangeScale(v); paint();
   } else if (act === "film") takeFilm();
+  else if (act === "path") takePathFilm();
 }
 function onSheetSubmit(e) {
   if (!V || !e.target || e.target.id !== "thAtForm") return;
@@ -1459,6 +1639,555 @@ async function record(v, keep, canvas, type, onProgress, cancelled) {
   return {blob: stop() || !chunks.length ? null : new Blob(chunks, {type: type.split(";")[0]}), away};
 }
 
+/* ---------- «فيديو المسار»: a moving heat (a ship on fire) followed, in the owner's template of 14 Dec 2026 ---------- */
+// The pictures of the video as chosen («يبدأ» … «ينتهي»); the heat followed from where the circle is on it,
+// both ways (trackPath); the area of the path with room around it, the same on both panels: the heat
+// with the coastline over it (Esri's grey map, whose sea and land are two flat greys) and the map
+// (Esri's satellite picture). The place's name in English and in Arabic in the middle at the top and no
+// distance line (the owner's words); the ship's photo, which the owner gives, cut to the card's shape,
+// with its name at the head of the path on the map; the channel's mark in the middle, a little
+// see-through. Nothing on the server: the pictures and the map are read here, as the rest of this
+// section's.
+const PATH_KEY = "firms-th-path", SHIP_KEY = "firms-th-ship";
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+const ORANGE = "#ff9a1f", PALE = "#ffd27a", FIRST_DOT = "#ff5a2a";
+const saved = {
+  get(k, d) { try { const x = localStorage.getItem(k); return x == null ? d : JSON.parse(x); } catch (e) { return d; } },
+  set(k, x) { try { localStorage.setItem(k, JSON.stringify(x)); } catch (e) { /* kept for this visit only */ } },
+};
+let shipLook = null;            // {name, credit, photo: canvas | null}: the owner's ship, kept for the next film
+// Where the path is taken up, in order of trust: a circle put by hand, on the picture on screen; the
+// automatic circle, on the fire where it first rose; else (a square drawn around the whole path, or no
+// circle on the heat) the strongest heat of the pictures, within the drawn shape
+function pathAnchors(v, keep, pics) {
+  const nearest = i => keep.reduce((b, x, k) => Math.abs(x - i) < Math.abs(keep[b] - i) ? k : b, 0);
+  const out = [];
+  if (v.circle.mode === "manual" && v.circle.gx != null) out.push({k: nearest(v.idx), gx: v.circle.gx, gy: v.circle.gy});
+  if (v.circle.mode === "auto" && v.speck && v.speck.fireIdx != null)
+    out.push({k: nearest(v.speck.idx[v.speck.fireIdx]), gx: v.speck.gx, gy: v.speck.gy});
+  let area = null;
+  if (v.shape) {
+    const hh = (v.shape.kind === "square" ? v.shape.halfH : v.shape.r) / PX_KM, hw = (v.shape.kind === "square" ? v.shape.halfW : v.shape.r) / PX_KM;
+    area = {r0: v.box.ny / 2 - hh, r1: v.box.ny / 2 + hh, c0: v.box.nx / 2 - hw, c1: v.box.nx / 2 + hw};
+  }
+  const s = strongestHeat(pics, v.box, area);
+  if (s) out.push(s);
+  const c = circleOf(v);
+  out.push({k: nearest(v.idx), gx: c.gx, gy: c.gy});
+  return out;
+}
+async function photoOf(src) {                   // a File or a saved data address -> the card's photo
+  const url = typeof src === "string" ? src : URL.createObjectURL(src);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) return null;
+    const c = document.createElement("canvas");
+    c.width = 360; c.height = Math.round(360 / SHIP_ASPECT);
+    const g = c.getContext("2d"), cr = photoCrop(w, h);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(img, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, c.width, c.height);
+    return c;
+  } catch (e) { return null; } finally { if (typeof src !== "string") URL.revokeObjectURL(url); }
+}
+// the map's tiles of an area, laid into a canvas of the panels' plain latitude and longitude (each tile
+// in its own place: within a tile the difference from the map's own projection is far below a point)
+function tileZoom(ext, W) {
+  const lat = (ext.s + ext.n) / 2, mpp = (ext.e - ext.w) * 111320 * Math.cos(lat * Math.PI / 180) / W;
+  return Math.max(3, Math.min(17, Math.round(Math.log2(156543.03 * Math.cos(lat * Math.PI / 180) / mpp))));
+}
+function tilesOf(ext, z) {
+  const n = 2 ** z, X = lon => (lon + 180) / 360 * n;
+  const Y = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n; };
+  const tx0 = Math.floor(X(ext.w)), tx1 = Math.floor(X(ext.e) - 1e-9), ty0 = Math.floor(Y(ext.n)), ty1 = Math.floor(Y(ext.s) - 1e-9);
+  return {z, n, tx0, tx1, ty0, ty1, count: (tx1 - tx0 + 1) * (ty1 - ty0 + 1)};
+}
+async function tileCanvas(service, ext, W, H, z, budgetMs) {
+  let t = tilesOf(ext, z);
+  while (t.count > 110 && t.z > 3) t = tilesOf(ext, t.z - 1);
+  if (typeof Image !== "function") return null;
+  const until = Date.now() + budgetMs;
+  const one = (x, y) => new Promise(res => {
+    const img = new Image(), timer = setTimeout(() => res(null), Math.max(0, until - Date.now()));
+    img.crossOrigin = "anonymous";
+    img.onload = () => { clearTimeout(timer); res(img); };
+    img.onerror = () => { clearTimeout(timer); res(null); };
+    img.src = `${ESRI}${service}/MapServer/tile/${t.z}/${y}/${x}`;
+  });
+  const jobs = [];
+  for (let y = t.ty0; y <= t.ty1; y++) for (let x = t.tx0; x <= t.tx1; x++) jobs.push(one(x, y).then(img => ({img, x, y})));
+  const got = await Promise.all(jobs);
+  if (!got.some(j => j.img)) return null;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d", {willReadFrequently: true});
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  const lonOf = x => x / t.n * 360 - 180, latOf = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / t.n))) * 180 / Math.PI;
+  const px = lon => (lon - ext.w) / (ext.e - ext.w) * W, py = lat => (ext.n - lat) / (ext.n - ext.s) * H;
+  for (const {img, x, y} of got) {
+    if (!img) continue;
+    const x0 = px(lonOf(x)), x1 = px(lonOf(x + 1)), y0 = py(latOf(y)), y1 = py(latOf(y + 1));
+    g.drawImage(img, x0, y0, x1 - x0 + 0.6, y1 - y0 + 0.6);          // a hair over, no seams
+  }
+  try { g.getImageData(0, 0, 1, 1); } catch (e) { return null; }      // a picture the recorder may not take
+  return c;
+}
+// the coastline over the heat, from Esri's grey map (coastLine); missing tiles draw no line
+async function coastOf(ext, W, H, z, budgetMs) {
+  const base = await tileCanvas("Canvas/World_Dark_Gray_Base", ext, W, H, Math.min(z, 13), budgetMs);
+  if (!base) return null;
+  let d;
+  try { d = base.getContext("2d").getImageData(0, 0, W, H).data; } catch (e) { return null; }
+  const N = W * H, sea = new Uint8Array(N), known = new Uint8Array(N);
+  for (let k = 0; k < N; k++) {
+    known[k] = d[k * 4 + 3] > 200 ? 1 : 0;
+    sea[k] = known[k] && (d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]) / 3 < 53 ? 1 : 0;
+  }
+  const line = coastLine(sea, known, W, H), c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d"), img = g.createImageData(W, H), o = img.data;
+  for (let k = 0; k < N; k++) if (line[k]) { o[k * 4] = 235; o[k * 4 + 1] = 242; o[k * 4 + 2] = 250; o[k * 4 + 3] = 225; }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+// the channel's mark in the middle of the film: Telegram's plane in a fine glowing ring, the film's cyan
+// running into Telegram's blue, and the name with «313» in the same cyan (the owner: «اكثر احترافية وليس
+// كلاسيكي»); drawn once whole, laid see-through
+const CHANNEL = "Alfaqaar313", BADGE_ALPHA = 0.62;
+const TG_PLANE = "M16.906 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z";
+function channelBadge(scale = 1) {
+  const d = Math.round(92 * scale), gap = Math.round(26 * scale), m = Math.round(32 * scale), size = Math.round(60 * scale);
+  const font = `600 ${size}px "Montserrat",${AR}`;
+  const probe = document.createElement("canvas").getContext("2d");
+  probe.font = font;
+  const head = CHANNEL.replace(/\d+$/, ""), tail = CHANNEL.slice(head.length);
+  const tw = Math.ceil(probe.measureText(CHANNEL).width + CHANNEL.length);
+  const ic = document.createElement("canvas");
+  ic.width = ic.height = d;
+  const k = ic.getContext("2d"), cx = d / 2, r = d / 2 - 10 * scale;
+  const glass = k.createRadialGradient(cx - r * 0.35, cx - r * 0.45, r * 0.1, cx, cx, r);
+  glass.addColorStop(0, "rgba(124,236,255,.32)"); glass.addColorStop(1, "rgba(42,171,238,.08)");
+  k.fillStyle = glass; k.beginPath(); k.arc(cx, cx, r, 0, 2 * Math.PI); k.fill();
+  const ring = k.createLinearGradient(cx - r, cx - r, cx + r, cx + r);
+  ring.addColorStop(0, "#8af0ff"); ring.addColorStop(1, "#2aabee");
+  k.save(); k.shadowColor = "rgba(64,214,236,.95)"; k.shadowBlur = 9 * scale; k.strokeStyle = ring; k.lineWidth = 3.5 * scale;
+  k.beginPath(); k.arc(cx, cx, r, 0, 2 * Math.PI); k.stroke(); k.restore();
+  if (typeof Path2D === "function") {
+    const sc = (2 * r * 0.56) / 13.1;                               // the plane is 13.1 wide in Telegram's 24-wide disc
+    k.save(); k.translate(cx, cx); k.scale(sc, sc); k.translate(-12, -12);
+    const pg = k.createLinearGradient(0, 7.2, 0, 18); pg.addColorStop(0, "#ffffff"); pg.addColorStop(1, "#cdf5fc");
+    k.shadowColor = "rgba(64,214,236,.7)"; k.shadowBlur = 6 * scale; k.fillStyle = pg; k.fill(new Path2D(TG_PLANE)); k.restore();
+  }
+  const c = document.createElement("canvas");
+  c.width = d + gap + tw + 2 * m; c.height = d + 2 * m;
+  const g = c.getContext("2d"), cy = m + d / 2;
+  g.shadowColor = "rgba(0,0,0,.42)"; g.shadowBlur = 14 * scale; g.shadowOffsetY = 3 * scale;
+  g.drawImage(ic, m, m);
+  g.font = font; g.textAlign = "left"; g.textBaseline = "middle"; g.direction = "ltr";
+  const x0 = m + d + gap;
+  g.fillStyle = "#ffffff"; g.fillText(head, x0, cy + 3 * scale);
+  g.fillStyle = "#8af0ff"; g.fillText(tail, x0 + g.measureText(head).width, cy + 3 * scale);
+  return c;
+}
+// the heat of picture i over the area, cut from the grid (kept: each is drawn many times)
+function layHeat(g, plan, i, alpha) {
+  let c = plan.heat[i];
+  if (!c) {
+    const {box} = plan, red = plan.pics[i].red, w = plan.win;
+    c = document.createElement("canvas");
+    c.width = w.c1 - w.c0; c.height = w.r1 - w.r0;
+    const cg = c.getContext("2d"), img = cg.createImageData(c.width, c.height);
+    for (let r = 0; r < c.height; r++) for (let q = 0; q < c.width; q++) {
+      const k = shade(red[(w.r0 + r) * box.nx + w.c0 + q], plan.scale) * 3, o = (r * c.width + q) * 4;
+      img.data[o] = COLORS[k]; img.data[o + 1] = COLORS[k + 1]; img.data[o + 2] = COLORS[k + 2]; img.data[o + 3] = 255;
+    }
+    cg.putImageData(img, 0, 0);
+    plan.heat[i] = c;
+  }
+  const w = plan.win, L = plan.P.L;
+  g.globalAlpha = alpha;
+  g.drawImage(c, w.gx0 - w.c0, w.gy0 - w.r0, w.gx1 - w.gx0, w.gy1 - w.gy0, L.x, L.y, L.w, L.h);
+  g.globalAlpha = 1;
+}
+const onPanel = (plan, B, p) => [B.x + (p.lon - plan.ext.w) / (plan.ext.e - plan.ext.w) * B.w, B.y + (plan.ext.n - p.lat) / (plan.ext.n - plan.ext.s) * B.h];
+// the path drawn as far as picture i, its head growing to the new place; returns the head
+function pathLine(g, plan, B, i, grow, label) {
+  const pts = [];
+  plan.pos.forEach((p, j) => { if (p && j <= i) pts.push({j, p: onPanel(plan, B, p), t: p.t}); });
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1], prev = pts.length > 1 ? pts[pts.length - 2] : null, moving = !!prev && last.j === i && grow < 1;
+  const head = moving ? [prev.p[0] + (last.p[0] - prev.p[0]) * grow, prev.p[1] + (last.p[1] - prev.p[1]) * grow] : last.p;
+  const line = pts.slice(0, moving ? -1 : pts.length).map(q => q.p).concat([head]);
+  g.save();
+  g.beginPath(); g.rect(B.x, B.y, B.w, B.h); g.clip();
+  g.lineJoin = "round"; g.lineCap = "round";
+  for (const [w, col] of [[10, "rgba(0,0,0,.6)"], [5, ORANGE]]) {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+    line.forEach((q, n) => n ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]));
+    g.stroke();
+  }
+  pts.forEach((q, n) => {
+    if (moving && q === last) return;
+    g.fillStyle = n === 0 ? FIRST_DOT : PALE; g.strokeStyle = "rgba(0,0,0,.75)"; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(q.p[0], q.p[1], n === 0 ? 10 : 6, 0, 2 * Math.PI); g.fill(); g.stroke();
+  });
+  if (label) {
+    const first = pts[0], ringOn = pts.length === 1;
+    g.shadowColor = "rgba(0,0,0,.9)"; g.shadowBlur = 8;
+    g.font = `700 32px ${LAT}`; g.fillStyle = rgba(WHITE); g.textAlign = "left"; g.textBaseline = "middle"; g.direction = "ltr";
+    g.fillText(clockOf(first.t), first.p[0] + (ringOn ? 76 : 20), first.p[1]);
+  }
+  g.restore();
+  return head;
+}
+// on the map: a small dot with a thin ring on the head of the path, a fine line to the ship's photo
+// beside it over the sea, its name under the photo in small letters (the owner's film of 14 Dec 2026)
+function shipCard(g, plan, B, head, sec) {
+  const [x, y] = head, photo = plan.ship.photo, pw = 150, ph = Math.round(pw / SHIP_ASPECT);
+  const right = x + 46 + pw <= B.x + B.w - 10, px = right ? x + 46 : x - 46 - pw, py = y - ph / 2;
+  g.save();
+  g.beginPath(); g.rect(B.x, B.y, B.w, B.h); g.clip();
+  g.strokeStyle = rgba(CYAN); g.lineWidth = 2;
+  const q = (sec % 2.2) / 2.2;                                     // a soft pulse: the head is live
+  g.save(); g.globalAlpha = (1 - q) * 0.55; g.beginPath(); g.arc(x, y, 14 + q * 22, 0, 2 * Math.PI); g.stroke(); g.restore();
+  g.beginPath(); g.arc(x, y, 14, 0, 2 * Math.PI); g.stroke();
+  g.fillStyle = rgba(WHITE); g.strokeStyle = "rgba(0,0,0,.85)"; g.lineWidth = 2.5;
+  g.beginPath(); g.arc(x, y, 5.5, 0, 2 * Math.PI); g.fill(); g.stroke();
+  g.strokeStyle = "rgba(240,244,250,.92)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(right ? x + 14 : x - 14, y); g.lineTo(right ? px : px + pw, y); g.stroke();
+  g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 12; g.shadowOffsetY = 4;
+  g.fillStyle = "#0a0f18"; roundRect(g, px, py, pw, ph, 6); g.fill(); g.restore();
+  g.save(); roundRect(g, px, py, pw, ph, 6); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(photo, px, py, pw, ph); g.restore();
+  g.strokeStyle = "rgba(240,244,250,.95)"; g.lineWidth = 2; roundRect(g, px, py, pw, ph, 6); g.stroke();
+  if (plan.ship.name) {
+    g.shadowColor = "rgba(0,0,0,.95)"; g.shadowBlur = 8;
+    spaced(g, px, py + ph + 30, plan.ship.name, `600 24px ${LAT}`, rgba(WHITE), 4);
+  }
+  g.restore();
+}
+function spacedWidth(g, text, font, track) { g.font = font; let w = 0; for (const ch of text) w += g.measureText(ch).width + track; return Math.max(0, w - track); }
+// everything that does not move: the head and the foot, the panels' frames, labels, north and the bars
+function pathLayer(plan) {
+  const {P, ext} = plan, W = P.W, H = P.H, s = P.head / 176, sf = P.foot / 172, fy = H - P.foot;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, P.head); grad.addColorStop(0, "#0a0f18"); grad.addColorStop(1, "#070b12");
+  g.fillStyle = grad; g.fillRect(0, 0, W, P.head);
+  g.fillStyle = rgba(CYAN, 0.35); g.fillRect(0, P.head, W, 2);
+  if (assets.mark) g.drawImage(assets.mark, 40, 26 * s, 68 * s, 68 * s);
+  let x = spaced(g, 124 * s + 0, 74 * s, "ALFAQAAR", `700 ${Math.round(40 * s)}px ${LAT}`, rgba(WHITE), 1);
+  g.fillStyle = rgba(CYAN, 0.85); g.fillRect(x + 16 * s, 42 * s, 3, 40 * s);
+  spaced(g, x + 34 * s, 74 * s, "FIRMS", `500 ${Math.round(40 * s)}px ${LAT}`, rgba(CYAN), 1);
+  // the place's name, in the middle: English above, Arabic under it; one of them alone, in the middle
+  const en = plan.titleEn, ar = plan.titleAr, room = W - 2 * 560 * (W / 1920);
+  let enSize = Math.round(40 * s);
+  while (enSize > 22 && spacedWidth(g, en, `700 ${enSize}px ${LAT}`, 3) > room) enSize--;
+  const arFit = fitTitle(ar, (t, size) => arWidth(g, t, `800 ${size}px ${KUFI}`), room);
+  const arSize = Math.min(Math.round(48 * s), arFit.size + 2);
+  const enY = ar ? 76 * s : 104 * s, arY = en ? 152 * s : 112 * s;
+  if (en) {
+    const ew = spacedWidth(g, en, `700 ${enSize}px ${LAT}`, 3);
+    spaced(g, W / 2 - ew / 2, enY, en, `700 ${enSize}px ${LAT}`, rgba(WHITE), 3);
+  }
+  if (ar) arText(g, arFit.text, W / 2, arY, `800 ${arSize}px ${KUFI}`, rgba(WHITE), "center", "alphabetic");
+  // the foot
+  g.fillStyle = "#070b12"; g.fillRect(0, fy, W, P.foot);
+  g.fillStyle = rgba(CYAN, 0.25); g.fillRect(0, fy, W, 2);
+  g.font = `500 ${Math.round(22 * sf)}px ${LAT}`; g.fillStyle = rgba(DIM); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.direction = "ltr";
+  g.fillText("© EUMETSAT · Meteosat-12   ·   Imagery © Esri", 40, fy + 118 * sf);
+  if (plan.ship && plan.ship.photo && plan.ship.credit) g.fillText(`Ship photo © ${plan.ship.credit}`, 40, fy + 150 * sf);
+  const d = new Date(plan.pics[plan.pics.length - 1].t + OFFSET);
+  g.font = `500 ${Math.round(36 * sf)}px ${LAT}`; g.fillStyle = rgba(WHITE); g.textAlign = "right";
+  g.fillText(`${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`, W - 40, fy + 66 * sf);
+  // the panels: frames, labels, north on the map, a distance bar on each
+  const km = niceKm(ext.wKm);
+  for (const [B, word] of [[P.L, "حراري"], [P.R, "الخريطة"]]) {
+    bracket(g, B.x - 10, B.y - 10, B.x + B.w + 10, B.y + B.h + 10);
+    const lw = arWidth(g, word, `600 26px ${AR}`) + 28;
+    g.fillStyle = "rgba(6,9,14,.78)"; roundRect(g, B.x + 16, B.y + 16, lw, 46, 10); g.fill();
+    arText(g, word, B.x + 16 + lw / 2, B.y + 40, `600 26px ${AR}`, rgba(WHITE));
+    const bar = km / ext.wKm * B.w, bx = B.x + 34, by = B.y + B.h - 40;
+    g.fillStyle = "rgba(6,9,14,.6)"; g.fillRect(bx - 14, by - 44, bar + 28, 62);
+    g.fillStyle = rgba(WHITE); g.fillRect(bx, by, bar, 6); g.fillRect(bx, by - 10, 4, 16); g.fillRect(bx + bar - 4, by - 10, 4, 16);
+    g.font = `700 30px ${LAT}`; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.direction = "ltr";
+    g.fillText(`${km} km`, bx + bar / 2, by - 14);
+  }
+  const nx = P.R.x + P.R.w - 56, ny = P.R.y + 60;
+  g.fillStyle = "rgba(6,9,14,.66)"; g.beginPath(); g.arc(nx, ny, 34, 0, 2 * Math.PI); g.fill();
+  g.fillStyle = rgba(WHITE); g.beginPath(); g.moveTo(nx, ny - 22); g.lineTo(nx + 10, ny + 5); g.lineTo(nx, ny - 1); g.lineTo(nx - 10, ny + 5); g.closePath(); g.fill();
+  g.font = `700 17px ${LAT}`; g.textAlign = "center"; g.fillText("N", nx, ny + 26);
+  return c;
+}
+// the channel's logo drifting faint over both panels, as on the alert videos
+function logoOver(g, panels, k) {
+  const pat = logoPattern(g);
+  if (!pat || !pat.pattern) return;
+  g.save();
+  g.beginPath(); for (const B of panels) g.rect(B.x, B.y, B.w, B.h); g.clip();
+  const s = ((k * 2) % pat.period) - pat.period / 2, a = 22 * Math.PI / 180;
+  g.globalAlpha = 0.05;
+  g.translate(g.canvas.width / 2 + s * Math.cos(a), g.canvas.height / 2 + s * Math.sin(a));
+  g.rotate(a);
+  g.fillStyle = pat.pattern; g.fillRect(-g.canvas.width * 1.5, -g.canvas.height * 1.5, g.canvas.width * 3, g.canvas.height * 3);
+  g.restore();
+}
+function drawPathFrame(g, plan, f, k) {
+  const {P} = plan, W = P.W, H = P.H, L = P.L, R = P.R, i = f.pic, sec = k / PATH_FPS;
+  const s = P.head / 176, sf = P.foot / 172, fy = H - P.foot;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  g.fillStyle = rgba(BG); g.fillRect(0, 0, W, H);
+  // the heat, the picture before it fading out, the coastline over it
+  g.save();
+  g.beginPath(); g.rect(L.x, L.y, L.w, L.h); g.clip();
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  if (i > 0 && f.grow < 1) layHeat(g, plan, i - 1, 1);
+  layHeat(g, plan, i, i > 0 ? f.grow : 1);
+  if (plan.coast) { g.globalAlpha = 0.85; g.drawImage(plan.coast, L.x, L.y, L.w, L.h); g.globalAlpha = 1; }
+  g.restore();
+  // the map
+  if (plan.map) g.drawImage(plan.map, R.x, R.y, R.w, R.h); else { g.fillStyle = "rgb(12,16,28)"; g.fillRect(R.x, R.y, R.w, R.h); }
+  g.fillStyle = "rgba(5,8,13,.22)"; g.fillRect(R.x, R.y, R.w, R.h);
+  logoOver(g, [L, R], k);
+  // the path on both, a ring on the heat, the ship (or a ring) on the map
+  const hL = pathLine(g, plan, L, i, f.grow, true), hR = pathLine(g, plan, R, i, f.grow, false);
+  for (const [B, h] of [[L, hL], [R, plan.ship && plan.ship.photo ? null : hR]]) {
+    if (!h) continue;
+    g.save(); g.beginPath(); g.rect(B.x, B.y, B.w, B.h); g.clip();
+    reticle(g, h[0], h[1], 34); dashedRing(g, h[0], h[1], 58, (k * 1.5) % 360);
+    g.restore();
+  }
+  if (hR && plan.ship && plan.ship.photo) shipCard(g, plan, R, hR, sec);
+  g.drawImage(plan.layer, 0, 0);
+  if (plan.badge) {
+    g.globalAlpha = BADGE_ALPHA;
+    g.drawImage(plan.badge, Math.round(W / 2 - plan.badge.width / 2), Math.round(L.y + L.h / 2 - plan.badge.height / 2));
+    g.globalAlpha = 1;
+  }
+  // the clock
+  const clock = clockOf(plan.pics[i].t);
+  g.font = `700 ${Math.round(92 * s)}px ${LAT}`; g.fillStyle = rgba(WHITE); g.textAlign = "right"; g.textBaseline = "alphabetic"; g.direction = "ltr";
+  g.fillText(clock, W - 40, 96 * s);
+  const cw = g.measureText(clock).width;
+  arText(g, ZONE, W - 40 - cw - 18, 88 * s, `600 ${Math.round(26 * s)}px ${AR}`, rgba(DIM), "right", "alphabetic");
+  // where the heat is, and the time line with the first sighting
+  const shown = plan.pos.slice(0, i + 1).filter(Boolean).pop() || plan.pos.find(Boolean);
+  g.font = `500 ${Math.round(40 * sf)}px ${LAT}`; g.fillStyle = rgba(WHITE); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.direction = "ltr";
+  if (shown) g.fillText(`${shown.lat.toFixed(4)}°N   ${shown.lon.toFixed(4)}°E`, 40, fy + 64 * sf);
+  const n = plan.pics.length, x0 = 760 * W / 1920, x1 = 1640 * W / 1920, y = fy + 128 * sf, step = (x1 - x0) / Math.max(1, n - 1);
+  const at = Math.max(0, i - 1 + f.grow);
+  g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(x0, y - 3, x1 - x0, 6);
+  g.fillStyle = rgba(CYAN); g.fillRect(x0, y - 3, step * at, 6);
+  for (let j = 0; j < n; j++) { g.fillStyle = j <= i ? "rgba(240,244,250,.85)" : "rgba(138,151,170,.5)"; g.fillRect(x0 + j * step - 1.5, y - 10, 3, 20); }
+  if (plan.firstK >= 0) {
+    const fx = x0 + plan.firstK * step;
+    g.fillStyle = ORANGE; g.beginPath(); g.moveTo(fx, y - 14); g.lineTo(fx - 10, y - 28); g.lineTo(fx + 10, y - 28); g.closePath(); g.fill();
+    arText(g, `أول رصد ${clockOf(plan.pics[plan.firstK].t)}`, fx, y - 40, `700 26px ${KUFI}`, ORANGE, "center", "alphabetic");
+  }
+  g.fillStyle = rgba(CYAN); g.beginPath(); g.arc(x0 + at * step, y, 11, 0, 2 * Math.PI); g.fill();
+  g.font = `500 26px ${LAT}`; g.fillStyle = rgba(DIM); g.textBaseline = "middle";
+  g.textAlign = "right"; g.fillText(clockOf(plan.pics[0].t), x0 - 18, y);
+  g.textAlign = "left"; g.fillText(clockOf(plan.pics[n - 1].t), x1 + 18, y);
+}
+// what the film needs, made once: the area, the heat's colours, the map and the coastline, the frame
+async function pathPlan(v, pics, track, form) {
+  const P = PATH_LAYOUTS[form.layout] || PATH_LAYOUTS.square, box = v.box;
+  const pos = track.map(p => p ? {...p, ...placeOfGrid(p.gx, p.gy, box)} : null);
+  const ext = pathExtent(pos.filter(Boolean), box, P.L.w / P.L.h);
+  const gx = lon => (lon - box.w) / (box.e - box.w) * box.nx, gy = lat => (box.n - lat) / (box.n - box.s) * box.ny;
+  const win = {gx0: gx(ext.w), gx1: gx(ext.e), gy0: gy(ext.n), gy1: gy(ext.s)};
+  win.c0 = Math.max(0, Math.floor(win.gx0)); win.c1 = Math.min(box.nx, Math.max(win.c0 + 1, Math.ceil(win.gx1)));
+  win.r0 = Math.max(0, Math.floor(win.gy0)); win.r1 = Math.min(box.ny, Math.max(win.r0 + 1, Math.ceil(win.gy1)));
+  // the heat's colours as on the owner's film: dark up to the sea's own brightness, white 48 levels above it
+  const bg = medianOf(pics[0].red);
+  const scale = {lo: bg - 4, hi: bg + 4, top: bg + 48};
+  await Promise.all(['700 40px "Chakra Petch"', '500 40px "Chakra Petch"', '800 48px "Noto Kufi Arabic"', '700 26px "Noto Kufi Arabic"',
+    '600 26px "IBM Plex Sans Arabic"', '600 60px "Montserrat"'].map(f => document.fonts && document.fonts.load(f).catch(() => null)));
+  const z = tileZoom(ext, P.R.w);
+  const [map, coast] = await Promise.all([tileCanvas("World_Imagery", ext, P.R.w, P.R.h, Math.min(17, z + 1), 30000),
+    coastOf(ext, P.L.w, P.L.h, z, 20000)]);
+  const plan = {P, box, pics, pos, ext, win, scale, map, coast, heat: [], ship: form.ship,
+    titleEn: form.en, titleAr: form.ar, firstK: pos.findIndex(Boolean)};
+  plan.layer = pathLayer(plan);
+  plan.badge = form.mark ? channelBadge(P.H < 1500 ? 0.85 : 1) : null;
+  return plan;
+}
+// The film's settings, in the box of the video: its shape, the place's name in English and in Arabic,
+// the ship's name and photo (and who took it), the channel's mark. Kept for the next film in the phone.
+async function pathForm(v, info, gone, say2) {
+  const look = Object.assign({layout: "square", mark: true}, saved.get(PATH_KEY, {}));
+  if (!shipLook) {
+    const s = saved.get(SHIP_KEY, null) || {};
+    shipLook = {name: s.name || "", credit: s.credit || "", photo: s.photo ? await photoOf(s.photo) : null};
+  }
+  const t = String(v.title || "").trim(), arabic = /[؀-ۿ]/.test(t), plain = /^[\d\s.,°+-]+$/.test(t);
+  const en = look.place && look.place.at === Math.round(v.lat * 100) + "," + Math.round(v.lon * 100) ? look.place : null;
+  return new Promise(res => {
+    const radio = (val, text) => `<label class="th-opt"><input type="radio" name="thPathLayout" value="${val}"${look.layout === val ? " checked" : ""}> ${text}</label>`;
+    say2(`<form class="th-filmname th-pathform" id="thPathForm">
+      <p class="th-pathinfo">${info}</p>
+      <fieldset class="th-opts"><legend>الشكل</legend>${radio("square", "مربع 1920 × 1920")}${radio("wide", "عريض 1920 × 1080")}</fieldset>
+      <label for="thPathEn">اسم الموقع بالإنكليزية</label>
+      <input id="thPathEn" type="text" dir="ltr" maxlength="60" autocomplete="off" value="${esc(en ? en.en : arabic || plain ? "" : t)}" placeholder="NORTHEAST OF LIMA, OMAN">
+      <label for="thPathAr">اسم الموقع بالعربية</label>
+      <input id="thPathAr" type="text" maxlength="60" autocomplete="off" value="${esc(en ? en.ar : arabic ? t : "")}" placeholder="شمال شرق ليما، عُمان">
+      <label for="thShipName">اسم السفينة (اختياري)</label>
+      <input id="thShipName" type="text" dir="ltr" maxlength="30" autocomplete="off" value="${esc(shipLook.name)}" placeholder="ACERS">
+      <label for="thShipFile">صورة السفينة (اختياري)</label>
+      <div class="th-shiprow"><canvas id="thShipPrev" width="300" height="${Math.round(300 / SHIP_ASPECT)}" aria-label="صورة السفينة كما تظهر في الفيديو"></canvas>
+        <div class="th-shipbtns"><input id="thShipFile" type="file" accept="image/*">
+        <button class="btn" type="button" id="thShipDrop"${shipLook.photo ? "" : " hidden"}>إزالة الصورة</button></div></div>
+      <label for="thShipCredit">مصدر صورة السفينة (يُكتب صغيراً أسفل الفيديو)</label>
+      <input id="thShipCredit" type="text" dir="ltr" maxlength="40" autocomplete="off" value="${esc(shipLook.credit)}" placeholder="MarineTraffic">
+      <label class="th-opt"><input type="checkbox" id="thPathMark"${look.mark ? " checked" : ""}> شعار القناة في منتصف الفيديو</label>
+      <div class="actions">${button("thPathGo", "سجّل فيديو المسار", true)}${button("thShotClose", "إلغاء")}</div></form>`);
+    const prev = () => {
+      const c = el("#thShipPrev");
+      if (!c) return;
+      const g = c.getContext("2d");
+      g.fillStyle = "#0a0f18"; g.fillRect(0, 0, c.width, c.height);
+      if (shipLook.photo) g.drawImage(shipLook.photo, 0, 0, c.width, c.height);
+      else arText(g, "لا صورة", c.width / 2, c.height / 2, `500 22px ${AR}`, rgba(DIM));
+      el("#thShipDrop").hidden = !shipLook.photo;
+    };
+    prev();
+    el("#thShipFile").addEventListener("change", async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const photo = await photoOf(file);
+      if (!photo) { say("تعذّرت قراءة الصورة"); return; }
+      shipLook.photo = photo; prev();
+    });
+    el("#thShipDrop").onclick = () => { shipLook.photo = null; prev(); };
+    const watch = setInterval(() => { if (gone()) { clearInterval(watch); res(null); } }, 250);
+    const done = ok => {
+      clearInterval(watch);
+      if (!ok) { res(null); return; }
+      const val = id => String((el(id) || {}).value || "").trim();
+      const checked = document.querySelector('input[name="thPathLayout"]:checked');
+      const out = {layout: checked ? checked.value : "square", en: val("#thPathEn"), ar: val("#thPathAr"), mark: !!(el("#thPathMark") || {}).checked};
+      if (!out.en && !out.ar) out.ar = t;                         // the place as the viewer names it
+      shipLook.name = val("#thShipName"); shipLook.credit = val("#thShipCredit");
+      out.ship = {name: shipLook.name, credit: shipLook.credit, photo: shipLook.photo};
+      saved.set(PATH_KEY, {layout: out.layout, mark: out.mark, place: {at: Math.round(v.lat * 100) + "," + Math.round(v.lon * 100), en: out.en, ar: out.ar}});
+      let url = null;
+      try { url = shipLook.photo ? shipLook.photo.toDataURL("image/jpeg", 0.9) : null; } catch (e) { url = null; }
+      saved.set(SHIP_KEY, {name: shipLook.name, credit: shipLook.credit, photo: url});
+      res(out);
+    };
+    el("#thPathGo").onclick = () => done(true);
+    el("#thPathForm").addEventListener("submit", e => { e.preventDefault(); done(true); });
+    el("#thShotClose").onclick = () => done(false);
+  });
+}
+async function takePathFilm() {
+  const v = V, box = el("#shot"), type = filmType();
+  if (!box) return;
+  stopPlay();
+  if (filmUrl) { URL.revokeObjectURL(filmUrl); filmUrl = null; }
+  box.dataset.th = "1";
+  const gone = () => V !== v || box.hidden || box.dataset.th !== "1";
+  const say2 = html => { box.innerHTML = html; box.hidden = false; };
+  const fail = text => { say2(`<p>${text}</p><div class="actions">${button("thShotClose", "إغلاق")}</div>`); el("#thShotClose").onclick = closeShot; };
+  if (!type || !document.createElement("canvas").captureStream) { fail("هذا المتصفح لا يسجّل الفيديو."); return; }
+  const want = v.times.slice(v.a, v.b + 1);
+  if (want.some(t => !v.pics.has(t) || v.pics.get(t).state === "loading")) {
+    say2(`<p role="status">تنتظر الصور حتى تكتمل…</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`);
+    el("#thShotClose").onclick = closeShot;
+    await Promise.all(want.map(t => loadOne(v, t)));
+    if (gone()) { if (V !== v) closeShot(); return; }
+    markRepeats(v); refreshSpeck(true);
+  }
+  const keep = [];
+  for (let i = v.a; i <= v.b; i++) if ((v.pics.get(v.times[i]) || {}).state === "ok") keep.push(i);
+  if (keep.length < 2) { fail("الفيديو يحتاج صورتين على الأقل في المدة المختارة."); return; }
+  const pics = keep.map(i => ({t: v.times[i], red: v.pics.get(v.times[i]).red}));
+  let track = [], found = [];
+  for (const a of pathAnchors(v, keep, pics)) {
+    track = trackPath(pics, v.box, a.k, a); found = track.filter(Boolean);
+    if (found.length >= 2) break;
+  }
+  if (found.length < 2) {
+    fail("لم أجد حرارة أتتبّعها حول الدائرة. اختر «دائرة يدوية» وضعها على الحرارة في الصورة المعروضة، ثم أعد المحاولة.");
+    return;
+  }
+  const edge = found.some(p => p.gx < 8 || p.gy < 8 || p.gx > v.box.nx - 9 || p.gy > v.box.ny - 9);
+  const info = `المسار: ${found.length} موضعاً من ${clockOf(found[0].t)} إلى ${clockOf(found[found.length - 1].t)} بتوقيت ${ZONE}.`
+    + (edge ? " <b>المسار يصل إلى حافة الصور:</b> لرؤيته كاملاً ارسم على الخريطة مربعاً أكبر حوله." : "");
+  const form = await pathForm(v, info, gone, say2);
+  if (!form || gone()) { closeShot(); return; }
+  await ready();
+  say2(`<p id="thFilmStatus" role="status">تُحمّل الخريطة وخط الساحل…</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`);
+  el("#thShotClose").onclick = closeShot;
+  let plan = null;
+  try { plan = await pathPlan(v, pics, track, form); } catch (e) { plan = null; }
+  if (gone()) { closeShot(); return; }
+  if (!plan) { fail("تعذّر تجهيز الفيديو. حاول مرة أخرى."); return; }
+  if (!plan.map) say("لم تصل الخريطة؛ سيُسجّل الفيديو بدونها");
+  say2(`<canvas id="thFilmCanvas" width="${plan.P.W}" height="${plan.P.H}" aria-label="الفيديو أثناء التسجيل"></canvas>
+    <p id="thFilmStatus" role="status">جارٍ تسجيل الفيديو… أبقِ الشاشة مفتوحة.</p><div class="actions">${button("thShotClose", "إلغاء")}</div>`);
+  let cancel = false;
+  el("#thShotClose").onclick = () => { cancel = true; closeShot(); };
+  let out = {blob: null, away: false};
+  try {
+    out = await recordPath(plan, el("#thFilmCanvas"), type, share => {
+      const st = el("#thFilmStatus"); if (st) st.textContent = `جارٍ تسجيل الفيديو… ${Math.round(share * 100)}% · أبقِ الشاشة مفتوحة.`;
+    }, () => cancel || gone());
+  } catch (e) { out = {blob: null, away: false}; }
+  if (cancel || gone()) { closeShot(); return; }
+  if (!out.blob) {
+    fail(out.away ? "توقف التسجيل لأن التطبيق خرج من الشاشة. أعد التسجيل وأبقِ الشاشة مفتوحة حتى ينتهي." : "تعذّر تسجيل الفيديو. حاول مرة أخرى.");
+    return;
+  }
+  const blob = out.blob, ext = blob.type.includes("mp4") ? "mp4" : "webm", last = found[found.length - 1];
+  const where = placeOfGrid(last.gx, last.gy, v.box);
+  const name = `ALFAQAAR-path-${where.lat.toFixed(3)}_${where.lon.toFixed(3)}-${stampOf(pics[pics.length - 1].t)}.${ext}`;
+  const file = typeof File === "function" ? new File([blob], name, {type: blob.type}) : null;
+  filmUrl = URL.createObjectURL(blob);
+  const canShare = !!(file && navigator.canShare && navigator.canShare({files: [file]}));
+  say2(`<video src="${filmUrl}" controls playsinline preload="metadata"></video>
+    <div class="actions"><a class="btn primary" href="${filmUrl}" download="${esc(name)}">حفظ الفيديو</a>
+    ${canShare ? button("thShare", "مشاركة") : ""}${button("thShotClose", "إغلاق")}</div>`);
+  el("#thShotClose").onclick = closeShot;
+  if (canShare) el("#thShare").onclick = () => navigator.share({files: [file]}).catch(() => {});
+}
+// recorded as the alert's video is (record): in real time, stopped if the page leaves the screen
+async function recordPath(plan, canvas, type, onProgress, cancelled) {
+  const g = canvas.getContext("2d"), frames = pathFrames(plan.pics.length);
+  let away = !!document.hidden;
+  const onVis = () => { if (document.hidden) away = true; };
+  document.addEventListener("visibilitychange", onVis);
+  const stop = () => away || cancelled();
+  drawPathFrame(g, plan, frames[0], 0);
+  const stream = canvas.captureStream(PATH_FPS), chunks = [];
+  const recorder = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: plan.P.H > 1500 ? 16000000 : 12000000});
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((res, rej) => { recorder.onstop = res; recorder.onerror = () => rej(new Error("recorder")); });
+  recorder.start(200);
+  const started = performance.now();
+  let last = -1;
+  try {
+    await new Promise(res => {
+      const step = () => {
+        if (stop()) return res();
+        const k = Math.floor((performance.now() - started) / 1000 * PATH_FPS);
+        if (k >= frames.length) return res();
+        if (k !== last) { drawPathFrame(g, plan, frames[k], k); last = k; onProgress(k / frames.length); }
+        setTimeout(step, 1000 / PATH_FPS / 2);
+      };
+      step();
+    });
+  } finally {
+    document.removeEventListener("visibilitychange", onVis);
+    if (recorder.state !== "inactive") recorder.stop();
+    await stopped.catch(() => null);
+    stream.getTracks().forEach(track => track.stop());
+  }
+  return {blob: stop() || !chunks.length ? null : new Blob(chunks, {type: type.split(";")[0]}), away};
+}
+TH._path = {drawPathFrame, pathPlan, pathLayer, channelBadge, coastOf, tileCanvas, pathAnchors};
+
 /* ------------------------------------------------------------------ start */
 TH.init = function () {
   const s = sheet();
@@ -1514,6 +2243,17 @@ const STYLE = `
 .th-filmname{display:flex;flex-direction:column;gap:10px;width:min(520px,92vw);margin:0 auto;text-align:start;direction:rtl;font:15px/1.6 var(--font-ui,system-ui)}
 .th-filmname label{font-weight:700}
 .th-filmname input{font:16px var(--font-ui,system-ui);padding:10px 12px;border-radius:10px;border:1px solid var(--line,#24314c);background:var(--surface,#111a2b);color:var(--fg,#e8edf6)}
+.th-pathform{max-height:min(78vh,760px);overflow-y:auto;padding:2px 4px 6px}
+.th-pathform .th-pathinfo{margin:0;color:var(--muted,#93a0b8);font-size:13.5px}
+.th-pathform .th-opts{display:flex;flex-wrap:wrap;gap:8px 16px;border:1px solid var(--line,#24314c);border-radius:12px;padding:8px 12px;margin:0}
+.th-pathform .th-opts legend{font-weight:700;padding:0 6px}
+.th-pathform .th-opt{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.th-pathform .th-opt input{width:18px;height:18px;padding:0;accent-color:var(--accent,#ff7a1a)}
+.th-pathform input[type=file]{font-size:13px;padding:8px}
+.th-shiprow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.th-shiprow canvas{width:150px;height:auto;border-radius:6px;border:2px solid rgba(240,244,250,.95);background:#0a0f18}
+.th-shipbtns{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1}
+.th-shipbtns .btn[hidden]{display:none}
 #shot video{max-width:min(960px,94vw);width:100%;border-radius:10px;background:#000}
 #thFilmCanvas{max-width:min(960px,94vw);width:100%;height:auto;border-radius:10px}
 body.th-picking .leaflet-container{cursor:crosshair}

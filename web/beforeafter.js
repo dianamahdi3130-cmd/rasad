@@ -1071,6 +1071,16 @@ function remember() {
   const saved = places(), mine = saved.find(p => samePlace(p, me));      // a watched place: seen now
   if (mine) { mine.seen = Date.now(); store.set(KEYS.places, saved); }
 }
+// the name typed for a film becomes the place's name in «فتحتها مؤخراً», first in the list (the owner,
+// 14 Dec 2026: the last search kept under the name on the film, not as coordinates or another name)
+function rememberName(v, name) {
+  name = String(name || "").trim();
+  if (!name) return;
+  const me = {lat: +v.lat.toFixed(5), lon: +v.lon.toFixed(5), half: v.half, name};
+  const list = store.get(KEYS.recent, []).filter(p => !samePlace(p, me));
+  list.unshift(me);
+  store.set(KEYS.recent, list.slice(0, 6));
+}
 // a name for a tapped point or a drawn area, from OpenStreetMap (the viewer does not wait for it)
 async function nameThePlace() {
   const v = V, zoom = v.half >= 20 ? 10 : v.half >= 5 ? 12 : 14;       // a wide box is named by its town or district
@@ -3243,6 +3253,7 @@ async function takeFilm() {
   if (!named || V !== v) { close(); return; }
   const typed = String((el("#filmTitle") || {}).value || "").trim();
   v.filmTitle = typed || titleOf();
+  rememberName(v, typed);
   if (both) v.filmKind = kind;
   let film = null;
   if (kind === "ref") {

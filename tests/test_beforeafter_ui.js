@@ -850,9 +850,14 @@ test("marks with a few words beside them, and the reference film: its form, its 
   const north = {dataset: {tog: "north"}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }};
   p.el("#filmSets").fire("click", {target: {closest: () => north}});
   assert.equal(north.attrs["aria-pressed"], "false");
+  p.el("#filmTitle").value = "ميناء الاختبار";            // the name the owner types for the film
   p.el("#filmGo").onclick();
   // no map pictures in a test: the film says it could not have the high-detail picture, and stops
   await p.until("the high-detail picture's failure, said", () => /تعذّر تحميل الصورة عالية الدقة/.test(p.el("#shot").innerHTML));
+  // the place is kept first in «فتحتها مؤخراً» under the film's name (the owner, 14 Dec 2026)
+  const recent = JSON.parse(p.storage.get("firms-places-recent"));
+  assert.equal(recent[0].name, "ميناء الاختبار");
+  assert.equal(recent.filter(r => Math.abs(r.lat - recent[0].lat) < 2e-4 && Math.abs(r.lon - recent[0].lon) < 2e-4).length, 1, "once");
   p.el("#shotClose").onclick();
   const kept = JSON.parse(p.storage.get("firms-ba-film"));
   assert.deepEqual([kept.mark, kept.north, kept.layout], ["corners", false, "panel"], "the settings are kept for the next film");
