@@ -2671,8 +2671,11 @@ function filmPictures(v, scenes) {
 // the layout, the move from one picture to the next, the speed, the marks' look, and what is written.
 // Since 13 Dec 2026 (the owner's «القالب يكون مثل هذا»): the camera's move in to the marks (`push`), the
 // close-up in a corner (`inset`), and the channel's name «ALFAQAAR313 | GEOINT» (`brand`).
+// Since 14 Dec 2026 (the owner's «الصورة المكبرة للصورة الاقمار الصناعية الحديثة»): what the close-up
+// shows (`insetPic`): the satellite pictures of the chosen dates («sat», at first) or the high-detail one («ref»).
 const FILM_LOOK = {layout: "panel", wipe: "wipe", speed: "normal", mark: "rect",
-  date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true, push: true, inset: true, brand: true};
+  date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true, push: true, inset: true, brand: true,
+  insetPic: "sat"};
 function filmLook() { return Object.assign({}, FILM_LOOK, store.get(KEYS.film, {})); }
 // Where the picture and the words sit. «لوحة جانبية»: the picture whole on the left, as high as the
 // video, the words on a panel at its right. «صورة كاملة»: the picture fills a wide video (its top and
@@ -2698,9 +2701,11 @@ function marksY(v) {
 // The move in to the marks (the owner's films of the Jeddah port and Farasan, 13 Dec 2026). The camera
 // goes in until the marks take about `share` of the picture's side (the port building: 44 m in 180 m),
 // at most `most` times the view, never so close that the map's picture is enlarged more than `blowUp`
-// times (at Farasan it has nothing finer than 1.1 m a pixel), and not at all under `least` times the
-// view. The close-up in the corner shows `inset` times the marks' side, `corner` points wide.
-const ZOOM_IN = {share: 0.28, most: 6, least: 1.25, blowUp: 5, inset: 2.6, insetBlowUp: 4, corner: 292};
+// times (at Farasan it has nothing finer than 1.1 m a pixel; 5 until the owner's «عند التقريب تظهر
+// التفاصيل كاملة وليس مغوشة», 14 Dec 2026), and not at all under `least` times the view. The close-up
+// in the corner shows `inset` times the marks' side, `corner` points wide; the satellite picture in it
+// is enlarged at most `satMore` times more than in the film itself (closeUpSpan).
+const ZOOM_IN = {share: 0.28, most: 6, least: 1.25, blowUp: 3.5, inset: 2.6, insetBlowUp: 3, satMore: 1.5, corner: 292};
 // the marks' box on the area, as fractions of it
 function marksBox(v) {
   if (!v || !v.notes || !v.notes.length) return null;
@@ -2710,11 +2715,12 @@ function marksBox(v) {
 }
 // how close the camera would go for the marks, before the pictures say how close they allow
 const zoomFor = (v, m) => Math.min(v.zoom * ZOOM_IN.most, ZOOM_IN.share / m.side);
-// the part of the area the closer picture of the marks covers: twice the close view, around the marks
+// the part of the area the closer picture of the marks covers: three times the close view around the
+// marks, so that it is the one seen for most of the way in
 function closeWindow(v) {
   const m = marksBox(v);
   if (!m || zoomFor(v, m) < v.zoom * ZOOM_IN.least) return null;
-  const half = 1 / zoomFor(v, m), w = [m.cx - half, m.cy - half, m.cx + half, m.cy + half].map(x => Math.min(1, Math.max(0, x)));
+  const half = 1.5 / zoomFor(v, m), w = [m.cx - half, m.cy - half, m.cx + half, m.cy + half].map(x => Math.min(1, Math.max(0, x)));
   return w[2] > w[0] && w[3] > w[1] ? w : null;
 }
 // the closest zoom at which a picture of the map is enlarged at most `most` times on `need` pixels
@@ -2736,7 +2742,11 @@ function zoomIn(v, fr, ref, close, need, o) {
   const push = {zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null};
   if (o.inset) {
     const best = sharpestZoom(close, 1, 1) > 0 ? close : ref, s = ZOOM_IN.corner;
-    const span = Math.max(m.side * ZOOM_IN.inset, s * (fr.px || 1) * (best.win[2] - best.win[0]) / (ZOOM_IN.insetBlowUp * Math.min(best.width, best.srcW || best.width)));
+    // the satellite pictures (the owner's choice «الحديثة», 14 Dec 2026): never enlarged more than half
+    // as much again as in the film itself; the high-detail picture: never a map pixel more than 3 times
+    const span = o.insetPic === "ref"
+      ? Math.max(m.side * ZOOM_IN.inset, s * (fr.px || 1) * (best.win[2] - best.win[0]) / (ZOOM_IN.insetBlowUp * Math.min(best.width, best.srcW || best.width)))
+      : Math.max(m.side * ZOOM_IN.inset, s / fr.S / ZOOM_IN.satMore / v.zoom);
     if (span < 0.8 / v.zoom) {                                  // a close-up as wide as the view would add nothing
       const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1), pad = 24, band = fr.panel ? 0 : 170;
       const spots = [[pic.x + 26, pic.y + 104], [pic.x + pic.w - 26 - s, pic.y + 136], [pic.x + 26, pic.y + pic.h - band - 100 - s],
@@ -2770,6 +2780,7 @@ function refLook(ref, pics, passes = [], o = filmLook(), refClose = null) {
   const lat = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lat + v.notes[0].b.lat) / 2 : v.notes[0].b.lat) : v.grid.lat;
   const lon = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lon + v.notes[0].b.lon) / 2 : v.notes[0].b.lon) : v.grid.lon;
   const frame = filmFrame(o.layout, o.layout === "wide" ? marksY(v) : null);
+  refClose = feathered(refClose);                              // laid on the usual one without a seam
   return {ui, display, ref, refClose, pics, Q: 520, o, frame,
     push: o.push ? zoomIn(v, frame, ref, refClose, Math.round(frame.S * (frame.px || 1)), o) : null,
     title: v.filmTitle || titleOf(), where: `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}  ·  ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`,
@@ -2865,7 +2876,7 @@ function drawRefFilm(g, look, state) {
   const push = look.push, closing = !!push && ["push", "refmark", "refhold", "pull"].includes(phase);
   const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   const cam = closing ? camAt(V, push, phase === "push" ? smooth(share) : phase === "pull" ? 1 - smooth(share) : 1) : null;
-  const closeAlpha = !closing || !look.refClose ? 0 : phase === "push" ? smooth((share - 0.35) / 0.65) : phase === "pull" ? 1 - smooth(share / 0.65) : 1;
+  const closeAlpha = !closing || !look.refClose ? 0 : phase === "push" ? smooth(share / 0.4) : phase === "pull" ? 1 - smooth((share - 0.6) / 0.4) : 1;
   const draw = (a, b, split2, alpha = 1) => {
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip(); g.globalAlpha = alpha;
     drawPanes(g, [{x: 0, y: 0, w: look.Q, h: look.Q, side: ""}], split2, S / look.Q,
@@ -2901,7 +2912,16 @@ function drawRefFilm(g, look, state) {
   // the close-up of the marked place in its corner, from the way back out to the end
   if (push && push.inset && (state.back || phase === "pull")) {
     const come = phase === "pull" ? Math.min(1, Math.max(0, (share * length - 0.5) / Math.max(0.1, length - 0.5))) : 1;
-    insetOf(g, look, fr, push, cam, come, phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : 1, px);
+    // the satellite pictures: the first date while the high-detail picture is still on, then the date on
+    // screen, coming in and blinking as it does («الحديثة»); else the high-detail picture throughout
+    let view = null;
+    if (o.insetPic !== "ref" && pics.length) {
+      if (i < 1) view = {on: pics[0], day: 1};
+      else if (phase === "sweep") view = {on, under, f, day: shown + 1};
+      else if (phase === "fade") view = {on, under, alpha: split, day: shown + 1};
+      else view = {on, day: shown + 1};
+    }
+    insetOf(g, look, fr, push, cam, come, phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : 1, px, view, o);
   }
   // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
   const day = look.days ? look.days[shown + 1] : null;
@@ -3003,11 +3023,12 @@ function drawRefFilm(g, look, state) {
     }
   }
 }
-// The close-up of the marked place in its corner (the owner's films of 13 Dec 2026): the high-detail
-// picture, the closer one over it, framed white with the film's line of colour under it, growing in as
-// it comes (`share`), and a thin line from its corner nearest the marks to their nearest corner, drawn
-// out (`link`) and ending in a dot. Never marks or words inside it.
-function insetOf(g, look, fr, push, cam, share, link, px) {
+// The close-up of the marked place in its corner (the owner's films of 13 Dec 2026): framed white with the
+// film's line of colour under it, growing in as it comes (`share`), and a thin line from its corner nearest
+// the marks to their nearest corner, drawn out (`link`) and ending in a dot. It shows `view` (the satellite
+// picture of a date, or two of them as they change: «الحديثة», the owner's choice of 14 Dec 2026) or else
+// the high-detail picture, the closer one over it; a small tag in it says which. Never marks inside it.
+function insetOf(g, look, fr, push, cam, share, link, px, view = null, o = FILM_LOOK) {
   if (share <= 0) return;
   const v = V, c = cam || v, {S, sx, sy} = fr, R = push.inset, m = push.box, a = 1 - (1 - share) ** 3;
   const w = R.s * (0.92 + 0.08 * a), cx = R.x + R.s / 2, cy = R.y + R.s / 2, x0 = cx - w / 2, y0 = cy - w / 2;
@@ -3024,12 +3045,90 @@ function insetOf(g, look, fr, push, cam, share, link, px) {
   g.save(); g.globalAlpha = a;
   g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 14 * px; g.fillStyle = "#05080d";
   g.fillRect(x0 - 3, y0 - 3, w + 6, w + 6); g.shadowBlur = 0;
-  const near = {zoom: 1 / R.span, cx: m.cx, cy: m.cy};
-  for (const b of [look.ref, look.refClose]) if (b) drawPanes(g, [{x: 0, y: 0, w, h: w, side: ""}], 0, 1,
-    {a: null, b, W: w, H: w, ox0: x0, oy0: y0, smooth: true, refB: true, plain: true, cam: near});
+  if (view) {
+    const pic = p => insetPicture(look, p, R, m, px);
+    g.save(); g.beginPath(); g.rect(x0, y0, w, w); g.clip(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    if (view.under) g.drawImage(pic(view.under), x0, y0, w, w);
+    if (view.under && view.f != null) {                        // the newer date comes over the one before, as in the film
+      g.save(); g.beginPath(); g.rect(x0, y0, w * view.f, w); g.clip(); g.drawImage(pic(view.on), x0, y0, w, w); g.restore();
+      if (view.f > 0 && view.f < 1) { g.fillStyle = "rgba(255,255,255,.92)"; g.fillRect(Math.round(x0 + w * view.f) - 1, y0, 2, w); }
+    } else { g.globalAlpha = a * (view.alpha == null ? 1 : view.alpha); g.drawImage(pic(view.on), x0, y0, w, w); }
+    g.restore();
+  } else {
+    const near = {zoom: 1 / R.span, cx: m.cx, cy: m.cy};
+    for (const b of [look.ref, look.refClose]) if (b) drawPanes(g, [{x: 0, y: 0, w, h: w, side: ""}], 0, 1,
+      {a: null, b, W: w, H: w, ox0: x0, oy0: y0, smooth: true, refB: true, plain: true, cam: near});
+  }
   g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 2; g.strokeRect(x0, y0, w, w);
   g.fillStyle = "#40d6ec"; g.fillRect(x0, y0 + w - 4, w, 4);
+  // which picture it is: the date of the satellite picture, or the high-detail one
+  const d = look.days && look.days[view ? view.day : 0];
+  if (o.date && d) {
+    const word = d.ref ? "مرجعية" : d.big;
+    g.font = `700 15px ${look.display}`; const tw = g.measureText(word).width + 16;
+    g.fillStyle = "rgba(6,9,14,.72)"; g.beginPath(); if (g.roundRect) g.roundRect(x0 + 8, y0 + 8, tw, 26, 6); else g.rect(x0 + 8, y0 + 8, tw, 26); g.fill();
+    g.direction = d.ref ? "rtl" : "ltr"; g.textAlign = "center"; g.fillStyle = "#f0f4fa"; g.fillText(word, x0 + 8 + tw / 2, y0 + 26);
+  }
   g.restore();
+}
+// The satellite picture of the close-up, drawn once at its size in the film and lightly sharpened there
+// (an unsharp mask as wide as half a satellite pixel at that size): crisper edges, and no detail the 10 m
+// pixels do not hold. Kept for the film (`look.insetCache`).
+function insetPicture(look, pic, R, m, px) {
+  const cache = look.insetCache || (look.insetCache = new Map());
+  if (cache.has(pic)) return cache.get(pic);
+  const size = Math.max(16, Math.round(R.s * px)), c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  drawPanes(c.getContext("2d"), [{x: 0, y: 0, w: size, h: size, side: ""}], 1, 1,
+    {a: pic, b: null, W: size, H: size, smooth: true, plain: true, cam: {zoom: 1 / R.span, cx: m.cx, cy: m.cy}});
+  unsharp(c, Math.max(1, Math.round(size / (V.grid.size * R.span) * 0.5)), 0.6);
+  cache.set(pic, c);
+  return c;
+}
+// an unsharp mask of radius r (two box blurs, near a Gaussian) on a canvas, in place
+function unsharp(c, r, amount) {
+  try {
+    const g = c.getContext("2d"), img = g.getImageData(0, 0, c.width, c.height);
+    if (!img || !img.data) return;
+    const {width: w, height: h, data: d} = img, blur = new Float32Array(w * h), tmp = new Float32Array(w * h);
+    const box = (src, dst, len, step, count, stride) => {        // a running mean along each line
+      for (let k = 0; k < count; k++) {
+        const base = k * stride;
+        let sum = 0;
+        for (let j = -r; j <= r; j++) sum += src[base + Math.min(len - 1, Math.max(0, j)) * step];
+        for (let j = 0; j < len; j++) {
+          dst[base + j * step] = sum / (2 * r + 1);
+          sum += src[base + Math.min(len - 1, j + r + 1) * step] - src[base + Math.max(0, j - r) * step];
+        }
+      }
+    };
+    for (let ch = 0; ch < 3; ch++) {
+      for (let q = 0; q < w * h; q++) blur[q] = d[q * 4 + ch];
+      for (let pass = 0; pass < 2; pass++) { box(blur, tmp, w, 1, h, w); box(tmp, blur, h, w, w, 1); }
+      for (let q = 0; q < w * h; q++) d[q * 4 + ch] = d[q * 4 + ch] + amount * (d[q * 4 + ch] - blur[q]);
+    }
+    g.putImageData(img, 0, 0);
+  } catch (e) { /* a picture the browser will not read back: as it is */ }
+}
+// The closer high-detail picture with soft edges, so it lies on the usual one without a seam during the
+// move in (the map's zooms can differ a little in colour)
+function feathered(src, share = 0.1) {
+  if (!src || !(src.width > 0) || typeof document === "undefined") return src;
+  const c = document.createElement("canvas");
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext("2d"), f = Math.max(1, Math.round(Math.min(c.width, c.height) * share));
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "destination-out";
+  const edge = (gx0, gy0, gx1, gy1, x, y, ew, eh) => {
+    const gr = g.createLinearGradient(gx0, gy0, gx1, gy1);
+    gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(x, y, ew, eh);
+  };
+  edge(0, 0, f, 0, 0, 0, f, c.height); edge(c.width, 0, c.width - f, 0, c.width - f, 0, f, c.height);
+  edge(0, 0, 0, f, 0, 0, c.width, f); edge(0, c.height, 0, c.height - f, 0, c.height - f, c.width, f);
+  g.globalCompositeOperation = "source-over";
+  c.win = src.win; c.srcW = src.srcW;
+  return c;
 }
 // The channel's name as the owner chose it for these films (13 Dec 2026): «ALFAQAAR313 | GEOINT», in the
 // app's Latin letters, ending at R on the line y
@@ -3100,10 +3199,11 @@ async function takeFilm() {
           <label>الانتقال بين الصور</label>${seg("wipe", [["wipe", "فاصل متحرك"], ["fade", "تلاشٍ"]])}
           <label>السرعة</label>${seg("speed", [["calm", "هادئة"], ["normal", "عادية"], ["fast", "سريعة"]])}
           <label>العلامة</label>${seg("mark", [["rect", "مستطيل رفيع"], ["corners", "زوايا"]])}
+          <label>الصورة المكبّرة في الزاوية</label>${seg("insetPic", [["sat", "الحديثة (صور القمر)"], ["ref", "المرجعية (عالية الدقة)"]])}
           <label>ما يظهر في الفيديو</label>
           <div class="ba-ftogs">${tog("push", "تقريب على العلامة")}${tog("inset", "صورة مقرّبة في الزاوية")}${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}${tog("brand", "اسم القناة ALFAQAAR313")}</div>
         </div>
-        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، وإن رسمت علامة تقترب الكاميرا منها وتُرسم عليها، ثم تعود وتبقى صورة مقرّبة لها في الزاوية. بعدها الصور التي تختارها من الأقدم إلى الأحدث، والعلامة على الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر.</p>
+        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، وإن رسمت علامة تقترب الكاميرا منها وتُرسم عليها، ثم تعود وتبقى صورة مكبّرة لها في الزاوية: «الحديثة» تعرض صورة القمر بكل تاريخ تختاره، و«المرجعية» تعرض الصورة عالية الدقة. بعدها الصور التي تختارها من الأقدم إلى الأحدث، والعلامة على الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر. صور القمر دقتها 10 أمتار: تكبيرها لا يُظهر تفاصيل أكثر مما التقطه القمر.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;
