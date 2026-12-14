@@ -145,6 +145,17 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
   and was posted a second time once past 6 km). And one fire is in one place at a time: a sea finder
   spot of the same picture more than 2.5 km from the fire's own spot is another fire, however close
   (`brain._elsewhere_same_picture`: two ships hit near each other within the hour are two fires).
+  **A fire moving at a ship's speed, in silent trial since 14 Dec 2026.** The tanker ACERS went south at
+  8-9 knots and was posted three times (a step of 3.03 km, and 6.41 km across a picture the finder missed).
+  - `incidents.sea_track_kmh` widens the reach from the fire's latest sighting of the hour: 3 km + kmh × the gap.
+    `0` in `config.yaml`: the channel keeps the plain 3 km.
+  - `incidents.sea_track_trial_kmh` (30) asks it of every new fire at sea (`brain.track_trial`), keeps the answer on
+    the fire (`inc["track_trial"]`, shown in the app as «🧪 تجربة صامتة (حريق يتحرك بسرعة سفينة)») and in
+    `state["track_trial_log"]`.
+  - Replayed on every stored sea sighting of 21 Nov - 14 Dec: ACERS 3 posts → 1, Khasab 24 and 25 Nov 2 → 1 each,
+    and one Arabian Sea pair. Not settled: a picture's spots must be matched nearest first before it posts.
+  - It goes live only after the log is read against the channel, an independent review and the owner's yes
+    (`docs/reviews/hormuz_moving_tanker_20261214.md`).
 - Verdicts: «مؤكد» = two satellite families, or three consecutive pictures; «مرجّح» = two
   consecutive pictures or a clear NASA detection; «يحتاج تأكيداً» = one sighting. The sea finder
   alone is at most «مرجّح». The day finder never alerts on its own. One faint NASA pixel at night

@@ -17,7 +17,7 @@ const NOW = Date.parse("2026-11-15T13:45:00Z");
 const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "passes", "shown", "render", "normAr", "kmBetween", "categoryOf", "confOf", "markerStyle",
   "sourceTags", "timelineView", "tlRange", "dashStats", "archiveFilter", "archiveMonths", "csvOf", "nearPlace", "watchNews", "sourceState", "statusInfo", "looksLikeKey", "gateText",
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
-  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "tileFrom", "setSection", "baseName", "pickBase",
+  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "trackTrialHTML", "tileFrom", "setSection", "baseName", "pickBase",
   "setSkin", "setTheme", "isLight", "toolsHTML", "renderSuggest", "findPlaces", "goPlace", "openPlace", "gotoPoint", "flashPoint", "secOf",
   "renderLayers", "hasRD", "FIND_HINT", "openEvent"];
 
@@ -521,6 +521,12 @@ test("one fire at sea is one marker with its path; an unsettled tie is dashed an
   assert.match(app.chainHTML(dusk.it), /🔗 الحريق نفسه: 3 رصدات لحرارة توبعت بلا انقطاع/);
   assert.match(app.chainHTML(noon.it), /❔ غير محسوم: ظهر بعد انقطاع 5 ساعات/);
   assert.equal(app.chainHTML(far.it), "");
+  // the silent trial of a fire moving at a ship's speed: said in the details, never in the channel
+  const tt = app.trackTrialHTML({track_trial: {joins: "20261214-0050_26.132_56.550", km: 3.03, minutes: 10, kmh: 30}});
+  assert.match(tt, /🧪 تجربة صامتة \(حريق يتحرك بسرعة سفينة\)/);
+  assert.match(tt, /رُصد أول مرة عند 03:50 بتوقيت بغداد، على بعد 3\.0 كم من آخر موضع له بعد 10 دقيقة/);
+  assert.match(tt, /لا يتغيّر شيء في القناة أثناء التجربة/);
+  assert.equal(app.trackTrialHTML({}), "");
   assert.match(app.cardHTML(Object.assign(incident("c"), dusk.it)), /class="chain"/);
 });
 
@@ -654,7 +660,7 @@ test("the page keeps what the before/after screen and the phone need", () => {
   assert.doesNotMatch(html, /الخليج العربي/);
   assert.match(html, /viewport-fit=cover/); assert.match(html, /prefers-reduced-motion/); assert.match(html, /@media print/);
   assert.match(html, /preload="none"/); assert.doesNotMatch(html, /<video[^>]*autoplay/);
-  assert.match(sw, /const CACHE = "firms-v49"/); assert.match(html, /const APP_V = 49;/);
+  assert.match(sw, /const CACHE = "firms-v50"/); assert.match(html, /const APP_V = 50;/);
   // the picture and video window scrolls when its form is taller than a phone (12 Dec 2026)
   assert.match(html, /\.shot\{[^}]*overflow-y:auto/); assert.match(html, /\.shot>:last-child\{margin-bottom:auto\}/);
   // the three sizes of the phone's sheet are states of the page, not page reloads

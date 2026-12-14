@@ -15,7 +15,7 @@ import yaml
 from .brain import (VERDICT_RANK, Memory, add_to_incident, alert_message, finalize, find_incident,
                     nearby_confirmed, near_posted, new_incident, day_requires_confirmation,
                     association_requires_confirmation,
-                    sea_finder_doubt, video_note)
+                    sea_finder_doubt, track_trial as sea_track_trial, video_note)
 from .clip import NotVisible, make_clip
 from .geodb import Geo
 from . import seawatch
@@ -82,7 +82,10 @@ DEFAULTS = {
                # unusual_repeat_days unless unusual_repeat_ratio times what was posted.
                "unusual_record_ratio": 2.0, "unusual_repeat_days": 3, "unusual_repeat_ratio": 1.5},
     "incidents": {"merge_km": 6, "merge_hours": 12, "keep_days": 7,
-                  "max_polar_gap_hours": 3, "polar_relocation_km": 2},
+                  "max_polar_gap_hours": 3, "polar_relocation_km": 2,
+                  # a fire at sea moving at a ship's speed (brain._track_km): 0 keeps the plain 3 km;
+                  # the silent trial (the app and state["track_trial_log"] only) tries a speed first
+                  "sea_track_kmh": 0, "sea_track_trial_kmh": 0},
     "firms": {"map_key": "", "base_url": "https://firms.modaps.eosdis.nasa.gov",
               "sources": ["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT", "MODIS_NRT"],
               "bootstrap_days": 10, "max_day_range": 5, "live_hours": 36,
@@ -753,6 +756,30 @@ def log_trials(S, now, keep=300):
     del book[:-keep]
 
 
+def log_track_trials(S, now, keep=300):
+    """Each new fire at sea that the silent trial of the moving fire would have joined to an earlier
+    one (brain.track_trial, incidents.sea_track_trial_kmh), once, in state["track_trial_log"]; whether
+    it was posted is written again until it is: read against the channel before the rule goes live."""
+    book = S.state.setdefault("track_trial_log", [])
+    rows = {row.get("id"): row for row in book}
+    for inc in S.incidents:
+        trial = inc.get("track_trial")
+        if not trial:
+            continue
+        row = rows.get(inc["id"])
+        if row is None:
+            row = {"id": inc["id"], "t": iso(now), "first": inc.get("first"), "lat": inc.get("lat"),
+                   "lon": inc.get("lon"), "joins": trial.get("joins"), "km": trial.get("km"),
+                   "minutes": trial.get("minutes"), "kmh": trial.get("kmh"), "posted": False}
+            book.append(row)
+            rows[inc["id"]] = row
+            log.info("TRACK TRIAL (silent) %s would continue %s (%.1f km after %s min)", inc["id"],
+                     trial.get("joins"), float(trial.get("km") or 0), trial.get("minutes"))
+        if not row.get("posted") and inc.get("alerted_verdict") is not None:
+            row["posted"] = True
+    del book[:-keep]
+
+
 def usual_heat(known, steady, open_water):
     """Heat Rasad has seen at a place before is its usual heat, not news. In open water, away from
     every platform, it must burn on most days to be usual: a strait where ships burned on a few days
@@ -1178,6 +1205,12 @@ def run_cycle(cfg, send=True, alert_now=False):
             inc = group_matches[group_id]
         else:
             inc = find_incident(candidates(d), d, 2.0 if routine else merge_km, merge_h, rules=I)
+        track_trial = None
+        if inc is None and float(I.get("sea_track_trial_kmh") or 0) > 0 and not (routine or learning):
+            try:   # the silent trial of a fire moving at a ship's speed: would it continue a fire at sea?
+                track_trial = sea_track_trial(candidates(d), d, merge_km, merge_h, I, float(I["sea_track_trial_kmh"]))
+            except Exception as e:  # noqa: BLE001 - a silent trial must never disturb a check
+                log.warning("sea track trial: %s", e)
         if d.get("_no_alert") and inc is not None and inc.get("alerted_verdict") is not None:
             continue  # recovery fills missing incidents; it cannot rewrite an already-sent event
         if inc is None and (routine or learning):
@@ -1202,6 +1235,8 @@ def run_cycle(cfg, send=True, alert_now=False):
                 # days with heat within ~10 km: farmland burnt every season and flare fields are busy
                 inc["area_days"] = mem.profile(d["lat"], d["lon"], day, int(M["window_days"]), 5)[0]
                 pattern_facts(inc, d, reach)
+                if track_trial:
+                    inc["track_trial"] = track_trial
                 S.incidents.append(inc)
                 open_incs.append(inc)
                 by_id[inc["id"]] = inc
@@ -1425,6 +1460,7 @@ def run_cycle(cfg, send=True, alert_now=False):
     # read against the channel before the owner switches a rule on
     try:
         log_trials(S, now)
+        log_track_trials(S, now)
     except Exception as e:  # noqa: BLE001 - a silent trial must never disturb an alert
         log.warning("sea trial log: %s", e)
 
@@ -1744,7 +1780,7 @@ PUBLIC = ["id", "kind", "headline", "where", "country", "place", "facility", "st
           "clip_video_pending", "clip_needs_refresh", "clip_updated_at", "clip_max_frp",
           "recovered_historical", "association_uncertain", "association", "correction_note", "satpic", "smoke",
           "reading",
-          "early_ids", "early_promotion_ambiguous", "trial",
+          "early_ids", "early_promotion_ambiguous", "trial", "track_trial",
           # the assessment (assess.py): what kind of event, how sure and why, how serious
           "category", "category_text", "confidence", "confidence_level", "confidence_label", "severity",
           "known_days", "typical_frp", "site_record", "site_habit", "new_heat",

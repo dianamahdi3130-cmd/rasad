@@ -253,20 +253,65 @@ def _track_km(inc, lat, lon, t, rules):
     """A fire at sea can move: a burning ship drifts, or is towed. A European picture that shows it
     close to where the fire was in the last hour continues it, however far it has gone from where
     it began (Hormuz, 23-24 Nov 2026: a ship burned 5.5 hours and drifted 10 km north-west at about
-    2 km an hour; past 6 km it was posted again as a new fire). Returns the distance to that nearest
-    recent sighting, or infinity."""
-    reach = float(rules.get("sea_track_km", 3.0))
+    2 km an hour; past 6 km it was posted again as a new fire).
+
+    A ship still under way burns on as it goes, faster than any drift: the tanker ACERS, 14 Dec 2026,
+    went south at 8-9 knots, 2.3-3.5 km between two pictures, and was posted three times (a step of
+    3.03 km, and a picture the finder missed: 6.4 km in 20 minutes). With `sea_track_kmh` the reach
+    grows with the time since the fire's latest sighting at a ship's speed, `sea_track_km` + kmh x the
+    gap (0, the default, keeps the plain 3 km). Only the latest sighting of the hour carries the speed:
+    a ship is in one place at a time, so a far spot at the time of a newer sighting is another fire
+    (north of Khasab, 24 Nov 2026 01:30 UTC: two spots 8.6 km apart in the same half hour). Returns the
+    distance to the nearest recent sighting within its reach, scaled to the plain reach (a sighting at
+    the edge of a wider reach counts as one 3 km away, so the merge distance never cuts it), or
+    infinity."""
+    base = float(rules.get("sea_track_km", 3.0))
+    kmh = max(0.0, float(rules.get("sea_track_kmh", 0) or 0))
     hour = dt.timedelta(minutes=float(rules.get("sea_track_minutes", 60)))
-    best = float("inf")
+    best, recent = float("inf"), []
     for row in inc.get("observations") or []:
         if row.get("lat") is None:
             continue
         gap = t - parse_time(row["t"])
         if dt.timedelta(0) <= gap <= hour:
             km = haversine_km(lat, lon, float(row["lat"]), float(row["lon"]))
-            if km <= reach:
+            if km <= base:
                 best = min(best, km)           # it continues this fire's track
+            recent.append((gap, km))
+    if kmh > 0 and recent:
+        latest = min(gap for gap, _ in recent)
+        reach = base + kmh * latest.total_seconds() / 3600
+        for gap, km in recent:
+            if gap == latest and base < km <= reach:   # moved on at a ship's speed since then
+                best = min(best, km / reach * base)
     return best
+
+
+def track_trial(incidents, det, merge_km, merge_hours, rules, kmh):
+    """The silent trial of the moving fire (incidents.sea_track_trial_kmh): when the live rule makes this
+    sighting a new fire, the fire at sea it would continue if the track's reach followed a ship's speed.
+    Returns {"joins": id, "km", "minutes"} (the fire's nearest sighting of the hour before) or None.
+    It decides nothing: the app shows it and state["track_trial_log"] keeps it."""
+    if not kmh or det.get("kind") == "polar":
+        return None
+    trial = dict(rules or {}, sea_track_kmh=float(kmh))
+    inc = find_incident(incidents, dict(det), merge_km, merge_hours, rules=trial)
+    if inc is None or inc.get("place") != "sea":
+        return None
+    t, lat, lon = parse_time(det["t"]), float(det["lat"]), float(det["lon"])
+    hour = dt.timedelta(minutes=float(trial.get("sea_track_minutes", 60)))
+    near = None
+    for row in inc.get("observations") or []:
+        if row.get("lat") is None:
+            continue
+        gap = t - parse_time(row["t"])
+        if dt.timedelta(0) <= gap <= hour:
+            km = haversine_km(lat, lon, float(row["lat"]), float(row["lon"]))
+            if near is None or km < near[0]:
+                near = (km, gap.total_seconds() / 60)
+    if near is None:
+        return None
+    return {"joins": inc["id"], "km": round(near[0], 2), "minutes": round(near[1]), "kmh": float(kmh)}
 
 
 def _elsewhere_same_picture(inc, det, lat, lon, km=2.5):
