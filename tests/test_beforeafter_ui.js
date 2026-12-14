@@ -984,7 +984,7 @@ test("the reference film goes in to the marks on the high-detail picture and bac
   const usual = {width: 2048, height: 2048, win: [0, 0, 1, 1], srcW: 2048}, close = {width: 1024, height: 1024, win, srcW: 1024};
   const logo = {width: 300, height: 174};
   const film = (o, ref = usual, near = close) => {
-    const look = {...F.refLook(ref, pics, passes, o, near), logo}, plan2 = H.filmPlan("ref", 2, {...o, zoomIn: !!look.push}), calls = [];
+    const look = {...F.refLook(ref, pics, passes, o, near), logo}, plan2 = H.filmPlan("ref", 2, {...o, zoomIn: !!(look.push && !look.push.still)}), calls = [];
     const pen = new Proxy({}, {get: (t, k) => k in t ? t[k]
       : k === "drawImage" ? (img, ...at) => calls.push({what: img === logo ? "logo" : img === pics[0] ? "pic0" : img === pics[1] ? "pic1" : img === ref ? "ref"
         : img === look.refClose || img === near ? "close" : look.insetCache && img === look.insetCache.get(pics[0]) ? "inset0" : look.insetCache && img === look.insetCache.get(pics[1]) ? "inset1" : "image",
@@ -1061,6 +1061,22 @@ test("the reference film goes in to the marks on the high-detail picture and bac
   const v0 = F.camAt({zoom: 1, cx: 0.5, cy: 0.5}, push, 0), v1 = F.camAt({zoom: 1, cx: 0.5, cy: 0.5}, push, 1);
   assert.deepEqual([v0.zoom, v0.cx, v0.cy], [1, 0.5, 0.5]);
   assert.ok(Math.abs(v1.zoom - push.zoom) < 1e-9 && Math.abs(v1.cx - push.cx) < 1e-9 && Math.abs(v1.cy - push.cy) < 1e-9);
+  // two rectangles (the owner, 14 Dec 2026: «لو حددت اكثر من مربع يجب اظهار صورة مقربة للمحددات»): a close-up of
+  // each, each in its own corner clear of both marks, a little smaller, each joined to its own mark
+  finger("pointerdown", 40, 250); finger("pointermove", 62, 276); finger("pointerup", 62, 276);
+  const two = film(o), insets = two.look.push && two.look.push.insets;
+  assert.ok(insets && insets.length === 2, "a close-up of each mark: " + (insets && insets.length));
+  assert.ok(two.look.push.still && two.look.push.zoom === 1, "too far apart to go in to both: the camera stays");
+  assert.ok(!two.calls.some(c => /^(push|refmark|refhold|pull):/.test(c.when)), "and the film has no move in");
+  assert.ok(!two.of("ref:-1").some(c => c.what === "stroke" && c.color === "rgba(255,255,255,.95)"), "the close-ups come with the first date");
+  assert.ok(insets.every(R => R.s === 260), "a little smaller than one alone");
+  assert.notDeepEqual([insets[0].x, insets[0].y], [insets[1].x, insets[1].y], "each in its own corner");
+  assert.ok(Math.abs(insets[0].box.cx - m.cx) < 1e-9 && insets[1].box.cx < m.cx - 0.1, "each shows its own mark");
+  assert.equal(two.look.push.inset, insets[0], "the first is the one the film had before");
+  const frames = two.of("hold:1").filter(c => c.what === "stroke" && c.color === "rgba(255,255,255,.95)");
+  assert.equal(frames.length, 2, "both framed white");
+  assert.equal(two.of("hold:1").filter(c => c.what === "stroke" && c.color === "rgba(255,255,255,.92)").length, 2, "each joined to its mark by its own line");
+  for (const R of insets) assert.ok(frames.some(c => Math.abs(c.at[0] - R.x) < 1e-6 && Math.abs(c.at[1] - R.y) < 1e-6), "framed in its corner");
   // the mark gone: the film is the one before
   p.act("mclear");
   assert.equal(F.marksBox(), null); assert.equal(film(o).look.push, null);
