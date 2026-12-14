@@ -268,3 +268,107 @@ test("the drawn shape lands on the panels where it is, at its size", () => {
   assert.equal(H.shapeText({kind: "square", halfH: 1.5, halfW: 2}), "مربع 4 × 3 كم");
   assert.equal(H.shapeText({kind: "circle", r: 2.5}), "دائرة نصف قطرها 2.5 كم");
 });
+
+/* ---------- «فيديو المسار» (the owner's template of 14 Dec 2026) ---------- */
+// a burning ship going south 2.7 km every ten minutes over a sea of 15, a stronger flare standing 25 km
+// away, one picture without the ship in the middle (cloud), nothing before it began
+function voyage() {
+  const b = H.boxOf(26.0, 56.55, 45), N = b.nx * b.ny, t0 = T("2026-12-14T00:00:00Z"), pics = [];
+  const blob = (red, r0, c0, v) => {
+    for (let r = -3; r <= 3; r++) for (let c = -4; c <= 4; c++) {
+      const k = (r0 + r) * b.nx + c0 + c, val = 15 + Math.round(v * Math.exp(-(r * r + c * c) / 6));
+      if (k >= 0 && k < N && val > red[k]) red[k] = val;
+    }
+  };
+  for (let i = 0; i < 14; i++) {
+    const red = new Uint8Array(N).fill(15);
+    blob(red, 60, 60 + 100, 90);                                  // the flare: 25 km east of the path, always there
+    if (i >= 2 && i !== 8) blob(red, 40 + (i - 2) * 11, 60, 40);  // the ship: 11 pixels (2.75 km) south a picture
+    pics.push({t: t0 + i * 600000, red});
+  }
+  return {b, pics};
+}
+test("the path: the heat followed picture by picture, both ways, a stronger flare further away left alone", () => {
+  const {b, pics} = voyage();
+  const track = H.trackPath(pics, b, 6, {gx: 60, gy: 84});        // the circle on the ship at the 7th picture
+  assert.equal(track[0], null); assert.equal(track[1], null, "before it began, nothing");
+  for (const i of [2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13]) {
+    assert.ok(track[i], `picture ${i}`);
+    assert.ok(Math.abs(track[i].gx - 60) < 1 && Math.abs(track[i].gy - (40 + (i - 2) * 11)) < 1, `picture ${i} at ${track[i].gx},${track[i].gy}`);
+  }
+  assert.equal(track[8], null, "the cloudy picture has no place, and the path goes on after it");
+  assert.ok(track.every(p => !p || Math.abs(p.gx - 160) > 50), "the flare is never taken for it");
+  assert.equal(track[6].top, 55, "its strongest pixel");
+  // a circle away from any heat: no path
+  assert.ok(H.trackPath(pics, b, 6, {gx: 20, gy: 20}).every(p => p === null));
+  assert.ok(H.trackPath(pics, b, 99, {gx: 60, gy: 84}).every(p => p === null), "an anchor beyond the pictures");
+});
+test("the path's area: the same on both panels, the panels' shape, room around it, on the pictures read", () => {
+  const b = H.boxOf(26.0, 56.55, 45);
+  const pts = [{lat: 26.2145, lon: 56.5606}, {lat: 26.0266, lon: 56.5592}, {lat: 25.8283, lon: 56.5544}];
+  for (const L of [H.PATH_LAYOUTS.square, H.PATH_LAYOUTS.wide]) {
+    const aspect = L.L.w / L.L.h, e = H.pathExtent(pts, b, aspect);
+    assert.ok(Math.abs(e.wKm / e.hKm - aspect) < 1e-9, "the panels' shape");
+    for (const p of pts) assert.ok(p.lat > e.s + 0.05 && p.lat < e.n - 0.05 && p.lon > e.w + 0.03 && p.lon < e.e - 0.03, "room around the path");
+    assert.ok(e.s >= b.s - 1e-9 && e.n <= b.n + 1e-9 && e.w >= b.w - 1e-9 && e.e <= b.e + 1e-9, "on the pictures read");
+    assert.ok(Math.abs((e.n - e.s) * 111.32 - e.hKm) < 1e-6);
+  }
+  // pictures smaller than the path's room: as big as they are, no part of the heat panel without a picture
+  const small = H.boxOf(26.0, 56.55, 20), e2 = H.pathExtent(pts, small, 900 / 1530);
+  assert.ok(e2.n - e2.s <= small.n - small.s + 1e-9 && e2.s >= small.s - 1e-9);
+  // a short path still gets a sensible view
+  const one = H.pathExtent([{lat: 26, lon: 56.5}, {lat: 26.01, lon: 56.5}], b, 900 / 748);
+  assert.ok(one.hKm >= 24, "24 km at least");
+  assert.equal(H.niceKm(38), 5); assert.equal(H.niceKm(64), 10); assert.equal(H.niceKm(3), 1); assert.equal(H.niceKm(140), 20);
+});
+test("the ship's photo is cut to the card's shape, its middle kept; the film's frames", () => {
+  const wide = H.photoCrop(1000, 400);
+  assert.ok(Math.abs(wide.sw / wide.sh - H.SHIP_ASPECT) < 1e-9 && wide.sh === 400 && Math.abs(wide.sx - (1000 - wide.sw) / 2) < 1e-9);
+  const tall = H.photoCrop(600, 900);
+  assert.ok(Math.abs(tall.sw / tall.sh - H.SHIP_ASPECT) < 1e-9 && tall.sw === 600 && Math.abs(tall.sy - (900 - tall.sh) / 2) < 1e-9);
+  const f = H.pathFrames(3);
+  assert.equal(f.length, 3 * H.PATH_PER + H.PATH_HOLD, "a second a picture, the last held");
+  assert.ok(f.slice(0, H.PATH_PER).every(x => x.pic === 0 && x.grow === 1), "the first picture has nothing to grow from");
+  assert.equal(f[H.PATH_PER].grow, 0); assert.equal(f[2 * H.PATH_PER - 1].grow, 1, "the path reaches its new place within the second");
+  assert.ok(f.slice(-H.PATH_HOLD).every(x => x.hold && x.pic === 2));
+  assert.equal(H.pathFrames(0).length, 0);
+});
+test("the viewer offers «فيديو المسار» beside the channel's video; the form asks the shape, the names, the ship", () => {
+  const src = web("thermal.js");
+  assert.match(src, /data-act="path">\$\{ICON\.path\} فيديو المسار/);
+  assert.match(src, /else if \(act === "path"\) takePathFilm\(\);/);
+  for (const part of ['name="thPathLayout" value="${val}"', "مربع 1920 × 1920", "عريض 1920 × 1080", 'id="thPathEn"', 'id="thPathAr"',
+    'id="thShipName"', 'id="thShipFile" type="file" accept="image/*"', 'id="thShipCredit"', 'id="thPathMark"'])
+    assert.ok(src.includes(part), part);
+  assert.doesNotMatch(src.slice(src.indexOf("function pathLayer"), src.indexOf("function logoOver")), /\bmiles?\b|ميل/, "no miles, no distance line");
+  assert.match(web("index.html"), /family=Montserrat:wght@600/, "the mark's letters");
+});
+test("a square drawn around the whole path: the path is taken up at the strongest heat inside it", () => {
+  const {b, pics} = voyage();
+  const s = H.strongestHeat(pics, b, null);
+  assert.equal(s.gx, 160, "the flare is the strongest of the whole box");
+  const inside = H.strongestHeat(pics, b, {r0: 0, r1: b.ny - 1, c0: 0, c1: 120});
+  assert.equal(inside.gx, 60, "inside the drawn square: the ship");
+  const track = H.trackPath(pics, b, inside.k, inside);
+  assert.equal(track.filter(Boolean).length, 11, "and from there the whole path, both ways");
+  assert.equal(H.strongestHeat(pics.map(p => ({t: p.t, red: new Uint8Array(p.red.length).fill(15)})), b, null), null, "no heat: none");
+});
+test("the coastline: the sea's written names and the land's borders leave no line, islands keep theirs", () => {
+  const W = 120, Hh = 80, sea = new Uint8Array(W * Hh).fill(1), known = new Uint8Array(W * Hh).fill(1);
+  const land = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) sea[y * W + x] = 0; };
+  land(0, 40, 0, Hh);                                         // the coast: land on the west
+  for (let y = 0; y < Hh; y++) sea[y * W + 20] = 1;            // a border drawn on the land, a line a point wide
+  land(70, 92, 30, 52);                                      // an island, 22 x 22 points
+  land(100, 102, 10, 22); land(104, 110, 10, 12);             // a written name: strokes two points wide
+  for (let y = 60; y < 64; y++) for (let x = 8; x < 12; x++) sea[y * W + x] = 1;   // a speck of sea in the land
+  const line = H_coast(sea, known, W, Hh);
+  const at = (x, y) => line[y * W + x];
+  assert.ok(at(39, 40) && at(40, 40), "the coast");
+  assert.ok(!at(20, 40) && !at(19, 40) && !at(21, 40), "no line along the border on the land");
+  assert.ok(at(69, 40) || at(70, 40), "the island keeps its line");
+  assert.ok([...Array(20).keys()].every(i => !at(100 + (i % 10), 10 + Math.floor(i / 10))), "no line round the letters");
+  assert.ok([...Array(36).keys()].every(i => !at(7 + (i % 6), 59 + Math.floor(i / 6))), "no ring round a speck of sea in the land");
+  known.fill(0, 0, W * 10);                                   // a tile that did not come: no line there
+  assert.ok(!H_coast(sea, known, W, Hh).slice(0, W * 10).some(Boolean));
+  function H_coast(s, k, w, h) { return H.coastLine(s, k, w, h, 200); }
+});
