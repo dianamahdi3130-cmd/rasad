@@ -2723,6 +2723,12 @@ function marksBox(v) {
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, side: Math.max(x1 - x0, y1 - y0, 3 / n)};
 }
+// one mark's own box on the area, as fractions of it (a close-up for each mark: the owner, 14 Dec 2026)
+function markBox(v, note) {
+  const n = v.grid.size, pts = notePoints(note), xs = pts.map(p => p.x / n), ys = pts.map(p => p.y / n);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, side: Math.max(x1 - x0, y1 - y0, 3 / n)};
+}
 // how close the camera would go for the marks, before the pictures say how close they allow
 const zoomFor = (v, m) => Math.min(v.zoom * ZOOM_IN.most, ZOOM_IN.share / m.side);
 // the part of the area the closer picture of the marks covers: three times the close view around the
@@ -2739,35 +2745,53 @@ function sharpestZoom(pic, need, most) {
   const src = Math.min(pic.width, pic.srcW || pic.width), w = pic.win[2] - pic.win[0];
   return w > 0 ? most * src / (need * w) : 0;
 }
-// This film's move in: how close, to where, and the close-up's corner on the picture (the first of four
-// that keeps clear of the marks, below the north arrow, below the date tag, above the distance bar,
-// above the band). None without marks or when going in would gain little.
+// This film's move in: how close, to where, and the close-ups' corners on the picture. One mark: one
+// close-up, in the first of four corners that keeps clear of it (below the north arrow, below the date
+// tag, above the distance bar, above the band). Two marks or more (the owner, 14 Dec 2026: «لو حددت اكثر
+// من مربع يجب اظهار صورة مقربة للمحددات»): a close-up of each, four at most, a little smaller, each in
+// the free corner nearest its mark that keeps clear of all of them. None without marks or when going in
+// would gain little.
+// Marks too far apart for the camera to go in to all of them: it stays, and the close-ups come with the
+// first date (`still`).
 function zoomIn(v, fr, ref, close, need, o) {
   const m = marksBox(v);
   if (!m || !ref) return null;
   const zoom = Math.min(zoomFor(v, m), Math.max(sharpestZoom(close, need, ZOOM_IN.blowUp), sharpestZoom(ref, need, ZOOM_IN.blowUp)));
-  if (!(zoom >= v.zoom * ZOOM_IN.least)) return null;
+  const still = !(zoom >= v.zoom * ZOOM_IN.least);
+  if (still && !((v.notes || []).length > 1 && o.inset)) return null;
   const {S, sx, sy, pic} = fr, at = (x, y) => [sx + S * (0.5 + (x - v.cx) * v.zoom), sy + S * (0.5 + (y - v.cy) * v.zoom)];
   const focus = {x: (pic.x + pic.w / 2 - sx) / S, y: (pic.y + pic.h / 2 - sy) / S};      // the middle of what the film shows
-  const push = {zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null};
+  const push = still ? {still, zoom: v.zoom, cx: v.cx, cy: v.cy, box: m, focus, inset: null, insets: []}
+    : {zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null, insets: []};
   if (o.inset) {
-    const best = sharpestZoom(close, 1, 1) > 0 ? close : ref, s = ZOOM_IN.corner;
+    const best = sharpestZoom(close, 1, 1) > 0 ? close : ref;
+    const marks = (v.notes || []).length > 1 ? v.notes.slice(0, 4).map(note => markBox(v, note)) : [m];
+    const many = marks.length > 1, s = !many ? ZOOM_IN.corner : marks.length === 2 ? 260 : 232;
     // the satellite pictures (the owner's choice «الحديثة», 14 Dec 2026): never enlarged more than half
     // as much again as in the film itself; the high-detail picture: never a map pixel more than 3 times
-    const span = o.insetPic === "ref"
-      ? Math.max(m.side * ZOOM_IN.inset, s * (fr.px || 1) * (best.win[2] - best.win[0]) / (ZOOM_IN.insetBlowUp * Math.min(best.width, best.srcW || best.width)))
-      : Math.max(m.side * ZOOM_IN.inset, s / fr.S / ZOOM_IN.satMore / v.zoom);
-    if (span < 0.8 / v.zoom) {                                  // a close-up as wide as the view would add nothing
-      const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1), pad = 24, band = fr.panel ? 0 : 170;
-      const spots = [[pic.x + 26, pic.y + 104], [pic.x + pic.w - 26 - s, pic.y + 136], [pic.x + 26, pic.y + pic.h - band - 100 - s],
-        [pic.x + pic.w - 26 - s, pic.y + pic.h - band - 20 - s]];
-      const clear = ([x, y]) => x > bx1 + pad || x + s < bx0 - pad || y > by1 + pad || y + s < by0 - pad;
-      const far = ([x, y]) => Math.hypot(x + s / 2 - (bx0 + bx1) / 2, y + s / 2 - (by0 + by1) / 2);
-      const spot = spots.find(clear) || spots.slice().sort((p1, p2) => far(p2) - far(p1))[0];
-      push.inset = {x: spot[0], y: spot[1], s, span};
-    }
+    const spanOf = mb => o.insetPic === "ref"
+      ? Math.max(mb.side * ZOOM_IN.inset, s * (fr.px || 1) * (best.win[2] - best.win[0]) / (ZOOM_IN.insetBlowUp * Math.min(best.width, best.srcW || best.width)))
+      : Math.max(mb.side * ZOOM_IN.inset, s / fr.S / ZOOM_IN.satMore / v.zoom);
+    const pad = 24, band = fr.panel ? 0 : 170;
+    const spots = [[pic.x + 26, pic.y + 104], [pic.x + pic.w - 26 - s, pic.y + 136], [pic.x + 26, pic.y + pic.h - band - 100 - s],
+      [pic.x + pic.w - 26 - s, pic.y + pic.h - band - 20 - s]];
+    const onPic = marks.map(mb => { const [x0, y0] = at(mb.x0, mb.y0), [x1, y1] = at(mb.x1, mb.y1); return {x0, y0, x1, y1}; });
+    const clear = ([x, y]) => onPic.every(b => x > b.x1 + pad || x + s < b.x0 - pad || y > b.y1 + pad || y + s < b.y0 - pad);
+    const used = new Set();
+    marks.forEach((mb, j) => {
+      const span = spanOf(mb);
+      if (!(span < 0.8 / v.zoom)) return;                       // a close-up as wide as the view would add nothing
+      const b = onPic[j], dist = ([x, y]) => Math.hypot(x + s / 2 - (b.x0 + b.x1) / 2, y + s / 2 - (b.y0 + b.y1) / 2);
+      const free = spots.map((sp, q) => ({sp, q})).filter(e => !used.has(e.q)), ok = free.filter(e => clear(e.sp));
+      if (!free.length) return;
+      const pick = ok.length ? (many ? ok.slice().sort((e1, e2) => dist(e1.sp) - dist(e2.sp))[0] : ok[0])
+        : free.slice().sort((e1, e2) => dist(e2.sp) - dist(e1.sp))[0];
+      used.add(pick.q);
+      push.insets.push({x: pick.sp[0], y: pick.sp[1], s, span, box: mb, index: push.insets.length});
+    });
+    push.inset = push.insets[0] || null;
   }
-  return push;
+  return still && !push.insets.length ? null : push;
 }
 // the camera on the way in (`mix` 0: the view as framed, 1: close to the marks): the zoom grows evenly
 // and the marks travel straight to the middle of what the film shows
@@ -2920,8 +2944,9 @@ function drawRefFilm(g, look, state) {
   }
   if (o.logo) logoPattern(g, look.logo, pic.x, pic.y, pic.w, pic.h, t);
   // the close-up of the marked place in its corner, from the way back out to the end
-  if (push && push.inset && (state.back || phase === "pull")) {
-    const come = phase === "pull" ? Math.min(1, Math.max(0, (share * length - 0.5) / Math.max(0.1, length - 0.5))) : 1;
+  if (push && push.insets && push.insets.length && (state.back || phase === "pull" || (push.still && i >= 0))) {
+    const come = phase === "pull" ? Math.min(1, Math.max(0, (share * length - 0.5) / Math.max(0.1, length - 0.5)))
+      : push.still && i === 0 && (phase === "sweep" || phase === "fade") ? share : 1;      // the camera stays: they come with the first date
     // the satellite pictures: the first date while the high-detail picture is still on, then the date on
     // screen, coming in and blinking as it does («الحديثة»); else the high-detail picture throughout
     let view = null;
@@ -2931,7 +2956,8 @@ function drawRefFilm(g, look, state) {
       else if (phase === "fade") view = {on, under, alpha: split, day: shown + 1};
       else view = {on, day: shown + 1};
     }
-    insetOf(g, look, fr, push, cam, come, phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : 1, px, view, o);
+    const link = phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : push.still ? come : 1;
+    for (const R of push.insets) insetOf(g, look, fr, push, cam, come, link, px, view, o, R);
   }
   // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
   const day = look.days ? look.days[shown + 1] : null;
@@ -3038,9 +3064,9 @@ function drawRefFilm(g, look, state) {
 // the marks to their nearest corner, drawn out (`link`) and ending in a dot. It shows `view` (the satellite
 // picture of a date, or two of them as they change: «الحديثة», the owner's choice of 14 Dec 2026) or else
 // the high-detail picture, the closer one over it; a small tag in it says which. Never marks inside it.
-function insetOf(g, look, fr, push, cam, share, link, px, view = null, o = FILM_LOOK) {
-  if (share <= 0) return;
-  const v = V, c = cam || v, {S, sx, sy} = fr, R = push.inset, m = push.box, a = 1 - (1 - share) ** 3;
+function insetOf(g, look, fr, push, cam, share, link, px, view = null, o = FILM_LOOK, R = push.inset) {
+  if (share <= 0 || !R) return;
+  const v = V, c = cam || v, {S, sx, sy} = fr, m = R.box || push.box, a = 1 - (1 - share) ** 3;
   const w = R.s * (0.92 + 0.08 * a), cx = R.x + R.s / 2, cy = R.y + R.s / 2, x0 = cx - w / 2, y0 = cy - w / 2;
   const at = (x, y) => [sx + S * (0.5 + (x - c.cx) * c.zoom), sy + S * (0.5 + (y - c.cy) * c.zoom)];
   const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1);
@@ -3085,7 +3111,8 @@ function insetOf(g, look, fr, push, cam, share, link, px, view = null, o = FILM_
 // (an unsharp mask as wide as half a satellite pixel at that size): crisper edges, and no detail the 10 m
 // pixels do not hold. Kept for the film (`look.insetCache`).
 function insetPicture(look, pic, R, m, px) {
-  const cache = look.insetCache || (look.insetCache = new Map());
+  const caches = look.insetCaches || (look.insetCaches = []);
+  const cache = !R.index ? look.insetCache || (look.insetCache = new Map()) : caches[R.index] || (caches[R.index] = new Map());
   if (cache.has(pic)) return cache.get(pic);
   const size = Math.max(16, Math.round(R.s * px)), c = document.createElement("canvas");
   c.width = size; c.height = size;
@@ -3167,7 +3194,7 @@ async function recordRefFilm(canvas, type, film, onProgress, cancelled) {
   await fontsReady();
   const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o, film.refClose), logo: await logoImage()};
   if (o.brand) await latinFont();
-  const plan = filmPlan("ref", film.pics.length, {...o, zoomIn: !!look.push});
+  const plan = filmPlan("ref", film.pics.length, {...o, zoomIn: !!(look.push && !look.push.still)});
   const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
   return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, filmBitrate(canvas.width, canvas.height));
 }
