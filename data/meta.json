@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-19T00:15:25Z",
- "scan_started": "2026-12-19T00:15:00Z",
- "scan_finished": "2026-12-19T00:15:25Z",
- "scan_duration_s": 25.2,
+ "generated": "2026-12-19T00:24:58Z",
+ "scan_started": "2026-12-19T00:24:48Z",
+ "scan_finished": "2026-12-19T00:24:58Z",
+ "scan_duration_s": 9.9,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 21,
+ "detections_this_run": 294,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,26 +297,26 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-19T00:00:00Z",
-   "checked": 2,
+   "latest": "2026-12-19T00:15:00Z",
+   "checked": 0,
    "missing": 0,
-   "pending": 12,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-18T23:50:00Z",
-   "checked": 18,
+   "latest": "2026-12-19T00:00:00Z",
+   "checked": 2,
    "missing": 0,
-   "pending": 8,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,14 +339,14 @@
    "latest": null
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
-   "pixels": 0,
+   "read": 11,
+   "over": 3,
+   "pixels": 312,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-18T23:19:28Z",
+   "latest": "2026-12-18T23:37:57Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
-   "detections": 0
+   "detections": 312
   },
   "firms": {
    "attempted": 4,
@@ -355,7 +355,7 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-18T21:01:00Z"
+   "latest": "2026-12-18T22:01:00Z"
   },
   "recovery": {
    "enabled": true,
@@ -365,7 +365,7 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 94,
+   "pending": 86,
    "targets": 4,
    "invalid_targets": 1,
    "historical": true,
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-18T09:10:00Z",
-   "last": "2026-12-18T23:50:00Z",
+   "last": "2026-12-19T00:00:00Z",
    "peak": 59.2,
    "typical": 6.94,
    "pictures": 18,
@@ -397,12 +397,12 @@
    "lon": 47.2083,
    "label": "منشأة نفطية في منطقة موسیان",
    "first": "2026-12-18T23:50:00Z",
-   "last": "2026-12-18T23:50:00Z",
+   "last": "2026-12-19T00:00:00Z",
    "peak": 27.6,
    "typical": 7.66,
-   "pictures": 8,
-   "strong": 4,
-   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة موسیان أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 4 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "pictures": 9,
+   "strong": 5,
+   "text": "اشتعلت الشعلة في منشأة نفطية في منطقة موسیان أكثر من المعتاد: رمز حريق في 9 صورة خلال 3 ساعات، منها 5 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-1b6e3ae2c6-64e7023ce589.mp4",
    "snap": "clips/flare-1b6e3ae2c6-64e7023ce589.jpg",
    "clip_note": null
