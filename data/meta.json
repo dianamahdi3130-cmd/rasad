@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-19T11:34:20Z",
- "scan_started": "2026-12-19T11:33:27Z",
- "scan_finished": "2026-12-19T11:34:20Z",
- "scan_duration_s": 53.2,
+ "generated": "2026-12-19T11:43:40Z",
+ "scan_started": "2026-12-19T11:43:18Z",
+ "scan_finished": "2026-12-19T11:43:40Z",
+ "scan_duration_s": 21.6,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 5,
+ "detections_this_run": 1,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,10 +294,10 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-19T11:15:00Z",
+   "latest": "2026-12-19T11:20:00Z",
    "checked": 0,
    "missing": 0,
    "pending": 0,
@@ -306,11 +306,11 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-19T11:10:00Z",
-   "checked": 16,
+   "latest": "2026-12-19T11:30:00Z",
+   "checked": 12,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -328,15 +328,15 @@
    "experimental": true,
    "checked": 0,
    "missing": 4,
-   "waiting": 8,
+   "waiting": 6,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-19T11:00:00Z",
-   "last_attempt": "2026-12-19T11:30:00Z",
+   "last_checked": "2026-12-19T11:20:00Z",
+   "last_attempt": "2026-12-19T11:40:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-19T11:00:00Z"
+   "latest": "2026-12-19T11:20:00Z"
   },
   "noaa": {
    "read": 0,
@@ -355,17 +355,17 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-19T09:53:00Z"
+   "latest": "2026-12-19T09:58:00Z"
   },
   "recovery": {
    "enabled": true,
    "checked": 2,
    "missing": 1,
    "deferred": 0,
-   "images_fetched": 1,
-   "images_reused": 1,
+   "images_fetched": 2,
+   "images_reused": 0,
    "detections": 0,
-   "pending": 9,
+   "pending": 8,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
