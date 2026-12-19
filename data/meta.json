@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-19T11:13:06Z",
- "scan_started": "2026-12-19T11:12:25Z",
- "scan_finished": "2026-12-19T11:13:06Z",
- "scan_duration_s": 40.2,
+ "generated": "2026-12-19T11:25:19Z",
+ "scan_started": "2026-12-19T11:23:24Z",
+ "scan_finished": "2026-12-19T11:25:19Z",
+ "scan_duration_s": 115.6,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-19T10:50:00Z",
-   "checked": 16,
+   "latest": "2026-12-19T11:15:00Z",
+   "checked": 0,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2026-12-19T11:00:00Z",
-   "checked": 4,
+   "checked": 16,
    "missing": 0,
-   "pending": 12,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -328,23 +328,23 @@
    "experimental": true,
    "checked": 0,
    "missing": 4,
-   "waiting": 10,
+   "waiting": 8,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-19T10:40:00Z",
-   "last_attempt": "2026-12-19T11:10:00Z",
+   "last_checked": "2026-12-19T11:00:00Z",
+   "last_attempt": "2026-12-19T11:20:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-19T10:40:00Z"
+   "latest": "2026-12-19T11:00:00Z"
   },
   "noaa": {
-   "read": 3,
+   "read": 5,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-19T10:28:02Z",
+   "latest": "2026-12-19T11:06:26Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -355,17 +355,17 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2026-12-19T00:54:00Z"
+   "latest": "2026-12-19T09:15:00Z"
   },
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 2,
+   "missing": 1,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 10,
+   "pending": 9,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
