@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-19T11:02:46Z",
- "scan_started": "2026-12-19T11:02:21Z",
- "scan_finished": "2026-12-19T11:02:46Z",
- "scan_duration_s": 24.6,
+ "generated": "2026-12-19T11:13:06Z",
+ "scan_started": "2026-12-19T11:12:25Z",
+ "scan_finished": "2026-12-19T11:13:06Z",
+ "scan_duration_s": 40.2,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 5,
+ "detections_this_run": 6,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,7 +297,7 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-19T10:40:00Z",
+   "latest": "2026-12-19T10:50:00Z",
    "checked": 16,
    "missing": 0,
    "pending": 0,
@@ -309,14 +309,14 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-19T10:45:00Z",
-   "checked": 0,
+   "latest": "2026-12-19T11:00:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 12,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -332,19 +332,19 @@
    "candidates": 0,
    "spots": 0,
    "last_checked": "2026-12-19T10:40:00Z",
-   "last_attempt": "2026-12-19T11:00:00Z",
+   "last_attempt": "2026-12-19T11:10:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
    "latest": "2026-12-19T10:40:00Z"
   },
   "noaa": {
-   "read": 0,
+   "read": 3,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-19T10:15:15Z",
+   "latest": "2026-12-19T10:28:02Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -360,12 +360,12 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 2,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 9,
+   "pending": 10,
    "targets": 6,
    "invalid_targets": 1,
    "historical": true,
