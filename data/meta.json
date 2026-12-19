@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-19T03:11:15Z",
- "scan_started": "2026-12-19T03:10:17Z",
- "scan_finished": "2026-12-19T03:11:15Z",
- "scan_duration_s": 58.4,
+ "generated": "2026-12-19T03:20:36Z",
+ "scan_started": "2026-12-19T03:19:51Z",
+ "scan_finished": "2026-12-19T03:20:36Z",
+ "scan_duration_s": 45.2,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 56,
+ "detections_this_run": 2,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,26 +297,26 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-19T03:00:00Z",
-   "checked": 2,
+   "latest": "2026-12-19T03:15:00Z",
+   "checked": 16,
    "missing": 0,
-   "pending": 14,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2026-12-19T02:50:00Z",
-   "checked": 18,
+   "checked": 0,
    "missing": 0,
-   "pending": 10,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,7 +339,7 @@
    "latest": "2026-12-19T02:40:00Z"
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -360,16 +360,16 @@
   "recovery": {
    "enabled": true,
    "checked": 1,
-   "missing": 1,
+   "missing": 0,
    "deferred": 0,
    "images_fetched": 1,
    "images_reused": 0,
-   "detections": 0,
-   "pending": 3,
+   "detections": 1,
+   "pending": 1,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": null,
+   "latest": "2026-12-19T03:00:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -381,7 +381,7 @@
    "lon": 47.0994,
    "label": "محطة عزل الغاز أرطاوي",
    "first": "2026-12-18T09:10:00Z",
-   "last": "2026-12-19T02:50:00Z",
+   "last": "2026-12-19T03:00:00Z",
    "peak": 59.2,
    "typical": 6.94,
    "pictures": 18,
