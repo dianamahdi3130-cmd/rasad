@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-26T01:22:31Z",
- "scan_started": "2026-12-26T01:21:25Z",
- "scan_finished": "2026-12-26T01:22:31Z",
- "scan_duration_s": 65.6,
+ "generated": "2026-12-26T01:33:33Z",
+ "scan_started": "2026-12-26T01:32:49Z",
+ "scan_finished": "2026-12-26T01:33:33Z",
+ "scan_duration_s": 43.6,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 22,
+ "detections_this_run": 4,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,10 +294,10 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2026-12-26T01:15:00Z",
+   "latest": "2026-12-26T01:10:00Z",
    "checked": 0,
    "missing": 0,
    "pending": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2026-12-26T01:00:00Z",
-   "checked": 20,
+   "latest": "2026-12-26T01:15:00Z",
+   "checked": 8,
    "missing": 0,
-   "pending": 8,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 0,
-   "over": 0,
+   "read": 26,
+   "over": 3,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-26T00:30:26Z",
+   "latest": "2026-12-26T01:07:25Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -365,7 +365,7 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 217,
+   "pending": 208,
    "targets": 3,
    "invalid_targets": 1,
    "historical": true,
@@ -411,14 +411,14 @@
    "id": "flare-49b7f90610",
    "lat": 24.9292,
    "lon": 51.5651,
-   "label": "محطة كهرباء (Mesaieed QVC Power Station)",
+   "label": "مصفاة (Qatar Petroleum - Oil Refinery)",
    "first": "2026-12-24T13:50:00Z",
    "last": "2026-12-25T00:00:00Z",
    "peak": 138.6,
    "typical": 6.88,
    "pictures": 16,
    "strong": 16,
-   "text": "اشتعلت الشعلة في محطة كهرباء (⁨Mesaieed QVC Power Station⁩‏) أكثر من المعتاد: رمز حريق في 16 صورة خلال 3 ساعات، منها 16 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "text": "اشتعلت الشعلة في مصفاة (⁨Qatar Petroleum - Oil Refinery⁩‏) أكثر من المعتاد: رمز حريق في 16 صورة خلال 3 ساعات، منها 16 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-49b7f90610-4912c5503fb9.mp4",
    "snap": "clips/flare-49b7f90610-4912c5503fb9.jpg",
    "clip_note": null
