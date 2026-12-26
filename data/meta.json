@@ -1,12 +1,12 @@
 {
- "generated": "2026-12-26T10:53:41Z",
- "scan_started": "2026-12-26T10:53:11Z",
- "scan_finished": "2026-12-26T10:53:41Z",
- "scan_duration_s": 29.4,
+ "generated": "2026-12-26T11:03:01Z",
+ "scan_started": "2026-12-26T11:00:41Z",
+ "scan_finished": "2026-12-26T11:03:01Z",
+ "scan_duration_s": 139.9,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 5,
+ "detections_this_run": 11,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,29 +294,29 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2026-12-26T10:30:00Z",
-   "checked": 10,
-   "missing": 0,
-   "pending": 46,
-   "pending_recent": 1,
-   "scan_complete": false,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2026-12-26T10:45:00Z",
-   "checked": 10,
+   "checked": 0,
    "missing": 0,
-   "pending": 0,
+   "pending": 16,
    "pending_recent": 0,
    "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2026-12-26T10:40:00Z",
+   "checked": 16,
+   "missing": 3,
+   "pending": 31,
+   "pending_recent": 3,
+   "scan_complete": false,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -331,38 +331,38 @@
    "waiting": 13,
    "candidates": 0,
    "spots": 0,
-   "last_checked": "2026-12-26T10:30:00Z",
+   "last_checked": "2026-12-26T10:40:00Z",
    "last_attempt": "2026-12-26T10:50:00Z",
    "daylight": true,
    "name": "كاشف رصد النهاري (Meteosat-12)",
    "ok": false,
-   "latest": "2026-12-26T10:30:00Z"
+   "latest": "2026-12-26T10:40:00Z"
   },
   "noaa": {
-   "read": 3,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2026-12-26T10:35:00Z",
+   "latest": "2026-12-26T10:36:24Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
   "firms": {
    "attempted": 4,
-   "completed": 4,
-   "failed": 0,
+   "completed": 3,
+   "failed": 1,
    "deferred": 0,
-   "ok": true,
+   "ok": false,
    "name": "الأقمار الأمريكية (ناسا)",
    "latest": "2026-12-26T08:43:00Z"
   },
   "recovery": {
    "enabled": true,
-   "checked": 1,
+   "checked": 2,
    "missing": 1,
    "deferred": 0,
-   "images_fetched": 1,
+   "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
    "pending": 2,
