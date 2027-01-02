@@ -2787,7 +2787,7 @@ function marksBox(v) {
 function markBox(v, note) {
   const n = v.grid.size, pts = notePoints(note), xs = pts.map(p => p.x / n), ys = pts.map(p => p.y / n);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, side: Math.max(x1 - x0, y1 - y0, 3 / n)};
+  return {x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, side: Math.max(x1 - x0, y1 - y0, 3 / n), round: note.kind === "circle"};
 }
 // how close the camera would go for the marks, before the pictures say how close they allow
 const zoomFor = (v, m) => Math.min(v.zoom * ZOOM_IN.most, ZOOM_IN.share / m.side);
@@ -2830,7 +2830,7 @@ function zoomIn(v, fr, ref, close, need, o, wide = null) {
     : {open, zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null, insets: []};
   if (o.inset) {
     const best = sharpestZoom(close, 1, 1) > 0 ? close : ref;
-    const marks = (v.notes || []).length > 1 ? v.notes.slice(0, 4).map(note => markBox(v, note)) : [m];
+    const marks = (v.notes || []).length > 1 ? v.notes.slice(0, 4).map(note => markBox(v, note)) : [{...m, round: ((v.notes || [])[0] || {}).kind === "circle"}];
     const many = marks.length > 1, s = !many ? ZOOM_IN.corner : marks.length === 2 ? 260 : 232;
     // the satellite pictures (the owner's choice «الحديثة», 14 Dec 2026): never enlarged more than half
     // as much again as in the film itself; the high-detail picture: never a map pixel more than 3 times
@@ -3213,7 +3213,7 @@ function drawRefFilm(g, look, state) {
     }
     const facts = lk.facts || [];                                // what the marks and the dates measure
     if (facts.length) {
-      const gap = 14, cw = (room - gap * (facts.length - 1)) / facts.length, top = Math.max(y + 34, 560);
+      const gap = 14, cw = (room - gap * (facts.length - 1)) / facts.length, top = Math.max(y + 34, 580);
       facts.forEach(([name, value], q) => {
         const x1 = R - q * (cw + gap), x0 = x1 - cw;
         g2.fillStyle = "rgba(255,255,255,.045)"; g2.fillRect(x0, top, cw, 92);
@@ -3223,7 +3223,7 @@ function drawRefFilm(g, look, state) {
       });
       y = top + 92;
     }
-    if (o.steps && lk.days) { const top = Math.max(y + 62, 700); steps(g2, lk, j, R, top, H - 126 - top, "column"); }
+    if (o.steps && lk.days) { const top = Math.max(y + 62, 736); steps(g2, lk, j, R, top, H - 126 - top, "column"); }
     if (o.brand) filmBrand(g2, lk, R, H - 64, 24, px);
     if (lk.duration) { g2.fillStyle = "rgba(255,255,255,.1)"; g2.fillRect(P.x + 3, H - 5, P.w - 3, 5); g2.fillStyle = cyan; const pw = (P.w - 3) * Math.min(1, t / lk.duration); g2.fillRect(P.x + P.w - pw, H - 5, pw, 5); }
   }
@@ -3266,7 +3266,11 @@ function insetOf(g, look, fr, push, cam, share, link, px, view = null, o = FILM_
   const at = (x, y) => [sx + S * (0.5 + (x - c.cx) * c.zoom), sy + S * (0.5 + (y - c.cy) * c.zoom)];
   const [bx0, by0] = at(m.x0, m.y0), [bx1, by1] = at(m.x1, m.y1);
   if (link > 0) {
-    const ex = cx < bx0 ? bx0 : cx > bx1 ? bx1 : (bx0 + bx1) / 2, ey = cy < by0 ? by0 : cy > by1 ? by1 : (by0 + by1) / 2;
+    let ex = cx < bx0 ? bx0 : cx > bx1 ? bx1 : (bx0 + bx1) / 2, ey = cy < by0 ? by0 : cy > by1 ? by1 : (by0 + by1) / 2;
+    if (m.round) {                                                // to the circle itself, not the corner of the box around it
+      const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2, far = Math.hypot(cx - mx, cy - my) || 1;
+      ex = mx + (cx - mx) / far * (bx1 - bx0) / 2; ey = my + (cy - my) / far * (by1 - by0) / 2;
+    }
     const fx = Math.min(Math.max(ex, x0), x0 + w), fy = Math.min(Math.max(ey, y0), y0 + w);
     g.save(); g.globalAlpha = a; g.strokeStyle = "rgba(255,255,255,.92)"; g.lineWidth = 1.6; g.shadowColor = "rgba(0,0,0,.8)"; g.shadowBlur = 5 * px;
     g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + (ex - fx) * link, fy + (ey - fy) * link); g.stroke();
