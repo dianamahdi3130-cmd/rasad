@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T16:39:41Z",
- "scan_started": "2027-01-02T16:38:49Z",
- "scan_finished": "2027-01-02T16:39:41Z",
- "scan_duration_s": 51.3,
+ "generated": "2027-01-02T16:47:28Z",
+ "scan_started": "2027-01-02T16:46:20Z",
+ "scan_finished": "2027-01-02T16:47:28Z",
+ "scan_duration_s": 68.2,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 2,
+ "detections_this_run": 40,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-02T16:30:00Z",
-   "checked": 0,
+   "latest": "2027-01-02T16:20:00Z",
+   "checked": 16,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2027-01-02T16:10:00Z",
-   "checked": 2,
+   "latest": "2027-01-02T16:30:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 8,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,7 +339,7 @@
    "latest": "2027-01-02T14:20:00Z"
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -381,7 +381,7 @@
    "lon": 48.2773,
    "label": "خزانات وقود في منطقة دارخوين",
    "first": "2027-01-02T00:00:00Z",
-   "last": "2027-01-02T16:10:00Z",
+   "last": "2027-01-02T16:20:00Z",
    "peak": 159.8,
    "typical": 37.88,
    "pictures": 18,
@@ -397,7 +397,7 @@
    "lon": 49.3906,
    "label": "محطة كهرباء (غاز) معمل شدقم للغاز الطبيعي",
    "first": "2027-01-02T04:30:00Z",
-   "last": "2027-01-02T16:10:00Z",
+   "last": "2027-01-02T16:20:00Z",
    "peak": 64.0,
    "typical": 19.38,
    "pictures": 18,
@@ -413,12 +413,12 @@
    "lon": 51.5417,
    "label": "منشأة غاز مسال رأسغاس للغاز الطبيعي المسال",
    "first": "2027-01-02T15:30:00Z",
-   "last": "2027-01-02T16:10:00Z",
+   "last": "2027-01-02T16:20:00Z",
    "peak": 65.3,
    "typical": 6.48,
-   "pictures": 8,
-   "strong": 6,
-   "text": "اشتعلت الشعلة في منشأة غاز مسال رأسغاس للغاز الطبيعي المسال أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 6 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "pictures": 9,
+   "strong": 7,
+   "text": "اشتعلت الشعلة في منشأة غاز مسال رأسغاس للغاز الطبيعي المسال أكثر من المعتاد: رمز حريق في 9 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-111f47bff8-09425449af50.mp4",
    "snap": "clips/flare-111f47bff8-09425449af50.jpg",
    "clip_note": null
@@ -429,8 +429,8 @@
    "lon": 52.9606,
    "label": "مصفاة پالایشگاه گاز پارسیان مُهر",
    "first": "2027-01-02T15:00:00Z",
-   "last": "2027-01-02T16:10:00Z",
-   "peak": 48.0,
+   "last": "2027-01-02T16:20:00Z",
+   "peak": 94.0,
    "typical": 2.36,
    "pictures": 15,
    "strong": 14,
