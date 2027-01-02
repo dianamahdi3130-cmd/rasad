@@ -1,0 +1,21 @@
+19:29:56 INFO 2027-01-02T16:00:00Z site_qatar: - {'sigma': 0.62, 'candidates': 1, 'rejected': {'glow of a stronger source nearby (flare)': 1}}
+19:29:56 INFO 2027-01-02T16:10:00Z site_qatar: - {'sigma': 0.65, 'candidates': 1, 'rejected': {'hot before (flare)': 1, 'glow of a stronger source nearby (flare)': 1}}
+19:29:56 INFO    SURGE 16:20 site_qatar 25.8826,51.5449 rise 174 glow 137 level 195 (hot before)
+19:29:56 INFO 2027-01-02T16:20:00Z site_qatar: - {'sigma': 0.54, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T16:20:00Z', 'lat': 25.8826, 'lon': 51.5449, 'rise': 174.0, 'glow': 137.0, 'level': 195.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:56 INFO    SURGE 16:30 site_qatar 25.8848,51.5449 rise 202 glow 112 level 221 (hot before)
+19:29:56 INFO 2027-01-02T16:30:00Z site_qatar: - {'sigma': 0.39, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T16:30:00Z', 'lat': 25.8848, 'lon': 51.5449, 'rise': 202.0, 'glow': 112.0, 'level': 221.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:56 INFO    SURGE 16:40 site_qatar 25.8848,51.5449 rise 185 glow 99 level 232 (hot before)
+19:29:56 INFO 2027-01-02T16:40:00Z site_qatar: - {'sigma': 0.39, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T16:40:00Z', 'lat': 25.8848, 'lon': 51.5449, 'rise': 185.0, 'glow': 99.0, 'level': 232.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:57 INFO    SURGE 16:50 site_qatar 25.8826,51.5424 rise 165 glow 89 level 188 (hot before)
+19:29:57 INFO 2027-01-02T16:50:00Z site_qatar: - {'sigma': 0.19, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T16:50:00Z', 'lat': 25.8826, 'lon': 51.5424, 'rise': 165.0, 'glow': 89.0, 'level': 188.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:57 INFO    SURGE 17:00 site_qatar 25.8848,51.5449 rise 131 glow 49 level 201 (hot before)
+19:29:57 INFO 2027-01-02T17:00:00Z site_qatar: - {'sigma': 0.12, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T17:00:00Z', 'lat': 25.8848, 'lon': 51.5449, 'rise': 131.0, 'glow': 49.0, 'level': 201.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:57 INFO 2027-01-02T17:10:00Z site_qatar: - {'sigma': 0.22, 'candidates': 2, 'rejected': {'hot before (flare)': 2}}
+19:29:57 INFO 2027-01-02T17:30:00Z site_qatar: - {'sigma': 0.15, 'candidates': 1, 'rejected': {'glow of a stronger source nearby (flare)': 1}}
+19:29:57 INFO    SURGE 17:40 site_qatar 25.8826,51.5548 rise 115 glow 64 level 196 (hot before)
+19:29:57 INFO 2027-01-02T17:40:00Z site_qatar: - {'sigma': 0.16, 'candidates': 1, 'rejected': {'hot before (flare)': 1}, 'surges': [{'t': '2027-01-02T17:40:00Z', 'lat': 25.8826, 'lon': 51.5548, 'rise': 115.0, 'glow': 64.0, 'level': 196.0, 'box': 'site_qatar', 'usual': 'hot before'}]}
+19:29:58 INFO 2027-01-02T18:00:00Z site_qatar: - {'sigma': 0.17, 'candidates': 1, 'rejected': {'hot before (flare)': 1}}
+19:29:58 INFO 2027-01-02T18:10:00Z site_qatar: - {'sigma': 0.17, 'candidates': 2, 'rejected': {'hot before (flare)': 1, 'glow of a stronger source nearby (flare)': 2}}
+19:29:58 INFO 2027-01-02T18:30:00Z site_qatar: - {'sigma': 0.37, 'candidates': 1, 'rejected': {'hot before (flare)': 1, 'glow of a stronger source nearby (flare)': 1}}
+
+0 spot(s), 0 place(s):
