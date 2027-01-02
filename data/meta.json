@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T00:16:37Z",
- "scan_started": "2027-01-02T00:16:11Z",
- "scan_finished": "2027-01-02T00:16:37Z",
- "scan_duration_s": 25.5,
- "scan_partial": false,
+ "generated": "2027-01-02T00:27:46Z",
+ "scan_started": "2027-01-02T00:27:00Z",
+ "scan_finished": "2027-01-02T00:27:46Z",
+ "scan_duration_s": 46.3,
+ "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 29,
+ "detections_this_run": 0,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,25 +294,25 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
-   "ok": true,
-   "latest": "2027-01-02T00:00:00Z",
-   "checked": 2,
-   "missing": 0,
-   "pending": 2,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-01T23:50:00Z",
-   "checked": 18,
+   "latest": "2027-01-02T00:10:00Z",
+   "checked": 20,
+   "missing": 20,
+   "pending": 32,
+   "pending_recent": 16,
+   "scan_complete": false,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
+   "ok": true,
+   "latest": "2027-01-02T00:15:00Z",
+   "checked": 0,
    "missing": 0,
-   "pending": 2,
+   "pending": 16,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2027-01-01T23:56:07Z",
+   "latest": "2027-01-01T23:58:58Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -375,6 +375,22 @@
  },
  "telegram": true,
  "flare_activity": [
+  {
+   "id": "flare-e4fe9dd562",
+   "lat": 30.7565,
+   "lon": 48.2773,
+   "label": "خزانات وقود في منطقة دارخوين",
+   "first": "2027-01-02T00:00:00Z",
+   "last": "2027-01-02T00:00:00Z",
+   "peak": 100.8,
+   "typical": 37.88,
+   "pictures": 17,
+   "strong": 3,
+   "text": "اشتعلت الشعلة في خزانات وقود في منطقة دارخوين أكثر من المعتاد: رمز حريق في 17 صورة خلال 3 ساعات، منها 3 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "clip": "clips/flare-e4fe9dd562-a243d9758171.mp4",
+   "snap": "clips/flare-e4fe9dd562-a243d9758171.jpg",
+   "clip_note": null
+  },
   {
    "id": "flare-025d674549",
    "lat": 30.273,
