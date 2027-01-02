@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T04:52:18Z",
- "scan_started": "2027-01-02T04:50:42Z",
- "scan_finished": "2027-01-02T04:52:18Z",
- "scan_duration_s": 96.2,
+ "generated": "2027-01-02T04:56:30Z",
+ "scan_started": "2027-01-02T04:55:44Z",
+ "scan_finished": "2027-01-02T04:56:30Z",
+ "scan_duration_s": 46.3,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 27,
+ "detections_this_run": 29,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -298,25 +298,25 @@
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2027-01-02T04:30:00Z",
-   "checked": 3,
+   "checked": 10,
    "missing": 0,
-   "pending": 0,
+   "pending": 6,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
    "latest": "2027-01-02T04:30:00Z",
-   "checked": 17,
+   "checked": 10,
    "missing": 0,
-   "pending": 0,
+   "pending": 6,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -359,13 +359,13 @@
   },
   "recovery": {
    "enabled": true,
-   "checked": 2,
-   "missing": 2,
+   "checked": 0,
+   "missing": 0,
    "deferred": 0,
-   "images_fetched": 2,
+   "images_fetched": 0,
    "images_reused": 0,
    "detections": 0,
-   "pending": 3,
+   "pending": 2,
    "targets": 1,
    "invalid_targets": 1,
    "historical": true,
@@ -403,8 +403,8 @@
    "pictures": 18,
    "strong": 3,
    "text": "اشتعلت الشعلة في محطة كهرباء (غاز) معمل شدقم للغاز الطبيعي أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 3 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": null,
-   "snap": null,
+   "clip": "clips/flare-84d3843ff6-cd7f6110deed.mp4",
+   "snap": "clips/flare-84d3843ff6-cd7f6110deed.jpg",
    "clip_note": null
   },
   {
