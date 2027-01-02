@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T01:43:36Z",
- "scan_started": "2027-01-02T01:42:42Z",
- "scan_finished": "2027-01-02T01:43:36Z",
- "scan_duration_s": 53.8,
+ "generated": "2027-01-02T01:52:53Z",
+ "scan_started": "2027-01-02T01:52:04Z",
+ "scan_finished": "2027-01-02T01:52:53Z",
+ "scan_duration_s": 48.9,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 34,
+ "detections_this_run": 1,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,26 +297,26 @@
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2027-01-02T01:30:00Z",
-   "checked": 10,
+   "latest": "2027-01-02T01:45:00Z",
+   "checked": 16,
    "missing": 0,
-   "pending": 4,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": false,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-02T01:20:00Z",
-   "checked": 10,
+   "latest": "2027-01-02T01:30:00Z",
+   "checked": 0,
    "missing": 0,
-   "pending": 4,
+   "pending": 0,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 1,
+   "read": 10,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2027-01-02T00:55:51Z",
+   "latest": "2027-01-02T01:35:42Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -355,14 +355,14 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2027-01-01T23:22:00Z"
+   "latest": "2027-01-01T23:56:00Z"
   },
   "recovery": {
    "enabled": true,
-   "checked": 1,
-   "missing": 1,
+   "checked": 2,
+   "missing": 2,
    "deferred": 0,
-   "images_fetched": 1,
+   "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
    "pending": 3,
@@ -379,14 +379,14 @@
    "id": "flare-e4fe9dd562",
    "lat": 30.7565,
    "lon": 48.2773,
-   "label": "مصفاة في منطقة دارخوين",
+   "label": "خزانات وقود في منطقة دارخوين",
    "first": "2027-01-02T00:00:00Z",
-   "last": "2027-01-02T01:20:00Z",
+   "last": "2027-01-02T01:30:00Z",
    "peak": 130.2,
    "typical": 37.88,
    "pictures": 18,
    "strong": 7,
-   "text": "اشتعلت الشعلة في مصفاة في منطقة دارخوين أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "text": "اشتعلت الشعلة في خزانات وقود في منطقة دارخوين أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-e4fe9dd562-a243d9758171.mp4",
    "snap": "clips/flare-e4fe9dd562-a243d9758171.jpg",
    "clip_note": null
