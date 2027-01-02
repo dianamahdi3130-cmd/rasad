@@ -439,10 +439,13 @@ const BLINK_STEP = 1.0;                                   // seconds a picture s
 // the view as framed, the camera goes in to the marks on the high-detail picture («push»), they draw
 // themselves there and pulse once («refmark», «refhold»), and it comes back out to the view («pull»)
 // while a close-up of the marked place fades in at a corner. `o.zoomIn` is set by the film itself, only
-// when going in is worth it (zoomIn in refLook); the dates follow as before.
+// when going in is worth it (zoomIn in refLook); the dates follow as before. Since 2 Jan 2027 a view the
+// owner had already zoomed in opens wide too (`o.wide`): the camera comes from the surroundings to the
+// view as framed (`o.bare`: no marks, it stops there; `o.stay`: the marks fill the view, no way back out).
 function refSteps(n, o = {}) {
   const k = FILM_SPEED[o.speed] || 1, move = o.wipe === "fade" ? "fade" : "sweep";
-  const steps = o.zoomIn ? [["ref", 0.6 * k, -1], ["push", 3.4 * k, -1], ["refmark", 1.0, -1], ["refhold", 1.0 * k, -1], ["pull", 1.6 * k, -1]]
+  const steps = o.zoomIn && o.bare ? [["ref", 0.9 * k, -1], ["push", 3.4 * k, -1], ["refhold", 1.2 * k, -1]]
+    : o.zoomIn ? [["ref", (o.wide ? 0.9 : 0.6) * k, -1], ["push", 3.4 * k, -1], ["refmark", 1.0, -1], ["refhold", 1.0 * k, -1], ["pull", (o.stay ? 0.4 : 1.6) * k, -1]]
     : [["ref", 3.2 * k, -1]];
   // the marks draw themselves in as soon as the newest picture is whole (the owner, 12 Dec 2026: «المربع
   // يظهر بالاخير لماذا»); the blink comes after them, the marks on the newest's turns only
@@ -1007,6 +1010,7 @@ function openViewer(o) {
     hot: {before: [], after: []}, hotKey: {before: "", after: ""}, hotSplit: null,
     tool: "", measure: null, area: null, probe: null, hover: null,
     ticks: store.get(KEYS.ticks, true) !== false, notes: [], draft: null, markText: "",
+    refOn: false, refPic: null, refBad: false, refRun: 0, refFilm: null,      // the high-detail picture under the marks (refShow)
     mark: Object.assign({kind: "rect", color: MARK_COLORS[0]}, store.get(KEYS.mark, {})),
     split: 0.5, zoom: 1, cx: 0.5, cy: 0.5, blinkOn: false, blinkTimer: 0, expand: false, more: 0,
     run: 0, gen: 0, session: new AbortController(), load: null, checked: false, busy: "", working: "", error: null,
@@ -1171,7 +1175,7 @@ function renderTools() {
   if (!box) return;
   const tool = (name, icon, label) => `<button class="ba-tool" type="button" data-act="tool" data-tool="${name}" aria-pressed="${v.tool === name}" aria-label="${label}" title="${label}">${icon}</button>`;
   box.innerHTML = tool("probe", ICON.probe, "فحص نقطة") + tool("measure", ICON.ruler, "قياس مسافة") + tool("area", ICON.area, "قياس مساحة")
-    + tool("mark", ICON.mark, "تعليم: مستطيل أو سهم")
+    + tool("mark", ICON.mark, "تعليم: مستطيل أو دائرة أو سهم")
     + `<button class="ba-tool" type="button" data-act="hires" aria-label="تفاصيل عالية الدقة" title="تفاصيل عالية الدقة (صورة الخريطة نحو نصف متر)">${ICON.hires}</button>`
     + `<button class="ba-tool" type="button" data-act="ticks" aria-pressed="${v.ticks}" aria-label="علامة الموقع" title="${v.ticks ? "إخفاء علامة الموقع" : "إظهار علامة الموقع"}">${ICON.ticks}</button>`
     + `<button class="ba-tool ba-zoom" type="button" data-act="zoom" data-dir="1" aria-label="تكبير" title="تكبير">${ICON.plus}</button>
@@ -1199,10 +1203,12 @@ function renderMeasure() {
   else if (v.tool === "mark") {
     const k = v.mark.kind;
     html = `<b class="ba-ro-k">تعليم</b>
-      <span class="ba-seg"><button type="button" data-act="mshape" data-kind="rect" aria-pressed="${k === "rect"}">مستطيل</button><button type="button" data-act="mshape" data-kind="arrow" aria-pressed="${k === "arrow"}">سهم</button></span>
+      <span class="ba-seg ba-markseg"><button type="button" data-act="mbase" data-ref="0" aria-pressed="${!v.refOn}">صورة القمر</button><button type="button" data-act="mbase" data-ref="1" aria-pressed="${!!v.refOn}">الصورة المرجعية</button></span>
+      <span class="ba-seg ba-markseg"><button type="button" data-act="mshape" data-kind="rect" aria-pressed="${k === "rect"}">مستطيل</button><button type="button" data-act="mshape" data-kind="circle" aria-pressed="${k === "circle"}">دائرة</button><button type="button" data-act="mshape" data-kind="arrow" aria-pressed="${k === "arrow"}">سهم</button></span>
       <span class="ba-colors">${MARK_COLORS.map(c => `<button type="button" class="ba-color" data-act="mcolor" data-color="${c}" aria-pressed="${v.mark.color === c}" aria-label="اللون" style="--c:${c}"></button>`).join("")}</span>
       <input class="ba-marktext" id="baMarkText" type="text" maxlength="60" autocomplete="off" placeholder="نص بجانب العلامة التالية (اختياري)" value="${esc(v.markText || "")}">
-      <span>${k === "rect" ? "اسحب على الصورة لرسم مستطيل" : "اسحب من ذيل السهم إلى رأسه"}</span>`
+      <span>${v.refOn && !v.refPic ? (v.refBad ? "تعذّر تحميل الصورة المرجعية هنا" : "جارٍ تحميل الصورة المرجعية…") : k === "rect" ? "اسحب على الصورة لرسم مستطيل" : k === "circle" ? "اسحب من وسط المكان إلى الخارج لرسم دائرة" : "اسحب من ذيل السهم إلى رأسه"}</span>`
+      + (v.refOn && v.refFilm ? `<button class="ba-btn primary" type="button" data-act="filmback">${v.notes.length ? "متابعة الفيديو" : "رجوع إلى الفيديو"}</button>` : "")
       + (v.notes.length ? `<button class="ba-btn" type="button" data-act="mundo">تراجع</button><button class="ba-btn" type="button" data-act="mclear">مسح الكل</button>` : "");
   }
   box.innerHTML = html;
@@ -1250,7 +1256,8 @@ async function start() {
   v.grid = I.makeGrid(v.lat, v.lon, v.half, pointsOf(v.half, v.lite));
   Object.assign(v, {passes: [], before: null, after: null, shown: {}, img: {before: new Map(), after: new Map()}, pair: null, job: null,
     hot: {before: [], after: []}, hotKey: {before: "", after: ""}, hotSplit: null,
-    checked: false, error: null, busy: "", working: "", more: 0, zoom: 1, cx: 0.5, cy: 0.5, measure: null, area: null, probe: null, hover: null});
+    checked: false, error: null, busy: "", working: "", more: 0, zoom: 1, cx: 0.5, cy: 0.5, measure: null, area: null, probe: null, hover: null,
+    refOn: false, refPic: null, refAsked: null, refFilm: null});
   renderMeasure(); renderTools(); renderPixel();
   veil("جارٍ البحث عن مرور القمر فوق الموقع…");
   renderDates(); renderStrip(); renderModes(); renderFind(); renderLegend(); paint();
@@ -1762,6 +1769,40 @@ function viewNow() {
   if (both && v.show === "single") f = v.focus === "after" ? 1 : 0;
   return {a, b, both, f, two: both && v.show === "side"};
 }
+// Marking on the high-detail picture (the owner, 2 Jan 2027: «عندما احدده من صور القمر الاوربي لا تكون
+// العلامة بالمكان الصح»: at 10 m a pixel a building is a dot). The map's picture of the part in view lies
+// over the satellite's, the marks are drawn on it with the same tools, and it is asked again, closer, as
+// the view moves. The marks are kept in latitude and longitude, so they hold on every picture.
+const place0 = tag => { tag.style.top = tag.style.right = tag.style.left = ""; };
+function refShow(on) {
+  const v = V;
+  if (!v.grid || !hasPicture()) return;
+  v.refOn = !!on; v.refPic = v.refOn ? v.refPic : null; v.refBad = false; v.refRun++;
+  if (!v.refOn) v.refFilm = null;
+  if (v.tool === "mark") renderMeasure();
+  paint();
+  if (v.refOn) loadRef();
+}
+async function loadRef() {
+  const v = V, run = ++v.refRun, st = el("#baStage"), part = viewWindow(v);
+  const side = Math.round(Math.max((st && st.clientWidth) || 720, (st && st.clientHeight) || 0) * Math.min(2, root.devicePixelRatio || 1));
+  const pic = await refImage(v, 20000, side, part);
+  if (V !== v || !v.refOn || run !== v.refRun) return;
+  if (pic) v.refPic = pic;
+  v.refBad = !pic; v.refAsked = part;
+  if (!v.refPic) toast("تعذّر تحميل الصورة المرجعية لهذا المكان. تأكد من الاتصال وحاول مرة أخرى.");
+  if (v.tool === "mark") renderMeasure();
+  paint();
+}
+// the view left the part in hand, or went much closer than it: the picture of the new view, once it rests
+function refreshRef() {
+  const v = V, w = v.refAsked, now = viewWindow(v);
+  if (!w || v.draft) return;
+  const out = now[0] < w[0] - 0.002 || now[1] < w[1] - 0.002 || now[2] > w[2] + 0.002 || now[3] > w[3] + 0.002;
+  if (!out && (now[2] - now[0]) > (w[2] - w[0]) * 0.72) return;
+  clearTimeout(v.refTimer);
+  v.refTimer = setTimeout(() => { if (V === v && v.refOn) loadRef(); }, 350);
+}
 function paint() {
   const v = V, cv = el("#baCanvas"), st = el("#baStage");
   if (!v || !cv) return;
@@ -1773,10 +1814,16 @@ function paint() {
   const {a, b, both, f} = now;
   const tagB = el("#baTagB"), tagA = el("#baTagA"), handle = el("#baHandle"), scale = el("#baScale");
   if (!a && !b) { tagA.hidden = tagB.hidden = handle.hidden = scale.hidden = true; return; }
-  const n = v.grid.size, panes = panesOf(v.show, size.w, size.h, both);
+  const refOn = v.refOn && v.refPic, n = v.grid.size, panes = panesOf(refOn ? "single" : v.show, size.w, size.h, both && !refOn);
   v.panes = panes;
   clampView();
-  drawPanes(g, panes, f, dpr, {a, b, W, H});
+  if (refOn) {                                                     // the high-detail picture, to mark the place on it
+    drawPanes(g, panes, a ? 1 : 0, dpr, {a, b, W, H, plain: true});      // the satellite's where it does not reach
+    drawPanes(g, panes, 0, dpr, {a: null, b: v.refPic, W, H, smooth: true, refB: true});
+    refreshRef();
+    tagB.hidden = handle.hidden = true; tagA.hidden = false; place0(tagA);
+    tagA.textContent = "الصورة المرجعية · أقدم، تاريخها غير محدد";
+  } else drawPanes(g, panes, f, dpr, {a, b, W, H});
   // labels, divider, scale
   const label = side => (both || v.show !== "single" ? (side === "before" ? "قبل · " : "بعد · ") : "") + dateAr(v.shown[side].pass.time);
   // a label sits in the top right corner of its pane; with one pane the stylesheet places the two
@@ -1785,16 +1832,17 @@ function paint() {
     tag.style.right = pane ? (size.w - pane.x - pane.w + 8) + "px" : "";
     tag.style.left = pane ? "auto" : "";
   };
-  if (panes.length === 2) {
+  if (refOn) { /* its label is set above */ }
+  else if (panes.length === 2) {
     tagB.hidden = tagA.hidden = false;
     place(tagB, panes[0]); place(tagA, panes[1]);
   } else {
     tagB.hidden = !b || f > 0.94; tagA.hidden = !a || f < 0.06;
     place(tagB, null); place(tagA, null);
   }
-  if (b) tagB.textContent = label("before");
-  if (a) tagA.textContent = label("after");
-  handle.hidden = !both || v.show !== "split";
+  if (b && !refOn) tagB.textContent = label("before");
+  if (a && !refOn) tagA.textContent = label("after");
+  handle.hidden = !both || v.show !== "split" || !!refOn;
   handle.style.left = (f * 100) + "%";
   handle.setAttribute("aria-valuenow", String(Math.round(f * 100)));
   const first = panes[0], bar = scaleBar(v.grid.res * n / (Math.max(first.w, first.h) * v.zoom), 110);
@@ -1894,6 +1942,8 @@ function drawTools(g, ox, oy, s, dpr, box) {
   if (v.hover && v.panes && v.panes.length === 2) cross(v.hover, "#fff", 6);       // the pointer, mirrored in the other pane
 }
 // a mark kept in latitude and longitude, so it stays on its place when the area moves or is resized
+// (a circle is kept by the corners of its box, so whatever asks where a mark is treats it as a rectangle)
+const isBox = note => note.kind !== "arrow";
 function notePoints(note) {
   const v = V;
   return [note.a, note.b].map(q => { const [x, y] = I.gridPixel(v.grid, q.lat, q.lon); return {x, y}; });
@@ -1905,7 +1955,9 @@ function drawNote(g, note, at, k, box) {
   g.save(); g.lineJoin = "round"; g.lineCap = "round";
   for (const [w, col] of [[3.2 * k, "rgba(0,0,0,.5)"], [1.4 * k, note.color]]) {             // thin (the owner's wish of 12 Dec 2026)
     g.lineWidth = w; g.strokeStyle = col; g.fillStyle = col;
-    if (note.kind === "rect") {
+    if (note.kind === "circle") {
+      g.beginPath(); g.ellipse((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.abs(q[0] - p[0]) / 2, Math.abs(q[1] - p[1]) / 2, 0, 0, 6.2832); g.stroke();
+    } else if (note.kind === "rect") {
       g.strokeRect(Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]));
     } else {
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
@@ -1926,7 +1978,7 @@ function noteLabel(g, note, p, q, k, box) {
   g.direction = "rtl"; g.textAlign = "center"; g.textBaseline = "middle";
   const w = g.measureText(note.label).width + 18 * k, h = 26 * k, gap = 7 * k;
   let x, y;
-  if (note.kind === "rect") {
+  if (isBox(note)) {
     const left = Math.min(p[0], q[0]), right = Math.max(p[0], q[0]);
     y = (p[1] + q[1]) / 2;
     x = !box || right + gap + w <= box.x + box.w || left - gap - w < box.x ? right + gap + w / 2 : left - gap - w / 2;
@@ -1943,8 +1995,8 @@ function noteLabel(g, note, p, q, k, box) {
   g.textBaseline = "alphabetic";
 }
 BA.resize = () => { if (V) paint(); };
-BA._film = {drawRefFilm, refLook, refNow: (budget, part) => refImage(V, budget, 0, part), logoPattern, marksBox: () => marksBox(V), closeWindow: () => closeWindow(V), camAt, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
-  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook, filmCanvas, filmNeed};     // for the tests: the reference film drawn on a stand-in canvas
+BA._film = {drawRefFilm, refLook, refNow: (budget, part) => refImage(V, budget, 0, part), logoPattern, marksBox: () => marksBox(V), closeWindow: () => closeWindow(V), openWindow: () => openWindow(V), pushSteps, refShow, camAt, filmScenes: (passes, say) => filmScenes(V, passes, null, say || (() => {})), filmPictures: scenes => filmPictures(V, scenes),
+  filmPasses: () => V.passes.filter(p => (V.filmKeys || []).includes(p.key)).sort((a, b) => a.time - b.time), filmFrame, filmLook, filmCanvas, filmNeed, filmPlan};     // for the tests: the reference film drawn on a stand-in canvas
 
 /* ---------- touch: drag the divider, pinch and pan, tap for the tool in hand ---------- */
 // The view may run a little past the pictures' edge (the map goes on there): let go past it and the
@@ -2004,8 +2056,9 @@ function bindStage() {
       const onHandle = !!e.target.closest("#baHandle"), now = viewNow(), both = now.both && V.show === "split";
       if (V.tool === "mark" && !onHandle && V.grid && hasPicture()) {        // a mark is drawn from where the finger lands
         const [lat, lon] = I.gridPoint(V.grid, ...Object.values(pointAt(e.clientX, e.clientY)));
+        drag = {from: pointAt(e.clientX, e.clientY)};
         V.draft = {kind: V.mark.kind, color: V.mark.color, a: {lat, lon}, b: {lat, lon}, ...(V.markText ? {label: V.markText} : {})};
-        drag = {mode: "mark", moved: false, far: 0};
+        drag = {mode: "mark", moved: false, far: 0, from: drag.from};
         return;
       }
       drag = {mode: both && (onHandle || (V.zoom <= 1.01 && !V.tool)) ? "split" : "pan", moved: false, far: 0, handle: onHandle};
@@ -2035,8 +2088,12 @@ function bindStage() {
       if (drag.far > 6) drag.moved = true;
       if (drag.mode === "split") splitTo(e);
       else if (drag.mode === "mark") {
-        const [lat, lon] = I.gridPoint(V.grid, ...Object.values(pointAt(e.clientX, e.clientY)));
-        V.draft.b = {lat, lon}; paint();
+        const p1 = pointAt(e.clientX, e.clientY), c = drag.from, at = (x, y) => { const [lat, lon] = I.gridPoint(V.grid, x, y); return {lat, lon}; };
+        if (V.draft.kind === "circle") {                            // from its middle outwards
+          const rad = Math.hypot(p1.x - c.x, p1.y - c.y);
+          V.draft.a = at(c.x - rad, c.y - rad); V.draft.b = at(c.x + rad, c.y + rad);
+        } else V.draft.b = at(p1.x, p1.y);
+        paint();
       } else {
         const {pane} = paneAt(e.clientX, e.clientY), side = Math.max(pane.w, pane.h);
         V.cx -= dx / (side * V.zoom); V.cy -= dy / (side * V.zoom); clampView(); paint();
@@ -2050,7 +2107,8 @@ function bindStage() {
       const now = Date.now(), tap = drag && !drag.moved && !drag.handle && e.type === "pointerup";
       if (drag && drag.mode === "mark") {                           // the mark is kept when it has a size
         const d = V.draft, [p, q] = d ? notePoints(d) : [{x: 0, y: 0}, {x: 0, y: 0}];
-        if (d && e.type === "pointerup" && Math.hypot(q.x - p.x, q.y - p.y) >= 3) { V.notes.push(d); renderMeasure(); }
+        // on the high-detail picture a mark may be as small as a building: less than a satellite pixel a side
+        if (d && e.type === "pointerup" && Math.hypot(q.x - p.x, q.y - p.y) >= (V.refOn ? 0.6 : 3)) { V.notes.push(d); renderMeasure(); }
         V.draft = null; drag = null; paint();
         return;
       }
@@ -2685,7 +2743,9 @@ function filmPictures(v, scenes) {
 // shows (`insetPic`): the satellite pictures of the chosen dates («sat», at first) or the high-detail one («ref»).
 const FILM_LOOK = {layout: "panel", wipe: "wipe", speed: "normal", mark: "rect",
   date: true, title: true, coords: true, scale: true, north: true, steps: true, blink: true, logo: true, push: true, inset: true, brand: true,
-  insetPic: "sat"};
+  insetPic: "sat", spot: true, dims: true, frame: true};
+// Since 2 Jan 2027 (the owner's «اكثر احترافية»): the surroundings dimmed while the camera is on the marks
+// (`spot`), the marks' size in metres (`dims`), thin corners around the picture (`frame`).
 function filmLook() { return Object.assign({}, FILM_LOOK, store.get(KEYS.film, {})); }
 // Where the picture and the words sit. «لوحة جانبية»: the picture whole on the left, as high as the
 // video, the words on a panel at its right. «صورة كاملة»: the picture fills a wide video (its top and
@@ -2753,16 +2813,21 @@ function sharpestZoom(pic, need, most) {
 // would gain little.
 // Marks too far apart for the camera to go in to all of them: it stays, and the close-ups come with the
 // first date (`still`).
-function zoomIn(v, fr, ref, close, need, o) {
-  const m = marksBox(v);
-  if (!m || !ref) return null;
+// A view already zoomed in (`wide`: the high-detail picture of the surroundings, openWindow) opens from
+// `open`, further out (2 Jan 2027, the owner: zoomed in on the place, the film lost its move in): to the
+// marks as above, or to the view itself when it has none or they fill it already.
+function zoomIn(v, fr, ref, close, need, o, wide = null) {
+  const m = marksBox(v), open = wide && ref ? openView(v) : null;
+  if (!ref) return null;
+  if (!m) return open ? {bare: true, open, zoom: v.zoom, cx: v.cx, cy: v.cy, box: null, focus: {x: 0.5, y: 0.5}, inset: null, insets: []} : null;
   const zoom = Math.min(zoomFor(v, m), Math.max(sharpestZoom(close, need, ZOOM_IN.blowUp), sharpestZoom(ref, need, ZOOM_IN.blowUp)));
-  const still = !(zoom >= v.zoom * ZOOM_IN.least);
+  const near = !(zoom >= v.zoom * ZOOM_IN.least), stay = near && !!open, still = near && !stay;
   if (still && !((v.notes || []).length > 1 && o.inset)) return null;
   const {S, sx, sy, pic} = fr, at = (x, y) => [sx + S * (0.5 + (x - v.cx) * v.zoom), sy + S * (0.5 + (y - v.cy) * v.zoom)];
   const focus = {x: (pic.x + pic.w / 2 - sx) / S, y: (pic.y + pic.h / 2 - sy) / S};      // the middle of what the film shows
   const push = still ? {still, zoom: v.zoom, cx: v.cx, cy: v.cy, box: m, focus, inset: null, insets: []}
-    : {zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null, insets: []};
+    : stay ? {stay, open, zoom: v.zoom, cx: v.cx, cy: v.cy, box: m, focus: {x: 0.5, y: 0.5}, inset: null, insets: []}
+    : {open, zoom, cx: m.cx, cy: m.cy, box: m, focus, inset: null, insets: []};
   if (o.inset) {
     const best = sharpestZoom(close, 1, 1) > 0 ? close : ref;
     const marks = (v.notes || []).length > 1 ? v.notes.slice(0, 4).map(note => markBox(v, note)) : [m];
@@ -2793,6 +2858,16 @@ function zoomIn(v, fr, ref, close, need, o) {
   }
   return still && !push.insets.length ? null : push;
 }
+// where a film of a view already zoomed in begins: the surroundings, about four times as wide as the view
+// (never wider than the area), kept inside the area; null for a view that is not zoomed in
+function openView(v) {
+  if (!v || !(v.zoom >= ZOOM_IN.least)) return null;
+  const m = marksBox(v), to = m ? Math.max(v.zoom, zoomFor(v, m)) : v.zoom, zoom = Math.max(1, v.zoom / 4, to / 16), half = 0.5 / zoom;
+  const inside = x => Math.min(1 - half, Math.max(half, x));
+  return zoom <= v.zoom / ZOOM_IN.least + 1e-9 ? {zoom, cx: inside(v.cx), cy: inside(v.cy)} : null;
+}
+// the part of the area that opening shows
+function openWindow(v) { const c = openView(v); return c ? viewWindow(c) : null; }
 // the camera on the way in (`mix` 0: the view as framed, 1: close to the marks): the zoom grows evenly
 // and the marks travel straight to the middle of what the film shows
 function camAt(v, push, mix) {
@@ -2805,23 +2880,44 @@ function camAt(v, push, mix) {
 function dayOf(pass, res) {
   if (!pass) return {label: "صورة عالية الدقة", big: "مرجعية أقدم", src: "Esri World Imagery · تاريخها غير محدد", ref: true};
   const landsat = pass.sensor === "landsat";
-  return {label: landsat ? "صورة القمر الأمريكي" : "صورة القمر الأوروبي", big: dateNum(pass.time), src: `${satName(pass)} · ${landsat ? 30 : Math.max(10, Math.round(res))} m`};
+  return {label: landsat ? "صورة القمر الأمريكي" : "صورة القمر الأوروبي", big: dateNum(pass.time).replace(/\b\d\b/g, "0$&"), src: `${satName(pass)} · ${landsat ? 30 : Math.max(10, Math.round(res))} m`};
 }
 // The pictures and the words of the reference film. `Q` is the stage side the film stands for.
 // `refClose`: the high-detail picture of the marks' place, closer (closeWindow), for the move in.
-function refLook(ref, pics, passes = [], o = filmLook(), refClose = null) {
+// `refWide`: the surroundings, for a view already zoomed in (openWindow).
+function refLook(ref, pics, passes = [], o = filmLook(), refClose = null, refWide = null) {
   const v = V, {ui, display} = looks(), year = new Date().getUTCFullYear();
-  const lat = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lat + v.notes[0].b.lat) / 2 : v.notes[0].b.lat) : v.grid.lat;
-  const lon = v.notes && v.notes[0] ? (v.notes[0].kind === "rect" ? (v.notes[0].a.lon + v.notes[0].b.lon) / 2 : v.notes[0].b.lon) : v.grid.lon;
+  const lat = v.notes && v.notes[0] ? (isBox(v.notes[0]) ? (v.notes[0].a.lat + v.notes[0].b.lat) / 2 : v.notes[0].b.lat) : v.grid.lat;
+  const lon = v.notes && v.notes[0] ? (isBox(v.notes[0]) ? (v.notes[0].a.lon + v.notes[0].b.lon) / 2 : v.notes[0].b.lon) : v.grid.lon;
   const frame = filmFrame(o.layout, o.layout === "wide" ? marksY(v) : null);
   refClose = feathered(refClose);                              // laid on the usual one without a seam
-  return {ui, display, ref, refClose, pics, Q: 520, o, frame,
-    push: o.push ? zoomIn(v, frame, ref, refClose, Math.round(frame.S * (frame.px || 1)), o) : null,
+  return {ui, display, ref, refClose, refWide, refSoft: refWide ? feathered(ref) : null, pics, Q: 520, o, frame,
+    push: o.push ? zoomIn(v, frame, ref, refClose, Math.round(frame.S * (frame.px || 1)), o, refWide) : null,
     title: v.filmTitle || titleOf(), where: `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}  ·  ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`,
     days: [dayOf(null), ...passes.map(p => dayOf(p, v.grid.res))],
+    facts: filmFacts(v, passes, o),
     span: v.grid.size * v.grid.res / Math.max(1, v.zoom || 1),          // ground metres across the picture's square
     credits: {ref: "Imagery © Esri, Maxar, Earthstar Geographics",
       sat: (passes.some(p => p && p.sensor === "landsat") ? "Landsat (USGS/NASA) · " : "") + "Contains modified Copernicus Sentinel data " + year}};
+}
+// The panel's measures: the first mark's size and area, and how long passed between the film's first and last
+// dates. Numbers only, never what they mean.
+function filmFacts(v, passes, o) {
+  const out = [], note = (v.notes || []).find(isBox);
+  if (o.dims && note) {
+    const [p, q] = notePoints(note), w = Math.abs(q.x - p.x) * v.grid.res, h = Math.abs(q.y - p.y) * v.grid.res;
+    out.push(["أبعاد العلامة", markSize(note, w, h)], ["مساحتها", areaText(w * h * (note.kind === "circle" ? Math.PI / 4 : 1) / 1e4)]);
+  }
+  if (o.date && passes.length > 1) {
+    const d = Math.round((passes[passes.length - 1].time - passes[0].time) / 864e5);
+    if (d > 0) out.push(["بين أول صورة وآخرها", d === 1 ? "يوم واحد" : d === 2 ? "يومان" : d <= 10 ? `${d} أيام` : `${d} يوماً`]);
+  }
+  return out;
+}
+// a mark's size on the ground: «120 × 80 m», a circle's width «Ø 90 m»
+function markSize(note, w, h) {
+  const say = m => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m >= 100 ? Math.round(m / 5) * 5 : Math.max(1, Math.round(m))} m`;
+  return note.kind === "circle" ? `Ø ${say(w)}` : `${say(w).replace(/ m$/, h < 1000 ? "" : " m")} × ${say(h)}`;
 }
 // The owner's marks on the newest picture: thin, drawn in along their outline (`grow` 0..1) with a soft
 // glow, then one quiet pulse (`pulse` 0..1); a rectangle whole or its four corners («زوايا»); their
@@ -2835,7 +2931,11 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520,
   for (const note of v.notes) {
     const [p, q] = notePoints(note).map(at);
     let paths;                                                  // the outline as runs of points
-    if (note.kind === "rect") {
+    if (note.kind === "circle") {
+      const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, rx = Math.abs(q[0] - p[0]) / 2, ry = Math.abs(q[1] - p[1]) / 2;
+      const arc = (from, to) => Array.from({length: 25}, (_, j) => { const w = (from + (to - from) * j / 24) * Math.PI / 180; return [mx + rx * Math.cos(w), my + ry * Math.sin(w)]; });
+      paths = style === "corners" ? [45, 135, 225, 315].map(w => arc(w - 26, w + 26)) : [[...arc(-90, 90), ...arc(90, 270).slice(1)]];
+    } else if (note.kind === "rect") {
       const x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
       if (style === "corners") {
         const c = Math.max(6 * k, Math.min(x1 - x0, y1 - y0) * 0.28);
@@ -2864,11 +2964,15 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520,
       trace(wide, note.color, 9 * k * px, note.color);          // the glow
       trace(wide, note.color, 3 * k * px, "rgba(0,0,0,.75)");   // the line itself, lifted off the ground
     }
-    if (note.kind !== "rect" && grow > 0.8) {                   // an arrow's head comes at the end of its line
+    if (note.kind === "arrow" && grow > 0.8) {                   // an arrow's head comes at the end of its line
       const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, ux = (q[0] - p[0]) / len, uy = (q[1] - p[1]) / len;
       const head = Math.min(len * 0.45, 14 * k), w2 = head * 0.6, bx = q[0] - ux * head, by = q[1] - uy * head;
       g.save(); g.globalAlpha = Math.min(1, (grow - 0.8) / 0.2) * alpha; g.fillStyle = note.color; g.shadowColor = "rgba(0,0,0,.75)"; g.shadowBlur = 3 * k * px;
       g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(bx - uy * w2, by + ux * w2); g.lineTo(bx + uy * w2, by - ux * w2); g.closePath(); g.fill(); g.restore();
+    }
+    if (note.kind === "circle" && pulse > 0 && pulse < 1) {
+      g.save(); g.globalAlpha = 0.65 * (1 - pulse) * alpha; g.strokeStyle = note.color; g.lineWidth = 1.1 * k;
+      g.beginPath(); g.ellipse((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.abs(q[0] - p[0]) / 2 + pulse * 16 * k, Math.abs(q[1] - p[1]) / 2 + pulse * 16 * k, 0, 0, 6.2832); g.stroke(); g.restore();
     }
     if (note.kind === "rect" && pulse > 0 && pulse < 1) {       // one quiet pulse once the outline is closed
       const d = pulse * 16 * k, x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
@@ -2877,6 +2981,48 @@ function filmMarks(g, S, sx, sy, Q, grow, pulse, style = "rect", k = 1080 / 520,
     }
     if (note.label && grow >= 1) { g.save(); g.globalAlpha = alpha; noteLabel(g, note, p, q, k, box); g.restore(); }
   }
+}
+// Everything but the marked places a little darker while the camera is on them (`share` 0..1); arrows point,
+// they do not enclose, so a film with only arrows is not dimmed
+function spotlight(g, fr, cam, share) {
+  const v = V, {S, sx, sy, pic} = fr, c = cam || v, n = v.grid.size, boxes = v.notes.filter(isBox);
+  if (!boxes.length || share <= 0) return;
+  const at = p => [sx + S * (0.5 + (p.x / n - c.cx) * c.zoom), sy + S * (0.5 + (p.y / n - c.cy) * c.zoom)];
+  const layer = spotlight.canvas || (spotlight.canvas = document.createElement("canvas"));
+  const drawn = JSON.stringify([c.cx, c.cy, c.zoom, pic, S, sx, sy, n, boxes.map(b => [b.kind, notePoints(b)])]);
+  if (spotlight.drawn === drawn) { g.save(); g.globalAlpha = share; g.drawImage(layer, pic.x, pic.y, pic.w, pic.h); g.restore(); return; }
+  spotlight.drawn = drawn;
+  layer.width = Math.round(pic.w / 2); layer.height = Math.round(pic.h / 2);      // half size: soft edges, and it stays quick
+  const s = layer.getContext("2d");
+  s.setTransform(0.5, 0, 0, 0.5, -pic.x / 2, -pic.y / 2);
+  s.globalCompositeOperation = "source-over"; s.fillStyle = "rgba(3,6,11,.46)"; s.fillRect(pic.x, pic.y, pic.w, pic.h);
+  s.globalCompositeOperation = "destination-out"; s.fillStyle = "#000"; s.shadowColor = "#000"; s.shadowBlur = 14;
+  for (const note of boxes) {
+    const [p, q] = notePoints(note).map(at), x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
+    s.beginPath();
+    if (note.kind === "circle") s.ellipse((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, 6.2832); else s.rect(x0, y0, x1 - x0, y1 - y0);
+    s.fill();
+  }
+  s.shadowBlur = 0;
+  g.save(); g.globalAlpha = share; g.drawImage(layer, pic.x, pic.y, pic.w, pic.h); g.restore();
+}
+// the marks' size on the ground under each
+function markSizes(g, look, fr, cam, share) {
+  const v = V, {S, sx, sy, pic} = fr, c = cam || v, n = v.grid.size;
+  if (share <= 0) return;
+  g.save(); g.globalAlpha = share; g.direction = "ltr"; g.textAlign = "center"; g.font = `700 20px ${look.display}`;
+  for (const note of v.notes.filter(isBox)) {
+    const [p, q] = notePoints(note), w = Math.abs(q.x - p.x) * v.grid.res, h = Math.abs(q.y - p.y) * v.grid.res;
+    const word = markSize(note, w, h);
+    const x = sx + S * (0.5 + ((p.x + q.x) / 2 / n - c.cx) * c.zoom), foot = pic.y + pic.h - (fr.panel ? 14 : 184);
+    let y = sy + S * (0.5 + (Math.max(p.y, q.y) / n - c.cy) * c.zoom) + 38;
+    if (y > foot) y = sy + S * (0.5 + (Math.min(p.y, q.y) / n - c.cy) * c.zoom) - 20;      // no room under it: over it
+    const half = g.measureText(word).width / 2 + 12;
+    if (y > foot || y < pic.y + 30 || x - half < pic.x || x + half > pic.x + pic.w) continue;
+    g.fillStyle = "rgba(6,9,14,.74)"; g.beginPath(); if (g.roundRect) g.roundRect(x - half, y - 23, half * 2, 32, 6); else g.rect(x - half, y - 23, half * 2, 32); g.fill();
+    g.fillStyle = "#f0f4fa"; g.fillText(word, x, y);
+  }
+  g.restore();
 }
 // a distance on the ground that reads well on a bar: 10 m ... 20 km
 const niceMetres = most => [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000].filter(m => m <= most).pop() || 10;
@@ -2907,10 +3053,11 @@ function drawRefFilm(g, look, state) {
   }
   // the camera: the view as framed, or on its way in to the marks and back out (the move in); the closer
   // picture of the marks comes over the usual one on the way in and goes on the way out
-  const push = look.push, closing = !!push && ["push", "refmark", "refhold", "pull"].includes(phase);
+  const push = look.push, closing = !!push && (["push", "refmark", "refhold", "pull"].includes(phase) || (phase === "ref" && !!push.open));
   const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  const cam = closing ? camAt(V, push, phase === "push" ? smooth(share) : phase === "pull" ? 1 - smooth(share) : 1) : null;
-  const closeAlpha = !closing || !look.refClose ? 0 : phase === "push" ? smooth(share / 0.4) : phase === "pull" ? 1 - smooth((share - 0.6) / 0.4) : 1;
+  const wayIn = phase === "ref" || phase === "push", mix = phase === "ref" ? 0 : phase === "push" ? smooth(share) : phase === "pull" ? 1 - smooth(share) : 1;
+  const cam = closing ? camAt((wayIn && push.open) || V, push, mix) : null;
+  const closeAlpha = !closing || !look.refClose || phase === "ref" ? 0 : phase === "push" ? smooth(share / 0.4) : phase === "pull" ? 1 - smooth((share - 0.6) / 0.4) : 1;
   const draw = (a, b, split2, alpha = 1) => {
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip(); g.globalAlpha = alpha;
     drawPanes(g, [{x: 0, y: 0, w: look.Q, h: look.Q, side: ""}], split2, S / look.Q,
@@ -2919,6 +3066,12 @@ function drawRefFilm(g, look, state) {
   };
   if (phase === "sweep") draw(on, under, f);
   else if (phase === "fade") { draw(null, under, 0); if (split > 0) draw(on, null, 1, split); }
+  else if (on === look.ref && closing && wayIn && push.open && look.refWide) {      // from the surroundings: each closer picture over the wider one
+    draw(null, look.refWide, 0); draw(null, look.refSoft || look.ref, 0);
+    const whole = smooth((mix - 0.6) / 0.4);
+    if (whole > 0) draw(null, look.ref, 0, whole);
+    if (closeAlpha > 0) draw(null, look.refClose, 0, smooth((mix - 0.35) / 0.4));
+  }
   else if (on === look.ref) { draw(null, look.ref, 0); if (closeAlpha > 0) draw(null, look.refClose, 0, closeAlpha); }
   else draw(on, null, 1);
   if (phase === "sweep" && f > 0 && f < 1) {                    // the divider: thin, lifted by a soft shadow
@@ -2929,10 +3082,17 @@ function drawRefFilm(g, look, state) {
   // the marks on the high-detail picture, close: drawn in, one pulse, kept on the way back out, and gone
   // as the first date comes over them
   const comes = phase === "sweep" || phase === "fade";
-  if (push && (phase === "refmark" || phase === "refhold" || phase === "pull" || (state.back && i === 0 && comes && share < 0.5))) {
+  if (o.spot && push && !push.bare && !push.still && ["refmark", "refhold", "pull"].includes(phase)) {
+    g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
+    spotlight(g, fr, cam, phase === "refmark" ? smooth(share) : phase === "pull" ? 1 - smooth(share) : 1);
+    g.restore();
+  }
+  if (push && !push.bare && (phase === "refmark" || phase === "refhold" || phase === "pull" || (state.back && i === 0 && comes && share < 0.5))) {
     g.save(); g.beginPath(); g.rect(pic.x, pic.y, pic.w, pic.h); g.clip();
     filmMarks(g, S, sx, sy, look.Q, phase === "refmark" ? 1 - (1 - share) ** 3 : 1, phase === "refhold" ? Math.min(1, share * length / 0.9) : 0,
       o.mark, k, px, cam, comes ? 1 - share * 2 : 1);
+    if (o.dims && ["refmark", "refhold", "pull"].includes(phase))
+      markSizes(g, look, fr, cam, phase === "refmark" ? Math.max(0, (share - 0.7) / 0.3) : phase === "pull" ? Math.max(0, 1 - share * 2.5) : 1);
     g.restore();
   }
   const marked = phase === "mark" || (state.after && (phase === "hold" || phase === "rest" || (phase === "blink" && shown === last)));
@@ -2956,12 +3116,19 @@ function drawRefFilm(g, look, state) {
       else if (phase === "fade") view = {on, under, alpha: split, day: shown + 1};
       else view = {on, day: shown + 1};
     }
-    const link = phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : push.still ? come : 1;
+    const pointed = phase === "pull" || i === last || i < 0;     // the line goes to the mark, so only while the mark is on the picture
+    const link = !pointed ? 0 : i === last && !marked && phase !== "pull" ? 0 : phase === "pull" ? Math.min(1, Math.max(0, (share - 0.6) / 0.4)) : push.still ? come : 1;
     for (const R of push.insets) insetOf(g, look, fr, push, cam, come, link, px, view, o, R);
   }
   // on the picture: a north arrow, a distance bar, and (without the panel) the date tag and the lower band
   const day = look.days ? look.days[shown + 1] : null;
   g.save(); g.shadowColor = "rgba(0,0,0,.7)"; g.shadowBlur = 6 * px;
+  if (o.frame && fr.panel) {                                                // thin corners around the picture
+    const e = 12, len = 34, xs = [pic.x + e, pic.x + pic.w - e], ys = [pic.y + e, pic.y + pic.h - e];
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5; g.lineCap = "butt"; g.lineJoin = "miter"; g.beginPath();
+    for (const [x, dx] of [[xs[0], 1], [xs[1], -1]]) for (const [y, dy] of [[ys[0], 1], [ys[1], -1]]) { g.moveTo(x + dx * len, y); g.lineTo(x, y); g.lineTo(x, y + dy * len); }
+    g.stroke();
+  }
   if (o.north) {
     const cx = pic.x + 52, cy = pic.y + 56;
     g.fillStyle = "rgba(6,9,14,.62)"; g.beginPath(); g.arc(cx, cy, 30, 0, 6.2832); g.fill();
@@ -3000,6 +3167,7 @@ function drawRefFilm(g, look, state) {
     if (o.steps && look.days) steps(g, look, shown, pic.x + 40, top + 140, Math.min(pic.w * 0.42, 120 * look.days.length), "row");
   }
   if (fr.panel) panel(g, look, fr.panel, shown, day);
+  if (!fr.panel && look.duration) { g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(pic.x, pic.y + pic.h - 4, pic.w, 4); g.fillStyle = cyan; g.fillRect(pic.x, pic.y + pic.h - 4, pic.w * Math.min(1, t / look.duration), 4); }
   // the credit the pictures' licences ask for, small, at the foot on the left (the owner did not want it at
   // the bottom right, 13 Dec 2026; the licences ask for it, so it stays)
   const credit = look.credits && (shown < 0 ? look.credits.ref : look.credits.sat);
@@ -3013,25 +3181,51 @@ function drawRefFilm(g, look, state) {
   // (its name, its date big, its source) and the film's steps
   function panel(g2, lk, P, j, d) {
     const grad = g2.createLinearGradient(P.x, 0, P.x + P.w, 0);
-    grad.addColorStop(0, "#070b12"); grad.addColorStop(1, "#0c1322");
+    grad.addColorStop(0, "#060a11"); grad.addColorStop(1, "#0d1526");
     g2.fillStyle = grad; g2.fillRect(P.x, P.y, P.w, P.h);
+    g2.fillStyle = "rgba(120,170,220,.045)";                     // a fine grid, barely there
+    for (let x = P.x + 60; x < P.x + P.w; x += 60) g2.fillRect(x, P.y, 1, P.h);
+    for (let y = P.y + 60; y < P.y + P.h; y += 60) g2.fillRect(P.x, y, P.w, 1);
     g2.fillStyle = "rgba(64,214,236,.7)"; g2.fillRect(P.x, 0, 3, P.h);
     const R = P.x + P.w - 64, L = P.x + 64, room = P.w - 128;
-    let y = 96;                                                  // no logo here: the owner adds his own (12 Dec 2026)
+    let y = 84;                                                  // no logo here: the owner adds his own (12 Dec 2026)
     if (o.title && lk.title) {
-      g2.font = `800 44px ${lk.display}`; g2.direction = "rtl";
-      for (const ln of wrapWords(g2, lk.title, room).slice(0, 2)) { y += 54; text(ln.text, R, y, `800 44px ${lk.display}`, white); }
-      y += 14;
+      const plain = /^[\d\s.,+-]+$/.test(lk.title);              // a place without a name: its coordinates, left to right
+      g2.font = `800 50px ${lk.display}`; g2.direction = "rtl";
+      for (const ln of wrapWords(g2, lk.title, room).slice(0, 2)) { y += 60; text(ln.text.replace(/\s*[·|،-]\s*$/, ""), R, y, `800 50px ${lk.display}`, white, "right", plain ? "ltr" : "rtl"); }
+      y += 12;
     }
     if (o.coords) { y += 42; text(lk.where, R, y, `600 24px ${lk.display}`, dim, "right", "ltr"); }
-    y += 40; g2.fillStyle = "rgba(255,255,255,.09)"; g2.fillRect(L, y, room, 1);
-    if (d) {
-      y += 70; text(d.label, R, y, `800 36px ${lk.display}`, cyan);
-      if (o.date) { y += 100; text(d.big, R, y, d.ref ? `800 58px ${lk.display}` : `700 92px ${lk.display}`, white, "right", d.ref ? "rtl" : "ltr"); }
+    y += 38; g2.fillStyle = "rgba(255,255,255,.1)"; g2.fillRect(L, y, room, 1); g2.fillStyle = cyan; g2.fillRect(R - 72, y - 1, 72, 3);
+    if (d) {                                                     // the picture on now: it gives way softly to the next
+      g2.save(); g2.globalAlpha = phase === "sweep" || phase === "fade" ? Math.min(1, Math.abs(split - 0.5) * 5) : 1;
+      y += 46;
+      g2.font = `700 25px ${lk.display}`; g2.direction = "rtl";
+      const w = g2.measureText(d.label).width + 62;
+      g2.fillStyle = d.ref ? "rgba(255,255,255,.08)" : "rgba(64,214,236,.14)";
+      g2.beginPath(); if (g2.roundRect) g2.roundRect(R - w, y, w, 48, 24); else g2.rect(R - w, y, w, 48); g2.fill();
+      g2.fillStyle = d.ref ? "#c9d3e2" : cyan; g2.beginPath(); g2.arc(R - 24, y + 24, 6, 0, 6.2832); g2.fill();
+      text(d.label, R - 42, y + 33, `700 25px ${lk.display}`, d.ref ? "#dfe6f0" : cyan);
+      y += 48;
+      if (o.date) { y += d.ref ? 86 : 108; text(d.big, R, y, d.ref ? `800 60px ${lk.display}` : `700 98px ${lk.display}`, white, "right", d.ref ? "rtl" : "ltr"); }
       y += 46; text(d.src, R, y, `500 22px ${lk.display}`, dim, "right", "ltr");
+      g2.restore();
     }
-    if (o.steps && lk.days) steps(g2, lk, j, R, Math.max(y + 70, 700), H - 110 - Math.max(y + 70, 700), "column");
+    const facts = lk.facts || [];                                // what the marks and the dates measure
+    if (facts.length) {
+      const gap = 14, cw = (room - gap * (facts.length - 1)) / facts.length, top = Math.max(y + 34, 560);
+      facts.forEach(([name, value], q) => {
+        const x1 = R - q * (cw + gap), x0 = x1 - cw;
+        g2.fillStyle = "rgba(255,255,255,.045)"; g2.fillRect(x0, top, cw, 92);
+        g2.fillStyle = "rgba(64,214,236,.75)"; g2.fillRect(x1 - 3, top, 3, 92);
+        text(name, x1 - 20, top + 34, `600 19px ${lk.display}`, dim);
+        text(value, x1 - 20, top + 72, `800 ${value.length > 13 ? 23 : 28}px ${lk.display}`, white, "right", /[\u0600-\u06ff]/.test(value) ? "rtl" : "ltr");
+      });
+      y = top + 92;
+    }
+    if (o.steps && lk.days) { const top = Math.max(y + 62, 700); steps(g2, lk, j, R, top, H - 126 - top, "column"); }
     if (o.brand) filmBrand(g2, lk, R, H - 64, 24, px);
+    if (lk.duration) { g2.fillStyle = "rgba(255,255,255,.1)"; g2.fillRect(P.x + 3, H - 5, P.w - 3, 5); g2.fillStyle = cyan; const pw = (P.w - 3) * Math.min(1, t / lk.duration); g2.fillRect(P.x + P.w - pw, H - 5, pw, 5); }
   }
   // the film's steps: the high-detail picture and each date, the one on now lit, those before it white
   function steps(g2, lk, j, x, y, room, way) {
@@ -3039,6 +3233,7 @@ function drawRefFilm(g, look, state) {
     if (way === "column") {
       const gap = Math.min(54, room / Math.max(1, n - 1 || 1));
       g2.fillStyle = "rgba(255,255,255,.14)"; g2.fillRect(x - 9, y, 2, gap * (n - 1));
+      g2.fillStyle = "rgba(64,214,236,.8)"; g2.fillRect(x - 9, y, 2, gap * Math.max(0, j + 1));      // the way so far
       days.forEach((d, m) => {
         const yy = y + m * gap, now = m === j + 1, done = m < j + 1;
         g2.fillStyle = now ? cyan : done ? "rgba(240,244,250,.7)" : "rgba(138,151,170,.45)";
@@ -3189,12 +3384,15 @@ async function latinFont() {
       new Promise(r => setTimeout(r, 2500))]);
   } catch (e) { /* the app's own letters */ }
 }
+// what the film's steps need to know of its move in
+function pushSteps(p) { return {zoomIn: !!(p && !p.still), bare: !!(p && p.bare), wide: !!(p && p.open), stay: !!(p && p.stay && !p.insets.length)}; }
 async function recordRefFilm(canvas, type, film, onProgress, cancelled) {
   const g = canvas.getContext("2d");
   await fontsReady();
-  const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o, film.refClose), logo: await logoImage()};
+  const o = film.o || filmLook(), look = {...refLook(film.ref, film.pics, film.passes, o, film.refClose, film.refWide), logo: await logoImage()};
   if (o.brand) await latinFont();
-  const plan = filmPlan("ref", film.pics.length, {...o, zoomIn: !!(look.push && !look.push.still)});
+  const plan = filmPlan("ref", film.pics.length, {...o, ...pushSteps(look.push)});
+  look.duration = plan.duration;                               // the thin line of the film's own time at its foot
   const timed = {duration: plan.duration, at: t => Object.assign(plan.at(t), {t})};      // the logo drifts with the film's own clock
   return recordPlan(canvas, type, timed, state => drawRefFilm(g, look, state), onProgress, cancelled, filmBitrate(canvas.width, canvas.height));
 }
@@ -3235,12 +3433,13 @@ async function takeFilm() {
           <label>الشكل</label>${seg("layout", [["panel", "لوحة جانبية"], ["wide", "صورة كاملة عريضة"], ["square", "مربع"]])}
           <label>الانتقال بين الصور</label>${seg("wipe", [["wipe", "فاصل متحرك"], ["fade", "تلاشٍ"]])}
           <label>السرعة</label>${seg("speed", [["calm", "هادئة"], ["normal", "عادية"], ["fast", "سريعة"]])}
-          <label>العلامة</label>${seg("mark", [["rect", "مستطيل رفيع"], ["corners", "زوايا"]])}
+          <label>العلامة</label>${seg("mark", [["rect", "خط كامل رفيع"], ["corners", "زوايا"]])}
+          <button class="btn ba-btn" type="button" id="filmMark">⌖ حدّد المكان على الصورة المرجعية (مربع أو دائرة)</button>
           <label>الصورة المكبّرة في الزاوية</label>${seg("insetPic", [["sat", "الحديثة (صور القمر)"], ["ref", "المرجعية (عالية الدقة)"]])}
           <label>ما يظهر في الفيديو</label>
-          <div class="ba-ftogs">${tog("push", "تقريب على العلامة")}${tog("inset", "صورة مقرّبة في الزاوية")}${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}${tog("brand", "اسم القناة ALFAQAAR313")}</div>
+          <div class="ba-ftogs">${tog("push", "تقريب على العلامة")}${tog("inset", "صورة مقرّبة في الزاوية")}${tog("spot", "تعتيم ما حول العلامة")}${tog("dims", "أبعاد العلامة بالمتر")}${tog("frame", "إطار الزوايا")}${tog("date", "التاريخ")}${tog("title", "اسم الموقع")}${tog("coords", "الإحداثيات")}${tog("steps", "شريط التواريخ")}${tog("north", "سهم الشمال")}${tog("scale", "مقياس المسافة")}${tog("blink", "وميض قبل وبعد")}${tog("logo", "شعار القناة")}${tog("brand", "اسم القناة ALFAQAAR313")}</div>
         </div>
-        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، وإن رسمت علامة تقترب الكاميرا منها وتُرسم عليها، ثم تعود وتبقى صورة مكبّرة لها في الزاوية: «الحديثة» تعرض صورة القمر بكل تاريخ تختاره، و«المرجعية» تعرض الصورة عالية الدقة. بعدها الصور التي تختارها من الأقدم إلى الأحدث، والعلامة على الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر. صور القمر دقتها 10 أمتار: تكبيرها لا يُظهر تفاصيل أكثر مما التقطه القمر.</p>
+        <p class="ba-ro-note">تظهر الصورة عالية الدقة كاملة، وإن كنت قد كبّرت المكان يبدأ الفيديو من المحيط ويقترب إليه، وإن رسمت علامة تقترب الكاميرا منها وتُرسم عليها (الأدق أن ترسمها على الصورة المرجعية)، ثم تعود وتبقى صورة مكبّرة لها في الزاوية: «الحديثة» تعرض صورة القمر بكل تاريخ تختاره، و«المرجعية» تعرض الصورة عالية الدقة. بعدها الصور التي تختارها من الأقدم إلى الأحدث، والعلامة على الأحدث، ثم وميض بين آخر تاريخين إن اخترته واخترت تاريخين أو أكثر. صور القمر دقتها 10 أمتار: تكبيرها لا يُظهر تفاصيل أكثر مما التقطه القمر.</p>
       </div>
       <div class="actions">${btn("filmGo", "سجّل الفيديو", true)}${btn("shotClose", "إلغاء")}</div></form>`;
     box.hidden = false;
@@ -3259,6 +3458,13 @@ async function takeFilm() {
       o[group.dataset.set] = b.dataset.val;
       for (const x of group.querySelectorAll ? group.querySelectorAll("[data-val]") : []) x.setAttribute("aria-pressed", String(x === b));
     });
+    const mk = el("#filmMark");
+    if (mk) mk.onclick = () => {                                 // to the high-detail picture to mark the place, then back here
+      const words = String((el("#filmTitle") || {}).value || "").trim();
+      if (words) v.filmTitle = words;
+      v.filmKind = "ref"; v.filmKeys = [...chosen]; store.set(KEYS.film, o);
+      res("mark");
+    };
     el("#filmKindCompare").onclick = () => { if (both) pick("compare"); };
     el("#filmKindRef").onclick = () => pick("ref");
     el("#filmDays").addEventListener("click", e => {
@@ -3278,6 +3484,14 @@ async function takeFilm() {
     el("#shotClose").onclick = () => res(false);
   });
   if (!named || V !== v) { close(); return; }
+  if (named === "mark") {
+    close();
+    const back = {zoom: v.zoom, cx: v.cx, cy: v.cy};             // the film keeps the framing he had before marking
+    if (v.mark.kind === "arrow") v.mark.kind = "rect";
+    if (v.tool !== "mark") setTool("mark");
+    refShow(true); v.refFilm = back; renderMeasure();
+    return;
+  }
   const typed = String((el("#filmTitle") || {}).value || "").trim();
   v.filmTitle = typed || titleOf();
   rememberName(v, typed);
@@ -3304,13 +3518,22 @@ async function takeFilm() {
       refClose = await refImage(v, 20000, 2 * filmNeed(o.layout), part);
       if (stop || box.hidden || V !== v) return;
     }
+    // a view already zoomed in: its surroundings, for the way in (without them the film opens on the view)
+    let refWide = null;
+    const around = o.push ? openWindow(v) : null;
+    if (around) {
+      const st = el("#filmStatus");
+      if (st) st.textContent = "جارٍ تحميل صورة المحيط…";
+      refWide = await refImage(v, 15000, 0, around);
+      if (stop || box.hidden || V !== v) return;
+    }
     let scenes = null;
     try {
       scenes = await filmScenes(v, passes, ctl && ctl.signal, (i, n) => { const st = el("#filmStatus"); if (st) st.textContent = `جارٍ تحميل صورة القمر ${i + 1} من ${n}…`; });
     } catch (e) { scenes = null; }
     if (stop || box.hidden || V !== v) return;
     if (!scenes) { failed("تعذّر تحميل صور القمر المختارة. تأكد من الاتصال وحاول مرة أخرى."); return; }
-    film = {ref, refClose, pics: filmPictures(v, scenes), passes, o};
+    film = {ref, refClose, refWide, pics: filmPictures(v, scenes), passes, o};
   }
   const fz = kind === "ref" ? filmCanvas(filmFrame(o.layout)) : filmSize();
   box.innerHTML = `<canvas id="filmCanvas" width="${fz.CW}" height="${fz.CH}" aria-label="الفيديو أثناء التسجيل"></canvas>
@@ -3404,10 +3627,12 @@ function onClick(e) {
   else if (act === "tool") setTool(t.dataset.tool);
   else if (act === "ticks") { v.ticks = !v.ticks; store.set(KEYS.ticks, v.ticks); renderTools(); paint(); }
   else if (act === "mshape" || act === "mcolor") {
-    if (act === "mshape") v.mark.kind = t.dataset.kind === "arrow" ? "arrow" : "rect";
+    if (act === "mshape") v.mark.kind = ["arrow", "circle"].includes(t.dataset.kind) ? t.dataset.kind : "rect";
     else if (MARK_COLORS.includes(t.dataset.color)) v.mark.color = t.dataset.color;
     store.set(KEYS.mark, v.mark); renderMeasure();
   }
+  else if (act === "mbase") refShow(t.dataset.ref === "1");
+  else if (act === "filmback") { const was = v.refFilm; refShow(false); if (was) Object.assign(v, was); setTool(""); takeFilm(); }
   else if (act === "mundo") { v.notes.pop(); renderMeasure(); paint(); }
   else if (act === "mclear") { v.notes = []; renderMeasure(); paint(); }
   else if (act === "hires") BA.hires(v);
@@ -3438,7 +3663,7 @@ function regrid() {
   v.grid = I.makeGrid(v.lat, v.lon, v.half, pointsOf(v.half, v.lite));
   v.grid.sky = sky;                                  // the sky was judged over the same box: nothing to check again
   Object.assign(v, {shown: {}, img: {before: new Map(), after: new Map()}, pair: null, job: null, working: "", hot: {before: [], after: []}, hotKey: {before: "", after: ""},
-    zoom: 1, cx: 0.5, cy: 0.5, measure: null, area: null, probe: null});
+    zoom: 1, cx: 0.5, cy: 0.5, measure: null, area: null, probe: null, refOn: false, refPic: null, refAsked: null, refFilm: null});
   renderMeasure(); renderPixel();
   loadPair();
 }
@@ -3584,6 +3809,8 @@ body.ba-home .leaflet-container{cursor:crosshair}
 .ba-seg button+button{border-inline-start:1px solid var(--l)}
 .ba-seg button[aria-pressed="true"]{background:var(--f);color:var(--b);font-weight:600}
 .ba-seg svg{width:18px;height:18px}
+.ba-markseg{flex:1 1 230px;min-width:0}
+.ba-markseg button{flex:1 1 auto;white-space:nowrap;padding:6px 10px}
 .ba-pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding:1px 14px}
 .ba-pills::-webkit-scrollbar{display:none}
 .ba-pill{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:5px 12px;border:1px solid var(--l);border-radius:999px;background:var(--s);color:var(--f);font-size:13.5px;line-height:1.3;white-space:nowrap}

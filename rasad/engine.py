@@ -157,7 +157,9 @@ DEFAULTS = {
              # New measurements may arrive before their pictures: retry refreshed clips later.
              "refresh_retry_min": 10},
     # The before/after Sentinel-2 picture sent under an alert once a clear pass comes (satpic.py).
-    "satpic": {"enabled": True, "max_days": 12, "retry_hours": 3, "half_km": 2, "approx_half_km": 3,
+    # The archive holds a pass 3-5 hours after it: asked every quarter of an hour (one small search), it
+    # is in the channel minutes after that (it was asked every 3 hours until 2 Jan 2027).
+    "satpic": {"enabled": True, "max_days": 12, "retry_hours": 0.25, "half_km": 2, "approx_half_km": 3,
                "lookback_days": 75, "job_budget_s": 170, "sea": False,
                # at sea: a pass while it burns, kept for the app in silence (on in config.yaml)
                "sea_app": False, "sea_max_days": 2, "sea_half_km": 4},

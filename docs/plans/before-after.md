@@ -320,3 +320,21 @@ professional features and settings. The square of the morning stays as one of th
 - **Checked** in a real browser over Samtah (20 Nov, 30 Nov, 10 Dec, the panel, the blink): MP4
   1920 × 1080, 18.8 s.
 
+### 2 Jan 2027: marks on the high-detail picture, circles, the move in for a zoomed view, a richer look
+
+The owner: marks put on the Sentinel-2 picture land beside the place (10 m points), a film made from a view he
+had already zoomed in did not show the camera going in, and the template should look more professional.
+
+- **Marking on the high-detail picture.** The mark tool has two bases, «صورة القمر» and «الصورة المرجعية»
+  (`v.refOn`, `loadRef`, `refreshRef`); the film's form opens the second one directly («حدّد المكان على الصورة
+  المرجعية», `#filmMark`) and «متابعة الفيديو» brings the form back with the framing as it was. A mark is kept in
+  lat/lon, so it sits on the same ground on every picture.
+- **Circle.** `note.kind "circle"`, drawn from its middle outwards, kept by the box around it (`isBox`).
+- **A zoomed view.** The film opens on the surroundings (`openView`, `openWindow`, a wider picture `refWide`) and
+  goes in to the view he framed, with marks or without (`bare`); marks that fill the view keep it (`stay`).
+- **The look.** While the marks are drawn the rest of the picture is dimmed (`spotlight`, `o.spot`), their size on
+  the ground is written by them («Ø 180 m», «120 × 80 m», `markSizes`, `o.dims`), the side panel has the title,
+  the picture's label and date, three facts (`filmFacts`: the mark's size, its area, the days between the first
+  and last dates), the steps and a thin line of the film's time. Dates have two digits. The line of the close-up
+  shows only while its mark is on the picture. Each can be switched off in the film's settings.
+- The film reads the same pictures as before plus one (the wider one) when the view is zoomed. No cause word.

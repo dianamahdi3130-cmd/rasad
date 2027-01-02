@@ -328,7 +328,7 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(self.work("2026-11-03T00:00:00Z"), self.inc["id"])
         self.assertIsNone(satpic.collect(self.cfg, self.inc, T("2026-11-03T00:00:00Z")))
         calls = len(self.fake.calls)
-        self.assertIsNone(self.work("2026-11-03T01:00:00Z"), "not tried again before three hours")
+        self.assertIsNone(self.work("2026-11-03T00:10:00Z"), "not tried again before a quarter of an hour")
         self.assertEqual(len(self.fake.calls), calls)
         # 10 November: the pass of the 9th is clear
         self.assertEqual(self.work("2026-11-10T00:00:00Z"), self.inc["id"])
@@ -348,9 +348,28 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(satpic.facts(self.inc, res), {"before": "2026-10-05", "after": "2026-11-09",
                                                       "area_ha": round(res["area_ha"], 2), "quiet": False})
         self.assertIsNone(self.work("2026-11-10T06:00:00Z"), "a finished picture is not made again")
-        # a later sighting of the same fire asks for a later picture: the old result no longer fits
+        # a later sighting of the same fire keeps its picture, and the text says it was taken between the two
         moved = dict(self.inc, last="2026-11-09T09:00:00Z")
-        self.assertIsNone(satpic.collect(self.cfg, moved, T("2026-11-10T00:00:00Z")))
+        self.assertIsNotNone(satpic.collect(self.cfg, moved, T("2026-11-10T00:00:00Z")))
+        self.assertIn("التُقطت صورة «بعد» بين أول رصد للحرارة وآخر رصد لها.", satpic.caption(moved, res, self.cfg))
+
+    def test_a_fire_that_burns_on_for_days_gets_the_first_clear_pass_over_it(self):
+        """2 Jan 2027: only a pass after the last sighting counted, so heat seen daily lost every pass."""
+        satpic.request(self.cfg, self.inc, T("2026-10-28T12:10:00Z"))
+        burning = dict(self.inc, last="2026-11-10T00:00:00Z")
+        satpic.request(self.cfg, burning, T("2026-11-10T00:10:00Z"))
+        job = load_json(next((satpic.queue_dir(self.cfg) / "jobs").glob("*.json")), {})
+        self.assertEqual((job["last"], job["created_at"]), (burning["last"], "2026-10-28T12:10:00Z"))
+        self.assertEqual(self.work("2026-11-10T00:15:00Z"), self.inc["id"])
+        _, res = satpic.collect(self.cfg, burning, T("2026-11-10T00:15:00Z"))
+        self.assertEqual(res["after_time"][:10], "2026-11-09")
+
+    def test_a_cloudy_pass_is_judged_once_however_often_the_archive_is_asked(self):
+        satpic.request(self.cfg, self.inc, T("2026-10-28T12:10:00Z"))
+        self.work("2026-11-03T00:00:00Z")
+        first = len(self.fake.calls)
+        self.assertEqual(self.work("2026-11-03T00:16:00Z"), self.inc["id"])
+        self.assertEqual(len(self.fake.calls) - first, 1, "one small search, no picture read again")
 
     def test_wording_for_no_change_clouds_and_a_missing_before_picture(self):
         res = {"after_time": "2026-11-09T07:22:30Z", "before_time": "2026-10-05T07:22:30Z", "area_ha": 0.1, "share": 0.0001,
@@ -382,7 +401,7 @@ class PictureTests(unittest.TestCase):
         self.assertIsNone(satpic.collect(self.cfg, self.inc, T("2026-11-10T00:00:00Z")))
         self.assertNotIn("satpic", self.inc)
         self.fake.fail = None
-        self.assertIsNone(self.work("2026-11-10T01:00:00Z"))
+        self.assertIsNone(self.work("2026-11-10T00:10:00Z"))
         self.assertEqual(self.work("2026-11-10T03:30:00Z"), self.inc["id"])
         self.assertIsNotNone(satpic.collect(self.cfg, self.inc, T("2026-11-10T03:30:00Z")))
 
@@ -417,7 +436,7 @@ class SeaPictureTests(unittest.TestCase):
         self.assertEqual((job["sea"], job["half_km"], job["max_days"]), (True, 2.0, 2.0))
         self.assertEqual(satpic._token(self.inc), satpic._token(dict(self.inc, last="2026-11-11T00:00:00Z")))
         land = dict(self.inc, place="land")
-        self.assertNotEqual(satpic._token(land), satpic._token(dict(land, last="2026-11-11T00:00:00Z")))
+        self.assertEqual(satpic._token(land), satpic._token(dict(land, last="2026-11-11T00:00:00Z")))
 
     def test_the_pass_while_it_burns_is_taken(self):
         satpic.request(self.cfg, self.inc, T("2026-11-09T00:00:00Z"))

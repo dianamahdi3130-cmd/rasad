@@ -1031,7 +1031,7 @@ test("the reference film goes in to the marks on the high-detail picture and bac
   assert.ok(A.of("hold:1").filter(c => c.what === "inset1").every(inBox), "inside its square");
   const said0 = A.of("pull:-1:late").filter(c => c.what === "text").map(c => c.text);
   assert.ok(said0.includes("مرجعية أقدم") && said0.includes(H.dateNum(passes[0].time)), "a tag in it says the date it shows, while the film's own says the high-detail picture");
-  assert.ok(!A.of("refhold:-1").some(c => c.what === "stroke" && /255,255,255/.test(String(c.color))), "no close-up while the camera is close");
+  assert.ok(!A.of("refhold:-1").some(c => c.what === "stroke" && /255,255,255,\.9[25]/.test(String(c.color))), "no close-up while the camera is close");
   // «المرجعية»: the high-detail picture throughout, the closer one over it
   const Rf = film({...o, insetPic: "ref"});
   for (const when of ["hold:0", "sweep:1", "hold:1", "blink:1", "rest:1"]) assert.ok(Rf.calls.some(c => (c.when === when || c.when.startsWith(when + ":")) && c.what === "close"), "ref " + when + ": the high-detail close-up stays");
@@ -1041,7 +1041,8 @@ test("the reference film goes in to the marks on the high-detail picture and bac
   assert.ok(push.inset.span * 1.5 * 1 >= 292 / 1080 - 1e-9, "span " + push.inset.span);
   const frame = A.of("hold:0").find(c => c.what === "stroke" && c.color === "rgba(255,255,255,.95)");
   assert.ok(frame && Math.abs(frame.at[0] - 26) < 1e-6 && Math.abs(frame.at[2] - 292) < 1e-6, "framed white, in its corner");
-  assert.ok(A.of("hold:0").some(c => c.what === "stroke" && c.color === "rgba(255,255,255,.92)"), "the line from it to the mark");
+  assert.ok(A.of("hold:1").some(c => c.what === "stroke" && c.color === "rgba(255,255,255,.92)"), "the line from it to the mark");
+  assert.ok(!A.of("hold:0").some(c => c.what === "stroke" && c.color === "rgba(255,255,255,.92)"), "and none to a bare spot on the dates without the mark");
   const said = A.calls.filter(c => c.what === "text").map(c => c.text);
   assert.ok(said.includes("ALFAQAAR313") && said.includes("GEOINT"), "the channel's name");
   for (const bad of ["ضرر مؤكد", "هجوم", "استهداف", "ضربة"]) assert.ok(!said.some(t => t.includes(bad)), bad);
@@ -1408,4 +1409,45 @@ test("a wide box opens on one picture read from the coarse copies, and says how 
   await p.settled(40000);
   assert.match(p.el("#baPixel").innerHTML, /≈ <b>100 م<\/b>/); assert.match(p.el("#baQ").textContent, /دقة 100 م/);
   assert.equal(p.storage.get("firms-ba-lite"), "true");
+});
+
+test("a view already zoomed in: the film opens on the surroundings and goes in to it; a circle marked on the high-detail picture (2 Jan 2027)", async () => {
+  const p = page(makeArchive({lat: 26, lon: 50, passes: [{date: ago(40)}, {date: ago(20)}, {date: ago(6)}]}), {recorder: true});
+  p.context.setRoute("ba:26.00000,50.00000,1");
+  await p.loaded();
+  const F = p.context.BA._film;
+  assert.equal(F.openWindow(), null, "the whole view: the film opens on it as before");
+  for (let i = 0; i < 4; i++) p.act("zoom", {dir: "1"});
+  const wide = F.openWindow();
+  assert.ok(wide && wide[2] - wide[0] > 0.5, "zoomed in: the surroundings first: " + wide);
+  const passes = [...p.context.BA._film.filmPasses()];
+  const plane = (win, w = 2048) => ({width: w, height: w, win, srcW: w}), ref = plane([0.4, 0.4, 0.6, 0.6]), around = plane(wide);
+  const o = {...F.filmLook(), layout: "square"};
+  const bare = F.refLook(ref, [], passes, o, null, around);
+  assert.ok(bare.push && bare.push.bare && bare.push.open.zoom < bare.push.zoom / 2, "no marks: in to the view as framed");
+  const steps = F.pushSteps(bare.push), plan = H.filmPlan("ref", 1, {...o, ...steps}), seen = [];
+  for (let t = 0; t <= plan.duration; t += 0.02) { const k = plan.at(t).phase; if (seen[seen.length - 1] !== k) seen.push(k); }
+  assert.deepEqual(seen.slice(0, 4), ["ref", "push", "refhold", "sweep"]);
+  const end = F.camAt(bare.push.open, bare.push, 1), start = F.camAt(bare.push.open, bare.push, 0);
+  assert.ok(Math.abs(end.zoom - bare.push.zoom) < 1e-9 && Math.abs(end.cx - bare.push.cx) < 1e-9 && Math.abs(start.zoom - bare.push.open.zoom) < 1e-9);
+  assert.equal(F.refLook(ref, [], passes, o, null, null).push, null, "without the surroundings' picture it opens on the view, as before");
+  // a circle, drawn from its middle: kept by its box, so the camera, the close-up and the sizes know it
+  p.act("tool", {tool: "mark"}); p.act("mshape", {kind: "circle"});
+  const stage = p.el("#baStage"), finger = (type, x, y) => stage.fire(type, {type, pointerId: 3, clientX: x, clientY: y, target: {closest: () => null}});
+  finger("pointerdown", 180, 180); finger("pointermove", 300, 180); finger("pointerup", 300, 180);
+  const m = F.marksBox();
+  assert.ok(m && Math.abs((m.x1 - m.x0) - (m.y1 - m.y0)) < 1e-3, "as wide as high: " + JSON.stringify(m));
+  const full = F.refLook(ref, [], passes, o, null, around);
+  assert.ok(full.push && !full.push.still && full.push.open, "a mark that fills the view keeps the move in");
+  assert.match(p.el("#baMeasure").innerHTML, />الصورة المرجعية</, "the picture to mark on can be chosen");
+  // every step of the film draws without a fault, the size of the circle written
+  const said = [], pen = new Proxy({}, {get: (t, k) => k in t ? t[k] : k === "fillText" ? x => said.push(String(x)) : k === "measureText" ? x => ({width: String(x).length * 9})
+    : k === "createLinearGradient" ? () => ({addColorStop() {}}) : () => {}, set: (t, k, v) => { t[k] = v; return true; }});
+  const plan2 = H.filmPlan("ref", 1, {...o, ...F.pushSteps(full.push)});
+  for (let t = 0; t < 8; t += 0.2) F.drawRefFilm(pen, {...full, pics: [plane([0, 0, 1, 1], 200)]}, {...plan2.at(t), t});
+  assert.ok(said.some(x => /^Ø \d+ m$/.test(x)), "its width on the ground");
+  p.act("mbase", {ref: "1"});
+  await p.until("the high-detail picture's failure, said", () => p.toasts.some(t => /الصورة المرجعية/.test(t)));
+  p.act("mbase", {ref: "0"});
+  p.context.BA.leave();
 });

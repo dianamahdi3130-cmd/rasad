@@ -36,11 +36,11 @@ def _key(inc_id):
 
 
 def _token(inc):
-    """A result belongs to one state of the fire: a later sighting asks for a later picture. At sea the
-    picture is of the fire while it burns (sea_app), so a later sighting keeps the same request."""
-    if inc.get("place") == "sea":
-        return hashlib.sha256(f"{inc['id']}|{inc['first']}|sea|{STYLE}".encode()).hexdigest()[:32]
-    return hashlib.sha256(f"{inc['id']}|{inc['first']}|{inc['last']}|{STYLE}".encode()).hexdigest()[:32]
+    """A result belongs to one fire, however long it burns: a later sighting keeps the same request. Until
+    2 Jan 2027 a later sighting on land asked for a later picture, and a fire that burned on for days
+    lost every pass over it."""
+    sort = "sea" if inc.get("place") == "sea" else "land"
+    return hashlib.sha256(f"{inc['id']}|{inc['first']}|{sort}|{STYLE}".encode()).hexdigest()[:32]
 
 
 # ---------------------------------------------------------------- the scanner's side
@@ -71,13 +71,14 @@ def request(cfg, inc, now):
     S = cfg["satpic"]
     path = queue_dir(cfg) / "jobs" / (_key(inc["id"]) + ".json")
     token = _token(inc)
-    if load_json(path, {}).get("token") == token:
+    held = load_json(path, {})
+    if held.get("token") == token and held.get("last") == inc["last"]:
         return
     approximate = inc.get("best") != "polar" and not inc.get("polar")
     job = {"token": token, "id": inc["id"], "lat": inc["lat"], "lon": inc["lon"], "first": inc["first"],
            "last": inc["last"], "headline": inc.get("headline") or "", "where": inc.get("where") or "",
            "half_km": float(S.get("approx_half_km", 3) if approximate else S.get("half_km", 2)),
-           "created_at": iso(now)}
+           "created_at": held.get("created_at") if held.get("token") == token else iso(now)}
     if inc.get("place") == "sea":
         # a burning hull drifts: a wider box, a pass while it burns, and a short wait
         job.update(sea=True, half_km=float(S.get("sea_half_km", 4)), max_days=float(S.get("sea_max_days", 2)))
@@ -123,6 +124,8 @@ def caption(inc, res, cfg):
     lines = ["🛰 <b>صور الأقمار لموقع الحريق: قبل وبعد</b>"]
     lines.append((f"قبل: {day_ar(before, cfg)} · " if before else "")
                  + f"بعد: {day_ar(after, cfg)} الساعة {clock} ({esc(cfg['local_time']['name'])})")
+    if parse_time(inc["first"]) <= after <= parse_time(inc["last"]):
+        lines.append("التُقطت صورة «بعد» بين أول رصد للحرارة وآخر رصد لها.")
     if before is None:
         lines.append("لا صورة صافية قبل الحريق للمقارنة: هذه أول صورة صافية بعده.")
     elif is_quiet(res):
@@ -153,7 +156,7 @@ def _due(cfg, job, res, now):
         return True
     if res.get("ok") or res.get("final"):
         return False
-    wait = dt.timedelta(hours=float(cfg["satpic"].get("retry_hours", 3)))
+    wait = dt.timedelta(hours=float(cfg["satpic"].get("retry_hours", 0.25)))
     try:
         return now - parse_time(res["tried_at"]) >= wait
     except (KeyError, TypeError, ValueError):
@@ -176,6 +179,9 @@ def work_one(cfg, now=None, session=None):
         return None
     _, _, name, job = min(jobs)
     res = {"token": job["token"], "id": job["id"], "tried_at": iso(now), "ok": False}
+    held = load_json(folder / "results" / name, {})
+    job = dict(job, cloudy=held.get("cloudy") or [] if held.get("token") == job["token"] else [])
+    res["cloudy"] = job["cloudy"]
     try:
         res.update(_make(cfg, job, now, session, folder / "results" / (name[:-5] + ".jpg")))
     except s2.ArchiveError as e:
@@ -194,19 +200,20 @@ def _make(cfg, job, now, session, out):
     archive = s2.Archive(session or make_session(), deadline=time.monotonic() + float(S.get("job_budget_s", 170)))
     grid = s2.Grid(job["lat"], job["lon"], job["half_km"])
     passes = archive.list_passes(grid, first - s2.days(float(S.get("lookback_days", 75))), now)
-    if job.get("sea"):   # at sea: the first clear pass while it burns or just after (a ship moves on)
-        later = [p for p in reversed(passes) if p["time"] >= first]
-    else:
-        later = [p for p in reversed(passes) if p["time"] > last]      # oldest first
-    after = None
+    # oldest first: the first clear pass since the fire was first seen, while it burns or after it
+    later = [p for p in reversed(passes) if p["time"] >= first]
+    after, cloudy = None, list(job.get("cloudy") or [])
     for p in later:
+        if p["id"] in cloudy:             # judged on an earlier try: its clouds do not change
+            continue
         archive.assess(p, grid)
         if s2.is_clear(p):
             after = p
             break
+        cloudy.append(p["id"])
     if after is None:
         gone = now - last > dt.timedelta(days=float(job.get("max_days") or S.get("max_days", 12)))
-        return {"final": gone, "why": "no clear pass after the fire" + (" in time" if gone else " yet")}
+        return {"final": gone, "cloudy": cloudy, "why": "no clear pass after the fire" + (" in time" if gone else " yet")}
     before = None
     older = [p for p in passes if p["time"] < first]                      # newest first
     for p in older:
