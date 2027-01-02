@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T17:53:16Z",
- "scan_started": "2027-01-02T17:51:35Z",
- "scan_finished": "2027-01-02T17:53:16Z",
- "scan_duration_s": 100.5,
+ "generated": "2027-01-02T18:02:58Z",
+ "scan_started": "2027-01-02T18:01:25Z",
+ "scan_finished": "2027-01-02T18:02:58Z",
+ "scan_duration_s": 92.8,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 35,
+ "detections_this_run": 3,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -297,11 +297,11 @@
   "mtg_frp": {
    "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-02T17:30:00Z",
-   "checked": 14,
-   "missing": 0,
-   "pending": 2,
-   "pending_recent": 2,
+   "latest": "2027-01-02T17:40:00Z",
+   "checked": 20,
+   "missing": 20,
+   "pending": 16,
+   "pending_recent": 16,
    "scan_complete": false,
    "clock_cached": false,
    "budget_exhausted": true
@@ -310,13 +310,13 @@
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2027-01-02T17:45:00Z",
-   "checked": 6,
-   "missing": 1,
-   "pending": 1,
-   "pending_recent": 1,
-   "scan_complete": false,
+   "checked": 0,
+   "missing": 0,
+   "pending": 0,
+   "pending_recent": 0,
+   "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": true
+   "budget_exhausted": false
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": "2027-01-02T14:20:00Z"
   },
   "noaa": {
-   "read": 20,
+   "read": 1,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2027-01-02T17:33:02Z",
+   "latest": "2027-01-02T17:38:44Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 0,
-   "pending": 317,
+   "detections": 3,
+   "pending": 315,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": null,
+   "latest": "2027-01-02T04:00:00Z",
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
