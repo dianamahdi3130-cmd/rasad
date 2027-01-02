@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T06:32:18Z",
- "scan_started": "2027-01-02T06:31:02Z",
- "scan_finished": "2027-01-02T06:32:18Z",
- "scan_duration_s": 75.5,
+ "generated": "2027-01-02T06:34:12Z",
+ "scan_started": "2027-01-02T06:33:33Z",
+ "scan_finished": "2027-01-02T06:34:12Z",
+ "scan_duration_s": 39.0,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 15,
+ "detections_this_run": 0,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-02T06:15:00Z",
-   "checked": 12,
+   "latest": "2027-01-02T06:10:00Z",
+   "checked": 0,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,11 +306,11 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2027-01-02T06:10:00Z",
-   "checked": 3,
+   "latest": "2027-01-02T06:15:00Z",
+   "checked": 0,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -359,10 +359,10 @@
   },
   "recovery": {
    "enabled": true,
-   "checked": 2,
+   "checked": 1,
    "missing": 1,
    "deferred": 0,
-   "images_fetched": 2,
+   "images_fetched": 1,
    "images_reused": 0,
    "detections": 0,
    "pending": 2,
