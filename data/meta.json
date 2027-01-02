@@ -1,8 +1,8 @@
 {
- "generated": "2027-01-02T01:06:56Z",
- "scan_started": "2027-01-02T01:06:16Z",
- "scan_finished": "2027-01-02T01:06:56Z",
- "scan_duration_s": 39.5,
+ "generated": "2027-01-02T01:17:08Z",
+ "scan_started": "2027-01-02T01:16:28Z",
+ "scan_finished": "2027-01-02T01:17:08Z",
+ "scan_duration_s": 40.8,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
@@ -294,29 +294,29 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2027-01-02T00:50:00Z",
-   "checked": 20,
-   "missing": 20,
-   "pending": 32,
-   "pending_recent": 16,
-   "scan_complete": false,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2027-01-02T01:00:00Z",
    "checked": 0,
    "missing": 0,
-   "pending": 0,
+   "pending": 6,
    "pending_recent": 0,
    "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2027-01-02T01:00:00Z",
+   "checked": 20,
+   "missing": 20,
+   "pending": 32,
+   "pending_recent": 16,
+   "scan_complete": false,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,12 +339,12 @@
    "latest": null
   },
   "noaa": {
-   "read": 1,
+   "read": 0,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2027-01-02T00:45:55Z",
+   "latest": "2027-01-02T00:50:11Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
@@ -355,7 +355,7 @@
    "deferred": 0,
    "ok": true,
    "name": "الأقمار الأمريكية (ناسا)",
-   "latest": "2027-01-01T22:39:00Z"
+   "latest": "2027-01-01T23:22:00Z"
   },
   "recovery": {
    "enabled": true,
@@ -379,14 +379,14 @@
    "id": "flare-e4fe9dd562",
    "lat": 30.7565,
    "lon": 48.2773,
-   "label": "مصفاة في منطقة دارخوين",
+   "label": "خزانات وقود في منطقة دارخوين",
    "first": "2027-01-02T00:00:00Z",
-   "last": "2027-01-02T00:40:00Z",
+   "last": "2027-01-02T00:50:00Z",
    "peak": 100.8,
    "typical": 37.88,
    "pictures": 18,
    "strong": 5,
-   "text": "اشتعلت الشعلة في مصفاة في منطقة دارخوين أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 5 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "text": "اشتعلت الشعلة في خزانات وقود في منطقة دارخوين أكثر من المعتاد: رمز حريق في 18 صورة خلال 3 ساعات، منها 5 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-e4fe9dd562-a243d9758171.mp4",
    "snap": "clips/flare-e4fe9dd562-a243d9758171.jpg",
    "clip_note": null
