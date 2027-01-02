@@ -175,6 +175,9 @@ def main(argv=None):
     p.add_argument("--steady", type=float, help="night: replay the steady-heat rule at this level above the clear sea")
     p.add_argument("--km", type=float, help="with --day: km per pixel of the pictures (default: as it runs)")
     sub.add_parser("sea-ready", help="between checks: exit 0 when a new night picture of the priority seas is out")
+    p = sub.add_parser("latency", help="diagnosis: when each European picture is really out, and what is answered before")
+    p.add_argument("--minutes", type=float, default=22.0)
+    p.add_argument("--every", type=float, default=30.0)
     p = sub.add_parser("restest", help="how a small fire shows at different picture detail")
     p.add_argument("--lat", type=float, required=True)
     p.add_argument("--lon", type=float, required=True)
@@ -263,6 +266,11 @@ def main(argv=None):
         if out:
             print(iso(out))
         sys.exit(0 if out else 1)
+    if args.cmd == "latency":
+        from .latency import run as latency_run
+        with make_session() as session:
+            latency_run(WMS(cfg["eumetview"]["wms_url"], session), args.minutes, args.every)
+        return
     if args.cmd == "picture-worker":
         from .pictureworker import run_worker
         run_worker(cfg, args.interval, args.max_minutes, args.once)
