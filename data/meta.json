@@ -1,8 +1,8 @@
 {
- "generated": "2027-01-02T18:14:02Z",
- "scan_started": "2027-01-02T18:13:11Z",
- "scan_finished": "2027-01-02T18:14:02Z",
- "scan_duration_s": 50.8,
+ "generated": "2027-01-02T18:16:25Z",
+ "scan_started": "2027-01-02T18:15:28Z",
+ "scan_finished": "2027-01-02T18:16:25Z",
+ "scan_duration_s": 57.3,
  "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
@@ -365,7 +365,7 @@
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 310,
+   "pending": 306,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
@@ -419,9 +419,9 @@
    "pictures": 17,
    "strong": 16,
    "text": "اشتعلت الشعلة في مصفاة پالایشگاه گاز پارسیان مُهر أكثر من المعتاد: رمز حريق في 17 صورة خلال 3 ساعات، منها 16 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": null,
-   "snap": null,
-   "clip_note": "لا يظهر هذا الحريق بوضوح في الصور القريبة للقمر الأوروبي، وننتظر مرور قمر أمريكي"
+   "clip": "clips/flare-39f7c10e35-760a33999bcf.mp4",
+   "snap": "clips/flare-39f7c10e35-760a33999bcf.jpg",
+   "clip_note": null
   },
   {
    "id": "flare-80e3ffc4dd",
