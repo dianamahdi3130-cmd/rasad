@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T18:36:51Z",
- "scan_started": "2027-01-02T18:35:49Z",
- "scan_finished": "2027-01-02T18:36:51Z",
- "scan_duration_s": 62.5,
+ "generated": "2027-01-02T18:38:37Z",
+ "scan_started": "2027-01-02T18:37:44Z",
+ "scan_finished": "2027-01-02T18:38:37Z",
+ "scan_duration_s": 52.9,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 13,
+ "detections_this_run": 29,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,23 +294,23 @@
   }
  ],
  "sources": {
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2027-01-02T18:10:00Z",
-   "checked": 19,
-   "missing": 0,
-   "pending": 11,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2027-01-02T18:30:00Z",
-   "checked": 1,
+   "checked": 0,
+   "missing": 0,
+   "pending": 0,
+   "pending_recent": 0,
+   "scan_complete": true,
+   "clock_cached": false,
+   "budget_exhausted": false
+  },
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2027-01-02T18:10:00Z",
+   "checked": 11,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -339,7 +339,7 @@
    "latest": "2027-01-02T14:20:00Z"
   },
   "noaa": {
-   "read": 1,
+   "read": 3,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -364,12 +364,12 @@
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
-   "detections": 1,
-   "pending": 298,
+   "detections": 0,
+   "pending": 296,
    "targets": 5,
    "invalid_targets": 1,
    "historical": true,
-   "latest": "2027-01-02T09:10:00Z",
+   "latest": null,
    "name": "استرجاع رصد سابق قرب المنشآت"
   }
  },
@@ -443,14 +443,14 @@
    "id": "flare-72b782a0a6",
    "lat": 27.0108,
    "lon": 49.5439,
-   "label": "محطة كهرباء (غاز) (Jubail Cogeneration Power Plant)",
+   "label": "محطة كهرباء (33BC Substation)",
    "first": "2027-01-02T18:10:00Z",
    "last": "2027-01-02T18:10:00Z",
    "peak": 153.2,
    "typical": 19.07,
    "pictures": 8,
    "strong": 6,
-   "text": "اشتعلت الشعلة في محطة كهرباء (غاز) (⁨Jubail Cogeneration Power Plant⁩‏) أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 6 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
+   "text": "اشتعلت الشعلة في محطة كهرباء (33⁨BC Substation⁩‏) أكثر من المعتاد: رمز حريق في 8 صورة خلال 3 ساعات، منها 6 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
    "clip": "clips/flare-72b782a0a6-8bb28868af62.mp4",
    "snap": "clips/flare-72b782a0a6-8bb28868af62.jpg",
    "clip_note": null
