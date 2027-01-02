@@ -207,9 +207,9 @@ while [ "$SECONDS" -lt "$end" ]; do
     if [ "$SECONDS" -ge "$next_look" ]; then
       slot=$(timeout --signal=TERM --kill-after=5s 25s python -m rasad --state _state --site _site sea-ready \
         2>/dev/null | tail -n 1)
-      if [[ "$slot" =~ ^20[0-9-]+T[0-9:]+Z$ ]] && [ -z "${hurried[$slot]:-}" ]; then
+      if [[ "$slot" =~ ^20[0-9-]+T[0-9:]+Z(/[a-z_]+)?$ ]] && [ -z "${hurried[$slot]:-}" ]; then
         hurried[$slot]=1
-        echo "a new sea picture is out: checking now"
+        echo "a new picture is out ($slot): checking now"
         break
       fi
       next_look=$((SECONDS + 30))

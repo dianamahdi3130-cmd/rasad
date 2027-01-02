@@ -13,8 +13,8 @@ import datetime as dt
 import time
 
 from .sources import detect_geo_layer
-from .util import iso, log, parse_time
-from .wms import latest_time
+from .util import floor_time, iso, log, parse_time
+from .wms import latest_time, served
 
 
 def _key(layer, tile, when):
@@ -149,7 +149,11 @@ def collect(cfg, wms, state, now, tiles, availability, *, detect=detect_geo_laye
                             continue
                         if not time_left():
                             break
-                        if offset and not availability.has(layer["name"], when):
+                        # The fire product comes out long after the picture its clock is read from
+                        # (measured 2 Jan 2027: the picture 7-10 minutes after its time, the fire symbols
+                        # 20-26): one small question instead of sixteen tiles that cannot be there yet.
+                        if (offset or layer.get("clock_layer", layer["name"]) != layer["name"]) \
+                                and not availability.has(layer["name"], when):
                             continue
                         phase.append(jobs)
                     # Interleave source requests for each tile, rather than spending
@@ -196,3 +200,21 @@ def collect(cfg, wms, state, now, tiles, availability, *, detect=detect_geo_laye
     log.info("European satellites: %d images read, %d fire points, %.1f s, %d tiles pending",
              requested, len(detections), elapsed, sum(row["pending"] for row in status.values()))
     return detections, status, requested
+
+
+def new_picture_out(cfg, wms, state, now, *, serves=served):
+    """Asked between checks by scripts/loop.sh: is a fire product out at the source that no check has
+    read yet? Then the next check starts at once instead of up to 150 s later. One tiny picture per
+    product answers, nothing is written. Returns (layer id, its time), or None."""
+    E = cfg["eumetview"]
+    read = {(key.split("|")[0], key.rsplit("|", 1)[1]) for key in state.get("slots") or {}}
+    for layer in E["fire_layers"]:
+        out_min = layer.get("out_min")
+        if not layer.get("enabled", True) or out_min is None:
+            continue
+        cadence = int(layer["cadence_min"])
+        newest = floor_time(now - dt.timedelta(minutes=float(out_min)), cadence)
+        for when in (newest, newest - dt.timedelta(minutes=cadence)):
+            if (layer["id"], iso(when)) not in read and serves(wms, layer["name"], when, timeout=12):
+                return layer["id"], when
+    return None

@@ -563,9 +563,19 @@ def find_spots(cfg, pics, box, t, mem=None, geo=None, refs=None):
         k = int(np.argmax(vals))
         r, c = int(pts[k, 0]), int(pts[k, 1])
         lat, lon = px_to_latlon(bbox, W, H, c, r)
+        # A site's usual flare that suddenly burns far stronger (silent, `site_surge_rise`): each rule
+        # below that leaves usual heat out still does, and the surge is only noted once the other
+        # checks have passed it.
+        shine = 0.0 if glow is None else float(np.nanmax(glow[max(0, r - 2):r + 3, max(0, c - 2):c + 3]))
+        surge_from = float(C.get("site_surge_rise", 0) or 0)
+        surging = bool(land and surge_from > 0 and float(rise[r, c]) >= surge_from
+                       and shine >= float(C.get("site_surge_glow", 20.0)))
+        usual = None
         if was_hot[r, c] > float(C["max_was_hot"]):
             reject("hot before (flare)")
-            continue
+            if not surging:
+                continue
+            usual = "hot before"
         # the usual false speck at night: low cloud or fog drifting off makes the sea behind it
         # look warmer at 3.8 micron. A fire is hotter than the clear sea around it, and its
         # warming is a small speck, not a band tens of km long.
@@ -580,7 +590,6 @@ def find_spots(cfg, pics, box, t, mem=None, geo=None, refs=None):
         if sun_elevation(lat, lon, t) > float(C["sun_max_elev"]):
             reject("daylight")
             continue
-        shine = 0.0 if glow is None else float(np.nanmax(glow[max(0, r - 2):r + 3, max(0, c - 2):c + 3]))
         mighty = float(rise[r, c]) >= strong_rise and shine >= strong_glow   # a blaze, not a speck
         restless = restless_share(rise, sea, r, c, km)
         if restless > float(C.get("max_restless_strong" if mighty else "max_restless", 0.05)):
@@ -605,9 +614,12 @@ def find_spots(cfg, pics, box, t, mem=None, geo=None, refs=None):
         # onshore flare must not hide a new, separate hot spot in open water.
         night = (t - dt.timedelta(hours=12)).date()
         if persistent_local_heat(mem, lat, lon, night, C):
-            reject("heat seen here before")
-            continue
-        if land:
+            if usual is None:
+                reject("heat seen here before")
+            if not surging:
+                continue
+            usual = usual or "heat seen here before"
+        if land and usual is None:
             # a site's own flares are its habit (NASA's long-term map): a flare coming out of a
             # cloud looks new; their real surges are the «حرارة غير معتادة» rule's
             from . import patterns
@@ -615,7 +627,14 @@ def find_spots(cfg, pics, box, t, mem=None, geo=None, refs=None):
             if A and patterns.usual_flare_km(A, lat, lon, float(C.get("site_flare_km", 1.0)),
                                              float(C.get("site_flare_share", 0.10))) is not None:
                 reject("a usual flare of the site (NASA's long-term map)")
-                continue
+                if not surging:
+                    continue
+                usual = "usual flare"
+        if usual is not None:
+            notes.setdefault("surges", []).append(
+                {"t": iso(t), "lat": round(lat, 4), "lon": round(lon, 4), "rise": round(float(rise[r, c]), 1),
+                 "glow": round(shine, 1), "level": round(float(cur[r, c]), 1), "box": box["id"], "usual": usual})
+            continue
         z10 = _ir105_change(pics, cfg, lat, lon, t, refs[:1], signed=land)
         notes.setdefault("z10", []).append(z10)
         if land:
@@ -854,6 +873,31 @@ def _nothing():
     yield
 
 
+def note_surges(state, surges, now, repeated=lambda sp: set(), km=3.0, minutes=40, keep=200):
+    """The silent trial of early surges (`site_surge_rise`): one row per episode in state["surge_trial"],
+    with when Rasad saw the first picture (`seen`) and the second (`second`, within 40 minutes and 3 km).
+    Nothing here makes an incident or a post; engine.match_surges writes beside it what was posted."""
+    book = state.setdefault("surge_trial", [])
+    for sp in surges or []:
+        t = parse_time(sp["t"])
+        row = next((x for x in reversed(book) if haversine_km(x["lat"], x["lon"], sp["lat"], sp["lon"]) <= km
+                    and abs((t - parse_time(x["pictures"][-1])).total_seconds()) <= 6 * 3600), None)
+        if row is None:
+            book.append({**{k: sp[k] for k in ("t", "lat", "lon", "rise", "glow", "box", "usual")},
+                         "seen": iso(now), "pictures": [sp["t"]]})
+            log.info("SURGE TRIAL (silent) %s %.3f,%.3f: rise %.0f, glow %.0f (%s)", sp["t"], sp["lat"], sp["lon"],
+                     sp["rise"], sp["glow"], sp["usual"])
+            continue
+        if sp["t"] in row["pictures"] or repeated(sp) & set(row["pictures"]):
+            continue
+        close = any(abs((t - parse_time(x)).total_seconds()) <= minutes * 60 for x in row["pictures"])
+        row["pictures"] = sorted(set(row["pictures"] + [sp["t"]]))[-30:]
+        row["rise"], row["glow"] = max(row["rise"], sp["rise"]), max(row["glow"], sp["glow"])
+        if close:
+            row.setdefault("second", iso(now))
+    del book[:-keep]
+
+
 def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
     """Check recent slots, pairing candidates only within the same day/night detector.
 
@@ -1056,6 +1100,9 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             # One night spans midnight: adjacent pictures of a new fire must not
             # become prior-night evidence against each other.
             night = (t - dt.timedelta(hours=12)).date().isoformat()
+            if not is_day and isinstance(notes, dict) and notes.get("surges"):
+                note_surges(state, notes["surges"], now, lambda sp: repeated_times(
+                    book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) if prints else set())
             for sp in spots:
                 repeated = repeated_times(book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) \
                     if prints else set()
@@ -1245,6 +1292,9 @@ def scan(cfg, wms, start, end, mem=None, geo=None, boxes=None):
                     log.info("   spot %.4f,%.4f rise %.1f z10 %s area %d px%s", sp["lat"], sp["lon"], sp["rise"],
                              sp["z10"], sp["area_px"], f"  nearest facility {near['km']} km ({near['label']})"
                              if near else "")
+            for sp in (notes.get("surges") or []) if isinstance(notes, dict) else []:
+                log.info("   SURGE %s %s %.4f,%.4f rise %.0f glow %.0f level %.0f (%s)", sp["t"][11:16], box["id"],
+                         sp["lat"], sp["lon"], sp["rise"], sp["glow"], sp["level"], sp["usual"])
             if spots or (isinstance(notes, dict) and notes.get("candidates")):
                 log.info("%s %s: %s %s", iso(t), box["id"], f"{len(spots)} spot(s)" if spots else "-", notes)
             elif spots is None:

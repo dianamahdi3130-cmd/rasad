@@ -173,6 +173,8 @@ def main(argv=None):
     p.add_argument("--boxes", help="comma separated box ids (default: all)")
     p.add_argument("--day", action="store_true", help="replay the experimental day finder instead of the night one")
     p.add_argument("--steady", type=float, help="night: replay the steady-heat rule at this level above the clear sea")
+    p.add_argument("--surge", type=float, help="night, sites: print the surges of usual flares from this rise on")
+    p.add_argument("--surge-glow", type=float, default=10.0)
     p.add_argument("--km", type=float, help="with --day: km per pixel of the pictures (default: as it runs)")
     sub.add_parser("sea-ready", help="between checks: exit 0 when a new night picture of the priority seas is out")
     p = sub.add_parser("latency", help="diagnosis: when each European picture is really out, and what is answered before")
@@ -258,13 +260,19 @@ def main(argv=None):
         media_worker(cfg, args.interval, args.max_minutes, args.once)
         return
     if args.cmd == "sea-ready":
+        from . import geocollect
         from .seawatch import new_picture_out
         from .util import load_json
         state = load_json(Path(cfg["_state_dir"]) / "state.json", {})
         with make_session() as session:
-            out = new_picture_out(cfg, WMS(cfg["eumetview"]["wms_url"], session), state, utcnow())
+            wms = WMS(cfg["eumetview"]["wms_url"], session)
+            out = new_picture_out(cfg, wms, state, utcnow())
+            fire = None if out else geocollect.new_picture_out(cfg, wms, state, utcnow())
         if out:
             print(iso(out))
+        elif fire:
+            print(f"{iso(fire[1])}/{fire[0]}")
+            sys.exit(0)
         sys.exit(0 if out else 1)
     if args.cmd == "latency":
         from .latency import run as latency_run
@@ -450,6 +458,8 @@ def main(argv=None):
             rows = seawatch.scan_day(cfg, wms, parse_time(args.start), parse_time(args.end), Memory(S.memory), geo,
                                      chosen, args.km)
         else:
+            if args.surge:
+                cfg = dict(cfg, seawatch=dict(cfg["seawatch"], site_surge_rise=args.surge, site_surge_glow=args.surge_glow))
             if args.steady:
                 cfg = dict(cfg, seawatch=dict(cfg["seawatch"], steady_min_above=args.steady), _replay=True)
             rows = seawatch.scan(cfg, wms, parse_time(args.start), parse_time(args.end), Memory(S.memory), geo, chosen)

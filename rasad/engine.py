@@ -116,13 +116,14 @@ DEFAULTS = {
         # after an outage at the source the pictures come out late: slots of the last hours that
         # were never read are read then (a little per run)
         "catchup_hours": 2, "catchup_budget_s": 75,
-        "scan_budget_s": 65, "scan_max_images": 20, "scan_workers": 4, "scan_timeout_s": 20,
+        "scan_budget_s": 65, "scan_max_images": 40, "scan_workers": 4, "scan_timeout_s": 20,
         "strength_budget_s": 20,
         "fire_layers": [
             {"id": "mtg_frp", "name": "mtg_fd:frp", "family": "mtg", "cadence_min": 10,
-             "clock_layer": "mtg_fd:ir105_hrfi", "label_ar": "القمر الأوروبي Meteosat-12"},
+             "clock_layer": "mtg_fd:ir105_hrfi", "label_ar": "القمر الأوروبي Meteosat-12",
+             "out_min": 19},      # never out earlier: geocollect.new_picture_out asks from then on
             {"id": "iodc_fire", "name": "msg_iodc:fire", "family": "msg_iodc", "cadence_min": 15,
-             "clock_layer": "msg_iodc:ir039", "label_ar": "القمر الأوروبي فوق المحيط الهندي"},
+             "clock_layer": "msg_iodc:ir039", "label_ar": "القمر الأوروبي فوق المحيط الهندي", "out_min": 1},
         ],
         "clip_layer": {"name": "msg_iodc:ir039", "label": "Meteosat IODC IR3.9", "style": "",
                        "cadence_min": 15, "hot_is_bright": "auto", "hot_is_bright_fallback": False},
@@ -285,6 +286,10 @@ DEFAULTS = {
         # waves (1.6 and 2.2 micron) is what a lamp, a hot roof or a chimney does not have.
         "sites": False, "site_min_rise": 20.0, "site_min_glow": 4.0, "site_halo_km": 3.0,
         "site_flare_km": 1.0, "site_flare_share": 0.10, "site_sure_glow": 20.0,
+        # a site's usual flare that suddenly burns far stronger, in silence (seawatch.note_surges): the
+        # Fire Temperature picture is out 8-10 minutes after its time, the official fire symbols 20-26.
+        # 0 = off (the tests); the numbers are in config.yaml
+        "site_surge_rise": 0, "site_surge_glow": 20.0,
     },
 }
 
