@@ -188,7 +188,7 @@ class GeoCollectTests(unittest.TestCase):
     def test_unavailable_older_slot_is_never_marked_read(self):
         self.cfg["eumetview"].update(scan_max_images=20, scan_workers=1)
         self.cfg["eumetview"]["fire_layers"] = self.cfg["eumetview"]["fire_layers"][:1]
-        self.availability.has.return_value = False
+        self.availability.has.side_effect = lambda name, when: when == self.NEWEST
         _, status, count = self.collect(tiles=self.tiles[:1])
         self.assertEqual(count, 1)
         self.assertEqual(len(self.state["slots"]), 1)
@@ -207,6 +207,32 @@ class GeoCollectTests(unittest.TestCase):
                 self.assertTrue(all(not row["ok"] for row in status.values()))
         self.latest.assert_not_called()
         self.detect.assert_not_called()
+
+    def test_a_fire_product_not_out_yet_costs_one_question_not_its_sixteen_tiles(self):
+        """2 Jan 2027, measured: the picture its clock is read from is out 7-10 minutes after its time, the
+        fire symbols of Meteosat-12 20-26. Every new slot cost a check its twenty requests for nothing."""
+        self.cfg["eumetview"].update(lookback_slots=1, catchup_hours=0, scan_max_images=40)
+        self.availability.has.side_effect = lambda name, when: name != "a:fire"
+        _, status, count = self.collect()
+        self.assertEqual({call.args[1]["id"] for call in self.detect.call_args_list}, {"b"})
+        self.assertEqual(count, 16, "the other source is read whole in the same check")
+        self.assertFalse(status["a"]["scan_complete"])
+        self.assertFalse(any(key.startswith("a|") for key in self.state["slots"]), "it stays unread")
+
+    def test_between_checks_a_product_just_out_and_unread_is_told_once_it_is_served(self):
+        E = self.cfg["eumetview"]
+        E["fire_layers"][0]["out_min"] = 19
+        asked = []
+
+        def serves(wms, name, when, timeout):
+            asked.append((name, iso(when)))
+            return when <= self.NOW - dt.timedelta(minutes=25)
+        out = geocollect.new_picture_out(self.cfg, None, {}, self.NOW, serves=serves)
+        self.assertEqual(out, ("a", self.NOW - dt.timedelta(minutes=30)))
+        self.assertEqual([t for _, t in asked], [iso(self.NOW - dt.timedelta(minutes=m)) for m in (20, 30)],
+                         "never a slot younger than the product can be; a layer without out_min is not asked")
+        read = {"slots": {f"a|0,20,1,21|{iso(self.NOW - dt.timedelta(minutes=30))}": 26}}
+        self.assertIsNone(geocollect.new_picture_out(self.cfg, None, read, self.NOW, serves=serves))
 
 
 if __name__ == "__main__":

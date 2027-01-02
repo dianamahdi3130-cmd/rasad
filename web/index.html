@@ -2081,6 +2081,14 @@ function trackTrialHTML(it){
   const km = Number(t.km), min = Number(t.minutes);
   return `<p class="note trial-note" role="note">🧪 تجربة صامتة (حريق يتحرك بسرعة سفينة): كانت القاعدة الجديدة ستعدّ هذا الرصد استمراراً لحريق في البحر${when ? " رُصد أول مرة عند " + esc(when) + " بتوقيت بغداد" : ""}${Number.isFinite(km) ? "، على بعد " + esc(km.toFixed(1)) + " كم من آخر موضع له" : ""}${Number.isFinite(min) && min > 0 ? " بعد " + esc(plural(Math.round(min), "دقيقة", "دقيقتين", "دقائق", "دقيقة")) : ""}، فلا يُنشر حريقاً جديداً. لا يتغيّر شيء في القناة أثناء التجربة.</p>`;
 }
+// the silent trial of early surges at the energy sites (seawatch.site_surge_rise): when Rasad's own reading
+// of the thermal picture saw this heat, against when it was posted; shown here, never in the channel
+function surgeTrialHTML(it){
+  const t = it.surge_trial;
+  if (!t || !Number.isFinite(Date.parse(t.seen))) return "";
+  const at = x => new Date(Date.parse(x) + 3 * 3600e3).toISOString().slice(11, 16);
+  return `<p class="note trial-note" role="note">🧪 تجربة صامتة (كشف مبكر للاشتداد): قرأه رصد في الصورة الحرارية عند ${esc(at(t.seen))} بتوقيت بغداد${Number.isFinite(Date.parse(t.second)) ? "، وتكرر في صورة ثانية عند " + esc(at(t.second)) : ""}. لا يتغيّر شيء في القناة أثناء التجربة.</p>`;
+}
 function chainHTML(it, cls = "chain"){
   const c = it.chain;
   if (!c) return "";
@@ -2577,7 +2585,7 @@ function detailHTML(it){
     ${it.early_promotion_ambiguous ? `<p class="note" role="status" style="margin-top:10px">توجد عدة بقع أولية قرب هذا الموقع؛ ارتباطها بهذا الحدث قيد المراجعة.</p>` : ""}
     <div class="verdict">${dialHTML(c)}<div class="v"><span class="badge ${c.cls}">${esc(it.verdict || "غير محدد")}</span><span class="lvl">${esc(c.label)}: ${esc(c.level)}</span><p>${esc(it.reason)}</p></div></div>
     ${trialHTML(it)}
-    ${trackTrialHTML(it)}
+    ${trackTrialHTML(it)}${surgeTrialHTML(it)}
     ${seaPictureHTML(it)}
     ${signalsHTML(it)}
     <div class="media">

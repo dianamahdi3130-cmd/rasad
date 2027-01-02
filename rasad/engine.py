@@ -763,6 +763,24 @@ def log_trials(S, now, keep=300):
     del book[:-keep]
 
 
+def match_surges(S, now, km=5.0, hours=2.0):
+    """Beside each row of the silent trial of early surges (seawatch.note_surges): the incident the
+    official products made of the same heat and when it was posted, for how much earlier it would
+    have been; and on the incident what the app says of it. Decides nothing."""
+    for row in S.state.get("surge_trial") or []:
+        t = parse_time(row["t"])
+        if now - t > dt.timedelta(hours=24):
+            continue
+        near = [i for i in S.incidents if i.get("place") != "sea"
+                and abs((parse_time(i["first"]) - t).total_seconds()) <= hours * 3600
+                and haversine_km(i["lat"], i["lon"], row["lat"], row["lon"]) <= km]
+        if not near:
+            continue
+        inc = min(near, key=lambda i: (not i.get("alerted_at"), abs((parse_time(i["first"]) - t).total_seconds())))
+        row["id"], row["posted_at"] = inc["id"], inc.get("alerted_at")
+        inc["surge_trial"] = {k: row[k] for k in ("t", "seen", "second") if row.get(k)}
+
+
 def log_track_trials(S, now, keep=300):
     """Each new fire at sea that the silent trial of the moving fire would have joined to an earlier
     one (brain.track_trial, incidents.sea_track_trial_kmh), once, in state["track_trial_log"]. Written
@@ -1512,6 +1530,7 @@ def run_cycle(cfg, send=True, alert_now=False):
     try:
         log_trials(S, now)
         log_track_trials(S, now)
+        match_surges(S, now)
     except Exception as e:  # noqa: BLE001 - a silent trial must never disturb an alert
         log.warning("sea trial log: %s", e)
 
@@ -1831,7 +1850,7 @@ PUBLIC = ["id", "kind", "headline", "where", "country", "place", "facility", "st
           "clip_video_pending", "clip_needs_refresh", "clip_updated_at", "clip_max_frp",
           "recovered_historical", "association_uncertain", "association", "correction_note", "satpic", "smoke",
           "reading",
-          "early_ids", "early_promotion_ambiguous", "trial", "track_trial",
+          "early_ids", "early_promotion_ambiguous", "trial", "track_trial", "surge_trial",
           # the assessment (assess.py): what kind of event, how sure and why, how serious
           "category", "category_text", "confidence", "confidence_level", "confidence_label", "severity",
           "known_days", "typical_frp", "site_record", "site_habit", "new_heat",

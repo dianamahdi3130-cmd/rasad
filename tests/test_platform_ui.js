@@ -17,7 +17,7 @@ const NOW = Date.parse("2026-11-15T13:45:00Z");
 const NAMES = ["S", "UI", "ARC", "ADM", "WATCH", "NAV", "visible", "scoped", "passes", "shown", "render", "normAr", "kmBetween", "categoryOf", "confOf", "markerStyle",
   "sourceTags", "timelineView", "tlRange", "dashStats", "archiveFilter", "archiveMonths", "csvOf", "nearPlace", "watchNews", "sourceState", "statusInfo", "looksLikeKey", "gateText",
   "expiryInfo", "keyMessage", "subsHTML", "adminHTML", "nasaUrl", "nightDefault", "dailyUrl", "NASA_VIEWS", "chartModel", "strengthChart", "niceStep", "detailHTML", "reportHTML",
-  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "trackTrialHTML", "tileFrom", "setSection", "baseName", "pickBase",
+  "suggestions", "parseCoords", "route", "setRoute", "go", "leave", "setTab", "openDetail", "lock", "cardHTML", "usualHTML", "histHTML", "TOOLS", "SEV", "flareCards", "showTab", "signalsHTML", "signalCount", "chainView", "chainHTML", "trackTrialHTML", "surgeTrialHTML", "tileFrom", "setSection", "baseName", "pickBase",
   "setSkin", "setTheme", "isLight", "toolsHTML", "renderSuggest", "findPlaces", "goPlace", "openPlace", "gotoPoint", "flashPoint", "secOf",
   "renderLayers", "hasRD", "FIND_HINT", "openEvent"];
 
@@ -529,6 +529,10 @@ test("one fire at sea is one marker with its path; an unsettled tie is dashed an
   assert.match(app.trackTrialHTML({track_trial: {joins: "20261214-0050_26.132_56.550", km: 3.2, minutes: 2}}), /بعد دقيقتين،/);
   assert.match(tt, /لا يتغيّر شيء في القناة أثناء التجربة/);
   assert.equal(app.trackTrialHTML({}), "");
+  // the silent trial of early surges
+  const su = app.surgeTrialHTML({surge_trial: {t: "2027-01-02T17:10:00Z", seen: "2027-01-02T17:19:30Z", second: "2027-01-02T17:29:10Z"}});
+  assert.match(su, /عند 20:19 بتوقيت بغداد، وتكرر في صورة ثانية عند 20:29/); assert.match(su, /لا يتغيّر شيء في القناة/);
+  assert.equal(app.surgeTrialHTML({}), "");
   assert.match(app.cardHTML(Object.assign(incident("c"), dusk.it)), /class="chain"/);
 });
 

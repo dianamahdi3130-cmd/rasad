@@ -149,6 +149,61 @@ class RealNights(unittest.TestCase):
                 self.assertEqual(Cut(name).run(), {})
 
 
+class Surges(unittest.TestCase):
+    """The silent trial of 2 Jan 2027 (Jubail, posted 41 minutes after the picture): a usual flare that
+    suddenly burns far stronger is noted, and every rule that leaves usual heat out still does."""
+
+    def run_cut(self, rise):
+        cut = Cut("site_ras_tanura_20261125")
+        noted, real = [], seawatch.find_spots
+
+        def spots(cfg, *a, **k):
+            cfg = copy.deepcopy(cfg)
+            cfg["seawatch"]["site_surge_rise"] = rise
+            out, notes = real(cfg, *a, **k)
+            noted.extend(notes.get("surges", []) if isinstance(notes, dict) else [])
+            return out, notes
+        with patch.object(seawatch, "find_spots", spots), \
+                patch.object(seawatch, "persistent_local_heat", return_value=True):
+            return cut.run(), noted
+
+    def test_usual_heat_that_surges_is_noted_and_never_a_sighting(self):
+        found, noted = self.run_cut(60)
+        self.assertEqual(found, {}, "the finder's sightings do not change")
+        self.assertTrue(noted)
+        self.assertTrue(all(haversine_km(s["lat"], s["lon"], 26.634, 50.163) <= 3 and s["rise"] >= 60 for s in noted), noted)
+
+    def test_off_nothing_is_noted(self):
+        self.assertEqual(self.run_cut(0), ({}, []))
+
+    def test_new_heat_is_a_sighting_as_before_not_a_surge(self):
+        cfg = copy.deepcopy(engine.DEFAULTS)
+        cfg["seawatch"]["site_surge_rise"] = 60
+        with patch.object(engine, "DEFAULTS", cfg):
+            self.assertEqual(Cut("site_ras_tanura_20261125").run().keys(), self.plain().keys())
+
+    def plain(self):
+        return Cut("site_ras_tanura_20261125").run()
+
+    def test_one_row_an_episode_with_both_times_and_the_post_beside_it(self):
+        from types import SimpleNamespace
+        sp = {"t": "2027-01-02T17:10:00Z", "lat": 27.033, "lon": 49.54, "rise": 181.0, "glow": 90.0, "box": "site_east_sa", "usual": "x"}
+        state, at = {}, lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc)
+        seawatch.note_surges(state, [sp], at("2027-01-02T17:19:30"))
+        # a picture the server sends twice is never the second one
+        again = dict(sp, t="2027-01-02T17:20:00Z")
+        seawatch.note_surges(state, [again], at("2027-01-02T17:28:00"), repeated=lambda s: {sp["t"]})
+        self.assertNotIn("second", state["surge_trial"][0])
+        seawatch.note_surges(state, [again], at("2027-01-02T17:29:10"))
+        seawatch.note_surges(state, [dict(sp, t="2027-01-02T17:30:00Z")], at("2027-01-02T17:39:00"))
+        inc = {"id": "j", "first": sp["t"], "lat": 27.0327, "lon": 49.5392, "place": "land", "alerted_at": "2027-01-02T17:51:35Z"}
+        engine.match_surges(SimpleNamespace(state=state, incidents=[inc]), at("2027-01-02T18:00:00"))
+        (row,) = state["surge_trial"]
+        self.assertEqual((row["seen"], row["second"], row["id"], row["posted_at"]),
+                         ("2027-01-02T17:19:30Z", "2027-01-02T17:29:10Z", "j", "2027-01-02T17:51:35Z"))
+        self.assertEqual(inc["surge_trial"], {"t": sp["t"], "seen": row["seen"], "second": row["second"]})
+
+
 class Switch(unittest.TestCase):
     def test_the_sites_are_read_only_when_switched_on(self):
         C = copy.deepcopy(engine.DEFAULTS["seawatch"])
