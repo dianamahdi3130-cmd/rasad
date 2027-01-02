@@ -2604,7 +2604,7 @@ function detailHTML(it){
       <div class="fact"><dt>الحجم</dt><dd>${it.preliminary ? "غير مقاسة حالياً" : it.size ? esc(it.size) + (it.max_frp != null ? ` (${esc(mwText(it.max_frp))})` : "") : "يُعرف بعد مرور قمر أمريكي"}</dd></div>
       <div class="fact"><dt>دقة الموقع</dt><dd>${it.preliminary ? "تقريبية (نحو 3 كم)" : it.best === "polar" ? "دقيقة (نحو نصف كيلومتر)" : "تقريبية (نحو 3 كم) حتى يمر قمر أمريكي"}</dd></div>
       <div class="fact wide"><dt>الإحداثيات</dt><dd><button class="btn sm" type="button" id="copyBtn" dir="ltr" title="نسخ الإحداثيات">${icon("copy")}${it.lat.toFixed(4)},${it.lon.toFixed(4)}</button></dd></div>
-      ${it.satpic && it.satpic.after && !it.satpic.app_only ? `<div class="fact wide"><dt>صورة قبل وبعد</dt><dd>صورة القمر Sentinel-2 بتاريخ <bdi dir="ltr">${esc(it.satpic.after)}</bdi>: ${it.satpic.quiet ? "لا تغيّر واضح بدقة 10 أمتار" : "تغيّر مرصود نحو " + esc(hasBA() ? BA._.areaText(it.satpic.area_ha) : it.satpic.area_ha + " هكتار")}</dd></div>` : ""}
+      ${it.satpic && it.satpic.after && !it.satpic.app_only ? `<div class="fact wide"><dt>صورة قبل وبعد</dt><dd>صورة القمر Sentinel-2 بتاريخ <bdi dir="ltr">${esc(it.satpic.after)}</bdi>: ${it.satpic.burning ? "التُقطت والحرارة ما زالت تُرصد" : it.satpic.quiet ? "لا تغيّر واضح بدقة 10 أمتار" : "تغيّر مرصود نحو " + esc(hasBA() ? BA._.areaText(it.satpic.area_ha) : it.satpic.area_ha + " هكتار")}</dd></div>` : ""}
     </dl>
     ${it.onset_text ? `<p class="note trial-note" role="note">🧪 ${esc(it.onset_text)}. لا يتغيّر شيء في القناة أثناء التجربة.</p>` : ""}
     ${evidence ? `<section class="sec"><h3>لماذا هذه الدرجة؟</h3>${evidence}</section>` : ""}

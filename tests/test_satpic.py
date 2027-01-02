@@ -348,10 +348,9 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(satpic.facts(self.inc, res), {"before": "2026-10-05", "after": "2026-11-09",
                                                       "area_ha": round(res["area_ha"], 2), "quiet": False})
         self.assertIsNone(self.work("2026-11-10T06:00:00Z"), "a finished picture is not made again")
-        # a later sighting of the same fire keeps its picture, and the text says it was taken between the two
+        # a later sighting of the same fire keeps its picture
         moved = dict(self.inc, last="2026-11-09T09:00:00Z")
         self.assertIsNotNone(satpic.collect(self.cfg, moved, T("2026-11-10T00:00:00Z")))
-        self.assertIn("التُقطت صورة «بعد» بين أول رصد للحرارة وآخر رصد لها.", satpic.caption(moved, res, self.cfg))
 
     def test_a_fire_that_burns_on_for_days_gets_the_first_clear_pass_over_it(self):
         """2 Jan 2027: only a pass after the last sighting counted, so heat seen daily lost every pass."""
@@ -363,6 +362,34 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(self.work("2026-11-10T00:15:00Z"), self.inc["id"])
         _, res = satpic.collect(self.cfg, burning, T("2026-11-10T00:15:00Z"))
         self.assertEqual(res["after_time"][:10], "2026-11-09")
+        self.assertTrue(res["burning"])
+        self.assertNotIn("area_ha", res)
+
+    def test_the_one_picture_is_not_spent_on_a_pass_minutes_after_the_start(self):
+        self.fake = FakeArchive([{"date": "2026-10-05"}, {"date": "2026-11-04"}, {"date": "2026-11-09"}])
+        inc = dict(self.inc, first="2026-11-04T07:20:00Z", last="2026-11-04T10:00:00Z")
+        satpic.request(self.cfg, inc, T("2026-11-04T10:10:00Z"))
+        self.work("2026-11-04T12:00:00Z")
+        self.assertIsNone(satpic.collect(self.cfg, inc, T("2026-11-04T12:00:00Z")))
+        self.work("2026-11-09T12:00:00Z")
+        self.assertEqual(satpic.collect(self.cfg, inc, T("2026-11-09T12:00:00Z"))[1]["after_time"][:10], "2026-11-09")
+
+    def test_a_picture_taken_while_it_burns_measures_no_area(self):
+        res = {"after_time": "2026-11-09T07:22:30Z", "before_time": "2026-10-05T07:22:30Z", "burning": True}
+        burning = dict(self.inc, last="2026-11-10T00:00:00Z")
+        self.assertEqual(satpic.facts(burning, res), {"before": "2026-10-05", "after": "2026-11-09", "burning": True})
+        text = satpic.caption(burning, res, self.cfg)
+        self.assertNotIn("هكتار", text)
+        self.assertIn("فلا تُقدَّر مساحة التغيّر", text)
+        self.assertNotIn("أول صورة صافية بعده", satpic.caption(burning, dict(res, before_time=None), self.cfg))
+
+    def test_clouds_are_judged_again_when_the_place_is_known_better(self):
+        satpic.request(self.cfg, dict(self.inc, best="geo", polar=[]), T("2026-10-28T12:10:00Z"))
+        self.work("2026-11-03T00:00:00Z")
+        calls = len(self.fake.calls)
+        satpic.request(self.cfg, dict(self.inc, last="2026-10-28T13:00:00Z"), T("2026-11-03T00:05:00Z"))
+        self.work("2026-11-03T00:20:00Z")
+        self.assertGreater(len(self.fake.calls) - calls, 1)
 
     def test_a_cloudy_pass_is_judged_once_however_often_the_archive_is_asked(self):
         satpic.request(self.cfg, self.inc, T("2026-10-28T12:10:00Z"))

@@ -266,14 +266,16 @@ def main(argv=None):
         state = load_json(Path(cfg["_state_dir"]) / "state.json", {})
         with make_session() as session:
             wms = WMS(cfg["eumetview"]["wms_url"], session)
-            out = new_picture_out(cfg, wms, state, utcnow())
-            fire = None if out else geocollect.new_picture_out(cfg, wms, state, utcnow())
-        if out:
-            print(iso(out))
-        elif fire:
-            print(f"{iso(fire[1])}/{fire[0]}")
-            sys.exit(0)
-        sys.exit(0 if out else 1)
+            # one short budget for the whole look: the loop waits for it. Every picture that is out is
+            # printed, one a line; the loop takes the first that has not started a check yet.
+            with wms.budget(20, timeout_s=8):
+                out = new_picture_out(cfg, wms, state, utcnow())
+                if out:
+                    print(iso(out), flush=True)
+                fires = geocollect.new_picture_out(cfg, wms, state, utcnow())
+        for layer, when in fires:
+            print(f"{iso(when)}/{layer}")
+        sys.exit(0 if out or fires else 1)
     if args.cmd == "latency":
         from .latency import run as latency_run
         with make_session() as session:

@@ -160,7 +160,7 @@ DEFAULTS = {
     # The before/after Sentinel-2 picture sent under an alert once a clear pass comes (satpic.py).
     # The archive holds a pass 3-5 hours after it: asked every quarter of an hour (one small search), it
     # is in the channel minutes after that (it was asked every 3 hours until 2 Jan 2027).
-    "satpic": {"enabled": True, "max_days": 12, "retry_hours": 0.25, "half_km": 2, "approx_half_km": 3,
+    "satpic": {"enabled": True, "max_days": 12, "retry_hours": 0.25, "burning_hours": 12, "half_km": 2, "approx_half_km": 3,
                "lookback_days": 75, "job_budget_s": 170, "sea": False,
                # at sea: a pass while it burns, kept for the app in silence (on in config.yaml)
                "sea_app": False, "sea_max_days": 2, "sea_half_km": 4},
@@ -772,11 +772,12 @@ def match_surges(S, now, km=5.0, hours=2.0):
         if now - t > dt.timedelta(hours=24):
             continue
         near = [i for i in S.incidents if i.get("place") != "sea"
-                and abs((parse_time(i["first"]) - t).total_seconds()) <= hours * 3600
+                and parse_time(i["first"]) - dt.timedelta(hours=hours) <= t <= parse_time(i["last"]) + dt.timedelta(hours=hours)
                 and haversine_km(i["lat"], i["lon"], row["lat"], row["lon"]) <= km]
         if not near:
             continue
-        inc = min(near, key=lambda i: (not i.get("alerted_at"), abs((parse_time(i["first"]) - t).total_seconds())))
+        inc = min(near, key=lambda i: (not i.get("alerted_at"),       # the one whose post is nearest the surge
+                                       abs((parse_time(i.get("alerted_at") or i["first"]) - t).total_seconds())))
         row["id"], row["posted_at"] = inc["id"], inc.get("alerted_at")
         inc["surge_trial"] = {k: row[k] for k in ("t", "seen", "second") if row.get(k)}
 

@@ -196,7 +196,7 @@ class Surges(unittest.TestCase):
         self.assertNotIn("second", state["surge_trial"][0])
         seawatch.note_surges(state, [again], at("2027-01-02T17:29:10"))
         seawatch.note_surges(state, [dict(sp, t="2027-01-02T17:30:00Z")], at("2027-01-02T17:39:00"))
-        inc = {"id": "j", "first": sp["t"], "lat": 27.0327, "lon": 49.5392, "place": "land", "alerted_at": "2027-01-02T17:51:35Z"}
+        inc = {"id": "j", "first": sp["t"], "last": "2027-01-02T17:30:00Z", "lat": 27.0327, "lon": 49.5392, "place": "land", "alerted_at": "2027-01-02T17:51:35Z"}
         engine.match_surges(SimpleNamespace(state=state, incidents=[inc]), at("2027-01-02T18:00:00"))
         (row,) = state["surge_trial"]
         self.assertEqual((row["seen"], row["second"], row["id"], row["posted_at"]),

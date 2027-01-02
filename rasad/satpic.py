@@ -124,10 +124,13 @@ def caption(inc, res, cfg):
     lines = ["🛰 <b>صور الأقمار لموقع الحريق: قبل وبعد</b>"]
     lines.append((f"قبل: {day_ar(before, cfg)} · " if before else "")
                  + f"بعد: {day_ar(after, cfg)} الساعة {clock} ({esc(cfg['local_time']['name'])})")
-    if parse_time(inc["first"]) <= after <= parse_time(inc["last"]):
-        lines.append("التُقطت صورة «بعد» بين أول رصد للحرارة وآخر رصد لها.")
+    burning = bool(res.get("burning"))      # taken between the first and the last sighting
+    if burning:
+        lines.append("التُقطت صورة «بعد» والحرارة ما زالت تُرصد في الموقع.")
     if before is None:
-        lines.append("لا صورة صافية قبل الحريق للمقارنة: هذه أول صورة صافية بعده.")
+        lines.append("لا صورة صافية قبل الحريق للمقارنة" + ("." if burning else ": هذه أول صورة صافية بعده."))
+    elif burning:       # smoke and flame would be measured as changed ground
+        lines.append("قد يظهر فيها دخان أو لهب، فلا تُقدَّر مساحة التغيّر.")
     elif is_quiet(res):
         lines.append("لا تغيّر واضح في الموقع بهذه الدقة (الحرائق الصغيرة لا تترك أثراً يُرى من هذا القمر).")
     else:
@@ -147,7 +150,8 @@ def caption(inc, res, cfg):
 def facts(inc, res):
     """What the incident keeps (and the app reads) once the picture is sent."""
     return {"before": (res.get("before_time") or "")[:10] or None, "after": res["after_time"][:10],
-            "area_ha": round(float(res.get("area_ha", 0)), 2), "quiet": is_quiet(res)}
+            **({"burning": True} if res.get("burning") else
+               {"area_ha": round(float(res.get("area_ha", 0)), 2), "quiet": is_quiet(res)})}
 
 
 # ---------------------------------------------------------------- the worker's side
@@ -180,7 +184,9 @@ def work_one(cfg, now=None, session=None):
     _, _, name, job = min(jobs)
     res = {"token": job["token"], "id": job["id"], "tried_at": iso(now), "ok": False}
     held = load_json(folder / "results" / name, {})
-    job = dict(job, cloudy=held.get("cloudy") or [] if held.get("token") == job["token"] else [])
+    res["box"] = [job["lat"], job["lon"], job["half_km"]]      # clouds are judged over this box only
+    same = held.get("token") == job["token"] and held.get("box") == res["box"]
+    job = dict(job, cloudy=held.get("cloudy") or [] if same else [])
     res["cloudy"] = job["cloudy"]
     try:
         res.update(_make(cfg, job, now, session, folder / "results" / (name[:-5] + ".jpg")))
@@ -200,8 +206,12 @@ def _make(cfg, job, now, session, out):
     archive = s2.Archive(session or make_session(), deadline=time.monotonic() + float(S.get("job_budget_s", 170)))
     grid = s2.Grid(job["lat"], job["lon"], job["half_km"])
     passes = archive.list_passes(grid, first - s2.days(float(S.get("lookback_days", 75))), now)
-    # oldest first: the first clear pass since the fire was first seen, while it burns or after it
-    later = [p for p in reversed(passes) if p["time"] >= first]
+    # Oldest first. At sea: the first clear pass since the fire was first seen (a ship moves on). On land:
+    # the first one after its last sighting, or while it burns once it has burned `burning_hours`: the one
+    # picture of this alert is not spent on a pass minutes after the start, which shows nothing yet.
+    since = first if job.get("sea") else min(last + dt.timedelta(seconds=1),
+                                             first + dt.timedelta(hours=float(S.get("burning_hours", 12))))
+    later = [p for p in reversed(passes) if p["time"] >= since]
     after, cloudy = None, list(job.get("cloudy") or [])
     for p in later:
         if p["id"] in cloudy:             # judged on an earlier try: its clouds do not change
@@ -230,7 +240,9 @@ def _make(cfg, job, now, session, out):
     res = {"ok": True, "picture": out.name, "after_time": iso(after["time"]),
            "before_time": iso(before["time"]) if before else None, "hot_after": s2.hot_count(A),
            "hot_before": s2.hot_count(B) if B else 0, "megabytes": round(archive.bytes / 1e6, 1)}
-    if change:
+    if not job.get("sea") and after["time"] <= last:
+        res["burning"] = True            # smoke and flame would be measured as changed ground: no area, no colours
+    elif change:
         res.update({k: float(change[k]) for k in ("area_ha", "dark_ha", "bright_ha", "share", "compared")},
                    clouds=bool(change["clouds"]))
     render(cfg, job, grid, B, A, change, res, out)
@@ -457,8 +469,8 @@ def render(cfg, job, grid, before, after, change, res, out):
     stretch = s2.stretch_of(both, s2.COLOR_BANDS)
     label_font, small = _font(27), _font(20)
 
-    def panel(scene, x, y, size, label, accent, layer=None):
-        _panel(im, s2.composite(scene, s2.COLOR_BANDS, stretch), x, y, size)
+    def panel(scene, x, y, size, label, accent, layer=None, bands=s2.COLOR_BANDS, light=None):
+        _panel(im, s2.composite(scene, bands, light or stretch), x, y, size)
         if layer is not None:
             shade = Image.new("RGBA", (size, size), (5, 8, 13, 76))
             im.paste(shade, (x, y), shade)
@@ -482,12 +494,16 @@ def render(cfg, job, grid, before, after, change, res, out):
         panel(before, W - M - P, Y, P, "قبل · " + day_ar(parse_time(res["before_time"]), cfg, True), WHITE)
         panel(after, M, Y, P, after_label, (255, 122, 26))
         Y2 = Y + P + M
-        panel(after, M, Y2, P, "ما تغيّر", CYAN, s2.change_layer(change))
+        if res.get("burning"):           # the short-wave picture: flame glows in it, through thin smoke
+            panel(after, M, Y2, P, "تحت الحمراء القصيرة", CYAN, None, s2.SWIR_BANDS, s2.stretch_of(both, s2.SWIR_BANDS))
+        else:
+            panel(after, M, Y2, P, "ما تغيّر", CYAN, s2.change_layer(change))
         tx, ty = W - 28, Y2 + 16
-        _text(d, (tx, ty), "تغيّر مرصود", _font(26), CYAN, anchor="ra", rtl=True)
+        _text(d, (tx, ty), "صورة أثناء رصد الحرارة" if res.get("burning") else "تغيّر مرصود", _font(26), CYAN,
+              anchor="ra", rtl=True)
         ty += 50
-        quiet = is_quiet(res)
-        _text(d, (tx, ty), "لا تغيّر واضح" if quiet else "نحو " + area_text(res["area_ha"]), _font(48), WHITE, anchor="ra", rtl=True)
+        quiet = bool(res.get("burning")) or is_quiet(res)
+        _text(d, (tx, ty), "المساحة لا تُقدَّر الآن" if res.get("burning") else "لا تغيّر واضح" if quiet else "نحو " + area_text(res["area_ha"]), _font(36 if res.get("burning") else 48), WHITE, anchor="ra", rtl=True)
         ty += 78
         if not quiet:
             for colour, text in (((255, 59, 48), "صار أغمق: " + area_text(res["dark_ha"])),

@@ -205,11 +205,15 @@ while [ "$SECONDS" -lt "$end" ]; do
       break
     fi
     if [ "$SECONDS" -ge "$next_look" ]; then
-      slot=$(timeout --signal=TERM --kill-after=5s 25s python -m rasad --state _state --site _site sea-ready \
-        2>/dev/null | tail -n 1)
-      if [[ "$slot" =~ ^20[0-9-]+T[0-9:]+Z(/[a-z_]+)?$ ]] && [ -z "${hurried[$slot]:-}" ]; then
-        hurried[$slot]=1
-        echo "a new picture is out ($slot): checking now"
+      fresh=""
+      while read -r slot; do
+        if [[ "$slot" =~ ^20[0-9-]+T[0-9:]+Z(/[a-z_]+)?$ ]] && [ -z "${hurried[$slot]:-}" ]; then
+          hurried[$slot]=1      # all of them: one check reads them together
+          fresh="$fresh $slot"
+        fi
+      done < <(timeout --signal=TERM --kill-after=5s 25s python -m rasad --state _state --site _site sea-ready 2>/dev/null)
+      if [ -n "$fresh" ]; then
+        echo "a new picture is out:$fresh: checking now"
         break
       fi
       next_look=$((SECONDS + 30))

@@ -91,6 +91,9 @@ def collect(cfg, wms, state, now, tiles, availability, *, detect=detect_geo_laye
             cadence = int(layer["cadence_min"])
             clock_layer = layer.get("clock_layer") or layer["name"]
             newest = cached_clock(clock_layer) if index else None
+            if newest is not None and layer.get("out_min") is not None \
+                    and now - newest >= dt.timedelta(minutes=cadence + float(layer["out_min"])):
+                newest = None       # a newer picture of this source can be out: ask its clock too
             if newest is not None:
                 # Refresh one source clock per warm run, alternating with the
                 # same source cursor used for fair image coverage. The other
@@ -205,9 +208,10 @@ def collect(cfg, wms, state, now, tiles, availability, *, detect=detect_geo_laye
 def new_picture_out(cfg, wms, state, now, *, serves=served):
     """Asked between checks by scripts/loop.sh: is a fire product out at the source that no check has
     read yet? Then the next check starts at once instead of up to 150 s later. One tiny picture per
-    product answers, nothing is written. Returns (layer id, its time), or None."""
+    product answers, nothing is written. Returns every one that is out: [(layer id, its time), ...]."""
     E = cfg["eumetview"]
     read = {(key.split("|")[0], key.rsplit("|", 1)[1]) for key in state.get("slots") or {}}
+    out = []
     for layer in E["fire_layers"]:
         out_min = layer.get("out_min")
         if not layer.get("enabled", True) or out_min is None:
@@ -215,6 +219,6 @@ def new_picture_out(cfg, wms, state, now, *, serves=served):
         cadence = int(layer["cadence_min"])
         newest = floor_time(now - dt.timedelta(minutes=float(out_min)), cadence)
         for when in (newest, newest - dt.timedelta(minutes=cadence)):
-            if (layer["id"], iso(when)) not in read and serves(wms, layer["name"], when, timeout=12):
-                return layer["id"], when
-    return None
+            if (layer["id"], iso(when)) not in read and serves(wms, layer["name"], when, timeout=8):
+                out.append((layer["id"], when))
+    return out

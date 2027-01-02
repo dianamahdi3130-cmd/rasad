@@ -892,6 +892,7 @@ def note_surges(state, surges, now, repeated=lambda sp: set(), km=3.0, minutes=4
             continue
         close = any(abs((t - parse_time(x)).total_seconds()) <= minutes * 60 for x in row["pictures"])
         row["pictures"] = sorted(set(row["pictures"] + [sp["t"]]))[-30:]
+        row["t"] = row["pictures"][0]
         row["rise"], row["glow"] = max(row["rise"], sp["rise"]), max(row["glow"], sp["glow"])
         if close:
             row.setdefault("second", iso(now))
@@ -1101,8 +1102,11 @@ def watch(cfg, wms, state, now, mem=None, geo=None, avail=None):
             # become prior-night evidence against each other.
             night = (t - dt.timedelta(hours=12)).date().isoformat()
             if not is_day and isinstance(notes, dict) and notes.get("surges"):
-                note_surges(state, notes["surges"], now, lambda sp: repeated_times(
-                    book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) if prints else set())
+                try:
+                    note_surges(state, notes["surges"], now, lambda sp: repeated_times(
+                        book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) if prints else set())
+                except Exception as e:  # noqa: BLE001 - a silent trial must never cost the finder its spots
+                    log.warning("surge trial: %s", e)
             for sp in spots:
                 repeated = repeated_times(book, iso(t), prints, piece_at(box["bbox"], *size, sp["lat"], sp["lon"])) \
                     if prints else set()

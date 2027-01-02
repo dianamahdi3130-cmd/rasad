@@ -228,11 +228,17 @@ class GeoCollectTests(unittest.TestCase):
             asked.append((name, iso(when)))
             return when <= self.NOW - dt.timedelta(minutes=25)
         out = geocollect.new_picture_out(self.cfg, None, {}, self.NOW, serves=serves)
-        self.assertEqual(out, ("a", self.NOW - dt.timedelta(minutes=30)))
+        self.assertEqual(out, [("a", self.NOW - dt.timedelta(minutes=30))])
         self.assertEqual([t for _, t in asked], [iso(self.NOW - dt.timedelta(minutes=m)) for m in (20, 30)],
                          "never a slot younger than the product can be; a layer without out_min is not asked")
         read = {"slots": {f"a|0,20,1,21|{iso(self.NOW - dt.timedelta(minutes=30))}": 26}}
-        self.assertIsNone(geocollect.new_picture_out(self.cfg, None, read, self.NOW, serves=serves))
+        self.assertEqual(geocollect.new_picture_out(self.cfg, None, read, self.NOW, serves=serves), [])
+
+    def test_a_clock_that_can_be_behind_is_asked_again(self):
+        self.cfg["eumetview"]["fire_layers"][1]["out_min"] = 1
+        self.state = {"latest": {"b:fire": iso(self.NOW - dt.timedelta(minutes=12))}}
+        self.collect()
+        self.assertEqual(self.latest.call_count, 2)
 
 
 if __name__ == "__main__":
