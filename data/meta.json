@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T16:54:10Z",
- "scan_started": "2027-01-02T16:53:22Z",
- "scan_finished": "2027-01-02T16:54:10Z",
- "scan_duration_s": 47.9,
+ "generated": "2027-01-02T16:57:01Z",
+ "scan_started": "2027-01-02T16:55:53Z",
+ "scan_finished": "2027-01-02T16:57:01Z",
+ "scan_duration_s": 68.4,
  "scan_partial": false,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 0,
+ "detections_this_run": 39,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,11 +294,11 @@
   }
  ],
  "sources": {
-  "iodc_fire": {
-   "name": "القمر الأوروبي فوق المحيط الهندي",
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
    "ok": true,
-   "latest": "2027-01-02T16:45:00Z",
-   "checked": 0,
+   "latest": "2027-01-02T16:30:00Z",
+   "checked": 16,
    "missing": 0,
    "pending": 0,
    "pending_recent": 0,
@@ -306,17 +306,17 @@
    "clock_cached": false,
    "budget_exhausted": false
   },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
+  "iodc_fire": {
+   "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
-   "latest": "2027-01-02T16:30:00Z",
-   "checked": 0,
+   "latest": "2027-01-02T16:45:00Z",
+   "checked": 4,
    "missing": 0,
-   "pending": 0,
+   "pending": 12,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
-   "budget_exhausted": false
+   "budget_exhausted": true
   },
   "seawatch": {
    "name": "كاشف رصد للبحر ليلاً (Meteosat-12)",
@@ -339,7 +339,7 @@
    "latest": "2027-01-02T14:20:00Z"
   },
   "noaa": {
-   "read": 7,
+   "read": 17,
    "over": 0,
    "pixels": 0,
    "failed": 0,
@@ -360,12 +360,12 @@
   "recovery": {
    "enabled": true,
    "checked": 2,
-   "missing": 1,
+   "missing": 0,
    "deferred": 0,
    "images_fetched": 2,
    "images_reused": 0,
    "detections": 0,
-   "pending": 227,
+   "pending": 225,
    "targets": 4,
    "invalid_targets": 1,
    "historical": true,
@@ -419,8 +419,8 @@
    "pictures": 9,
    "strong": 7,
    "text": "اشتعلت الشعلة في منشأة غاز مسال رأسغاس للغاز الطبيعي المسال أكثر من المعتاد: رمز حريق في 9 صورة خلال 3 ساعات، منها 7 بقوة ضعف المعتاد أو أكثر. علامة في التطبيق لا تُرسل إلى القناة؛ قد تكون حرقاً تشغيلياً للغاز أو أثر ضرر، والصور وحدها لا تفرّق بينهما.",
-   "clip": "clips/flare-111f47bff8-09425449af50.mp4",
-   "snap": "clips/flare-111f47bff8-09425449af50.jpg",
+   "clip": "clips/flare-111f47bff8-84cc6039d6cd.mp4",
+   "snap": "clips/flare-111f47bff8-84cc6039d6cd.jpg",
    "clip_note": null
   },
   {
