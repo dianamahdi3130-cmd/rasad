@@ -1,12 +1,12 @@
 {
- "generated": "2027-01-02T06:58:10Z",
- "scan_started": "2027-01-02T06:56:10Z",
- "scan_finished": "2027-01-02T06:58:10Z",
- "scan_duration_s": 119.9,
- "scan_partial": false,
+ "generated": "2027-01-02T07:00:20Z",
+ "scan_started": "2027-01-02T06:59:15Z",
+ "scan_finished": "2027-01-02T07:00:20Z",
+ "scan_duration_s": 65.7,
+ "scan_partial": true,
  "app_name": "رصد",
  "learning": false,
- "detections_this_run": 8,
+ "detections_this_run": 0,
  "local_offset_hours": 3,
  "local_name": "بغداد",
  "regions": [
@@ -294,25 +294,25 @@
   }
  ],
  "sources": {
+  "mtg_frp": {
+   "name": "القمر الأوروبي Meteosat-12",
+   "ok": true,
+   "latest": "2027-01-02T06:40:00Z",
+   "checked": 20,
+   "missing": 20,
+   "pending": 26,
+   "pending_recent": 16,
+   "scan_complete": false,
+   "clock_cached": false,
+   "budget_exhausted": true
+  },
   "iodc_fire": {
    "name": "القمر الأوروبي فوق المحيط الهندي",
    "ok": true,
    "latest": "2027-01-02T06:45:00Z",
-   "checked": 6,
-   "missing": 2,
+   "checked": 0,
+   "missing": 0,
    "pending": 16,
-   "pending_recent": 0,
-   "scan_complete": true,
-   "clock_cached": false,
-   "budget_exhausted": true
-  },
-  "mtg_frp": {
-   "name": "القمر الأوروبي Meteosat-12",
-   "ok": true,
-   "latest": "2027-01-02T06:30:00Z",
-   "checked": 7,
-   "missing": 1,
-   "pending": 11,
    "pending_recent": 0,
    "scan_complete": true,
    "clock_cached": true,
@@ -339,12 +339,12 @@
    "latest": "2027-01-02T06:10:00Z"
   },
   "noaa": {
-   "read": 8,
+   "read": 6,
    "over": 0,
    "pixels": 0,
    "failed": 0,
    "ok": true,
-   "latest": "2027-01-02T06:35:51Z",
+   "latest": "2027-01-02T06:42:57Z",
    "name": "أقمار ناسا من ملفات NOAA المباشرة (VIIRS)",
    "detections": 0
   },
