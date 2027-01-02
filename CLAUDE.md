@@ -49,7 +49,7 @@ phone web app. It runs unattended on GitHub Actions; a private copy of the app r
 | `rasad/archive.py` | the long-term record the app searches: events worth keeping, one small file per month (`<state>/archive/`, copied to `<site>/data/archive/` and sent to the private app) |
 | `rasad/sources.py`, `rasad/wms.py` | EUMETView fire symbols (`detect_geo_layer`, `fetch_frp`), NASA FIRMS (`firms_fetch`); WMS client with time budgets, `Availability` |
 | `rasad/noaafire.py` | NASA's NOAA-20/21 fire pixels from NOAA's own public files (AWS, no account), about 25 min after a day pass and 45 after a night pass instead of ~3 h through FIRMS; same pixels (99% match, `docs/reviews/noaa_files_20261116.md`), entered as FIRMS rows of the same source; a later FIRMS copy is its twin (`Twins`), never a second sighting. On in `config.yaml` (`noaa.enabled`), off in `DEFAULTS` (tests) |
-| `rasad/geocollect.py` | which European pictures each check reads (never-read first, then settled second reads) |
+| `rasad/geocollect.py` | which European pictures each check reads (never-read first, then settled second reads). Meteosat-12's fire symbols come out 20-26 minutes after their time (measured 2 Jan 2027, `rasad/latency.py`), so a product is asked for once before its sixteen tiles, and `new_picture_out` (in `sea-ready`, asked by the loop) starts a check as soon as one is out |
 | `rasad/seawatch.py`, `rasad/daywatch.py` | Rasad's own sea finder (night, can alert): reads the Fire Temperature picture at **0.25 km per pixel in tiles** over ten sea boxes, red = 3.8 micron, green/blue = flame glow; since 25 Nov 2026 also ten boxes over the great energy sites on land (`"land": True`, switched by `seawatch.sites`, `live_boxes`); and the experimental day finder (first light to last light, sun above −6°, its two boxes at 0.5 km; never alerts alone) |
 | `rasad/daysteady.py` | by day, a place at sea that stays clearly hotter than the sea around it in 4 pictures in a row (40 min), not warmer at 10.5 micron (sun-warmed land is), not a platform, not usual heat (atlas), not steady on 2 earlier days (`state["sea_day_steady_days"]`). Its rows join the day finder's (`mtg_day_spot`): shown in the app, never posted alone. Replayed 18-21 Nov 2026: what it finds at sea are flares (Zakum, Das Island, a new site off the UAE); the 20 Nov Muscat spot did not show at 3.8 micron |
 | `rasad/earlyalerts.py`, `preliminary.py`, `earlyclip.py` | the first sea sighting from one picture («رصد حراري أولي»): posted at once only when unmistakable (`strong`), shown in the app otherwise; its own short video |
@@ -265,6 +265,12 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
     was in every Meteosat-12 picture and in no official fire symbol (`docs/reviews/ras_tanura_20261125.md`;
     cuts `tests/fixtures/site_*.npz`). Replayed: found in four pictures; two whole ordinary nights
     at all ten sites gave nothing.
+- **Early surges at the great sites, in silent trial since 2 Jan 2027** (`seawatch.site_surge_rise`, `site_surge_glow`;
+  0 = off). Jubail's surge was posted 41 minutes after its picture: the official symbols are out 20-26 minutes after
+  their time, the Fire Temperature picture 8-10. The finder saw it and left it out as a usual flare, as it still
+  does; the surge is only kept in `state["surge_trial"]` (`note_surges`) beside the post it would have beaten
+  (`engine.match_surges`) and shown in the app (`surgeTrialHTML`). It posts only after the log is read against the
+  channel, an independent review and the owner's yes (`docs/reviews/jubail_delay_20270102.md`).
 - **The finder alone is quiet in some seas since 7 Dec 2026** (`seawatch.quiet_boxes`: the Red Sea boxes and
   `gulf_north`; the owner's «اعمل المناسب»; since 13 Dec also `gulf_south`, after a gas platform's short emergency
   flare 75 km north-east of Ras Laffan went out as a fire, `docs/reviews/qatar_platform_flare_20261213.md`; the overlap
@@ -314,9 +320,10 @@ in `imagery.js`: `listPasses`, `assessPass`, `loadScene`, `loadBands`, `sampleBa
   a clear Sentinel-2 pass comes (within `satpic.max_days`); the fire is kept in memory until then.
   - **Sooner, since 2 Jan 2027** (the owner: the pictures came late). The archive holds a pass 3-5.5 hours after it
     (Yemen's tiles about a day); it is asked every 15 minutes (`retry_hours` 0.25; it was 3 hours, which cost up to
-    2 h 17 min more). A cloudy pass is judged once (`cloudy`). The first clear pass since the fire was first
-    seen counts, also while it burns: before, only a pass after the last sighting did, and heat seen daily lost
-    every pass. The text then says «التُقطت صورة «بعد» بين أول رصد للحرارة وآخر رصد لها.».
+    2 h 17 min more). A cloudy pass is judged once per box (`cloudy`, `box`). A pass while the fire burns counts once
+    it has burned 12 hours (`burning_hours`): before, only a pass after the last sighting did, and heat seen daily
+    lost every pass. Such a picture (`burning`) says so, shows the short-wave picture and measures no area (smoke
+    would be counted as changed ground).
   - **At sea, in silence since 28 Nov 2026** (`satpic.sea_app`; the owner's «ابدا» after the picture of
     the burning ship off Khasab).
   - **The pass.** The first clear pass while a posted sea fire burns or just after, within

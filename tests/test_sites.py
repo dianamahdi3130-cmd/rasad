@@ -153,8 +153,8 @@ class Surges(unittest.TestCase):
     """The silent trial of 2 Jan 2027 (Jubail, posted 41 minutes after the picture): a usual flare that
     suddenly burns far stronger is noted, and every rule that leaves usual heat out still does."""
 
-    def run_cut(self, rise):
-        cut = Cut("site_ras_tanura_20261125")
+    def run_cut(self, rise, name="site_ras_tanura_20261125"):
+        cut = Cut(name)
         noted, real = [], seawatch.find_spots
 
         def spots(cfg, *a, **k):
@@ -172,6 +172,13 @@ class Surges(unittest.TestCase):
         self.assertEqual(found, {}, "the finder's sightings do not change")
         self.assertTrue(noted)
         self.assertTrue(all(haversine_km(s["lat"], s["lon"], 26.634, 50.163) <= 3 and s["rise"] >= 60 for s in noted), noted)
+
+    def test_jubail_shows_in_every_picture_from_its_first(self):
+        found, noted = self.run_cut(60, "site_jubail_20270102")
+        self.assertEqual(found, {})
+        strong = [s for s in noted if s["rise"] >= 200]
+        self.assertEqual([s["t"][11:16] for s in strong], ["17:10", "17:20", "17:30", "17:40", "17:50", "18:00"])
+        self.assertTrue(all(haversine_km(s["lat"], s["lon"], 27.0327, 49.5392) <= 3 for s in strong), strong)
 
     def test_off_nothing_is_noted(self):
         self.assertEqual(self.run_cut(0), ({}, []))
